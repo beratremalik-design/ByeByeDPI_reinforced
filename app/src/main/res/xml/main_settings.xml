@@ -91,6 +91,33 @@
 
     </androidx.preference.PreferenceCategory>
 
+    <!-- U8: раздел автоподбора перенесён в основные «Настройки»
+         (раньше прятался в настройках «Подбора» и терялся) -->
+    <androidx.preference.PreferenceCategory
+        android:title="@string/autopilot_category"
+        app:iconSpaceReserved="false">
+
+        <SwitchPreference
+            android:key="byedpi_autopilot_enabled"
+            android:title="@string/autopilot_enabled"
+            android:summary="@string/autopilot_enabled_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="run_autopilot"
+            android:title="@string/autopilot_run_now"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreference
+            android:key="byedpi_rotation_enabled"
+            android:title="@string/rotation_enabled"
+            android:summary="@string/rotation_enabled_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+    </androidx.preference.PreferenceCategory>
+
     <androidx.preference.PreferenceCategory
         android:title="@string/byedpi_category">
 

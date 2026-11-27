@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.preference.*
@@ -14,6 +15,7 @@ import io.github.romanvht.byedpi.activities.TestActivity
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.PrivateDnsState
 import io.github.romanvht.byedpi.data.StrategyCodes
+import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.utility.*
 import androidx.core.net.toUri
 
@@ -64,6 +66,18 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         findPreferenceNotNull<Preference>("battery_optimization")
             .setOnPreferenceClickListener {
                 PermissionUtils.requestBatteryOptimization(requireContext())
+                true
+            }
+
+        // U8: «Автоподбор стратегии» теперь в основных настройках
+        findPreferenceNotNull<Preference>("run_autopilot")
+            .setOnPreferenceClickListener {
+                if (TestService.isRunning) {
+                    Toast.makeText(requireContext(), R.string.test_unavailable, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(requireContext(), R.string.autopilot_started, Toast.LENGTH_LONG).show()
+                    TestService.start(requireContext(), TestService.SOURCE_PACK)
+                }
                 true
             }
 
@@ -131,6 +145,10 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         val uiSettings = findPreferenceNotNull<Preference>("byedpi_ui_settings")
         val cmdSettings = findPreferenceNotNull<Preference>("byedpi_cmd_settings")
         val proxyTest = findPreferenceNotNull<Preference>("proxy_test")
+        val runAutopilot = findPreferenceNotNull<Preference>("run_autopilot")
+
+        // U8: строка-состояние под «Запустить автоподбор сейчас»
+        runAutopilot.summary = AutopilotManager.stateDescription(requireContext())
 
         // U2: в строке редактора команд показываем код стратегии пака
         // (A1..C10); своя строка пользователя отображается как есть.

@@ -5,10 +5,16 @@ import android.content.SharedPreferences
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
+import io.github.romanvht.byedpi.data.DefaultStrategyPack
 import io.github.romanvht.byedpi.data.Mode
 
-/** Стратегия по умолчанию (голый коврик); публична для AutopilotManager (D2). */
-const val DEFAULT_CMD_ARGS = "-o1 -a1 -r-5+se"
+/**
+ * Стратегия по умолчанию. U8: дефолт оригинального приложения
+ * (-o1 -a1 -r-5+se) заменён первой стратегией пака (A1) — на главном
+ * окне свежей установки больше не показывается «старая» строка.
+ * Публична для AutopilotManager (D2).
+ */
+val DEFAULT_CMD_ARGS: String = DefaultStrategyPack.PACK.first()
 
 val PreferenceFragmentCompat.sharedPreferences
     get() = preferenceScreen.sharedPreferences

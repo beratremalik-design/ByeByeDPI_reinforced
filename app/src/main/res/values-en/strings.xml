@@ -216,7 +216,7 @@
     <string name="autopilot_channel">Autopilot</string>
     <string name="autopilot_category">Strategy autopilot</string>
     <string name="autopilot_enabled">Autopilot on startup</string>
-    <string name="autopilot_enabled_summary">Silently test the built-in pack of 30 strategies and apply the best one. Only the default strategy or a previous autopilot pick is replaced silently; your own strategy is never overwritten</string>
+    <string name="autopilot_enabled_summary">Silently test the built-in pack of 30 strategies and apply the best one. Off by default — enable it if you want the app to pick a strategy at every start. Only the default strategy or a previous autopilot pick is replaced silently; your own strategy is never overwritten</string>
     <string name="autopilot_run_now">Run autopilot now</string>
     <string name="autopilot_started">Strategy autopilot is running (~5–10 minutes)</string>
     <string name="autopilot_proposal_title">Autopilot found a strategy</string>
@@ -226,8 +226,8 @@
     <string name="autopilot_state_none">Never run yet</string>
     <string name="autopilot_state_ok">Applied #%1$d (%2$s): %3$d/%4$d</string>
     <string name="autopilot_state_unresolved">No confident candidate found; will retry in a day</string>
-    <string name="rotation_enabled">Strategy rotation (V3a → C → Z1 → V4b)</string>
-    <string name="rotation_enabled_summary">Next strategy from the rotation core on every engine start; enable after the autopilot stabilizes</string>
+    <string name="rotation_enabled">Strategy rotation</string>
+    <string name="rotation_enabled_summary">On every engine start the app takes the next of the four selected rotation strategies (A1, A2, A3, A4). Why: so the blocking never gets used to one and the same bypass pattern — the connection fingerprint changes day by day. How to use: turn it on and just use the app; no manual strategy switching needed. Your own strategy is never replaced by rotation; off by default — enable it once the autopilot has settled on a stable strategy</string>
 
     <string name="domain_lists">Domain Lists</string>
     <string name="domain_lists_summary">Managing domain lists for testing</string>

@@ -22,8 +22,9 @@ import io.github.romanvht.byedpi.services.TestService
  * выбирает лучшую по числу пройденных доменов и молча применяет её.
  *
  * Правила применения (spec patches_D1_D2_spec.md §2.5):
- * - молча заменяется ТОЛЬКО дефолтная стратегия (-o1 -a1 -r-5+se) или
- *   предыдущая строка автоподбора — пользователь ничего не теряет;
+ * - молча заменяется ТОЛЬКО дефолтная стратегия (первая стратегия пака,
+ *   A1 — см. DEFAULT_CMD_ARGS) или предыдущая строка автоподбора —
+ *   пользователь ничего не теряет;
  * - поверх собственной стратегии пользователя — только уведомление
  *   с кнопкой «Применить» (AutopilotReceiver);
  * - при равных баллах остаётся меньший индекс пака (стелс-порядок §4.6);
@@ -57,7 +58,7 @@ object AutopilotManager {
     )
 
     fun isEnabled(prefs: android.content.SharedPreferences): Boolean =
-        prefs.getBoolean(KEY_ENABLED, true)
+        prefs.getBoolean(KEY_ENABLED, false)
 
     fun getState(prefs: android.content.SharedPreferences): State? = try {
         prefs.getString(KEY_STATE, null)?.let { gson.fromJson(it, State::class.java) }
@@ -91,7 +92,10 @@ object AutopilotManager {
      */
     fun maybeRunStartup(context: Context) {
         val prefs = context.getPreferences()
-        if (!prefs.getBoolean(KEY_ENABLED, true)) return
+        // U8: автоподбор при запуске по умолчанию ВЫКЛЮЧЕН (решение
+        // пользователя: автоматический прогон при старте только мешает);
+        // включается явно в «Настройках».
+        if (!prefs.getBoolean(KEY_ENABLED, false)) return
         if (!prefs.getCmdEnable()) return
         if (TestService.isRunning) return
         // Синхронная проверка живого движка (статус мог не успеть восстановиться
