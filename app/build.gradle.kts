@@ -17,8 +17,8 @@ android {
         minSdk = 21
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 1820
-        versionName = "1.8.2"
+        versionCode = 1990
+        versionName = "1.9.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -40,7 +40,9 @@ android {
             isShrinkResources = true
         }
         debug {
-            buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}-debug\"")
+            // U9: приставка -debug в имени версии больше не используется
+            // (название программы без суффиксов, решение 2026-11-28)
+            buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}\"")
         }
     }
 

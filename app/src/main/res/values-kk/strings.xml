@@ -1,6 +1,6 @@
 <resources>
     <string name="byedpi_docs">https://github.com/hufrea/byedpi/blob/main/README.md</string>
-    <string name="app_name">ByeByeDPI Reinforced</string>
+    <string name="app_name">ByeByeDPI-REINFORCED</string>
     <string name="cmd_documentation">ByeDPI документациясы</string>
     <string name="toggle_connect">Қосу/Сөнд</string>
     <string name="vpn_connect">Қосылу</string>
@@ -61,7 +61,7 @@
     <string name="failed_to_start">%1$s іске қосу сәтсіз аяқталды</string>
     <string name="vpn_channel_name">VPN</string>
     <string name="proxy_channel_name">Прокси</string>
-    <string name="notification_title">ByeByeDPI</string>
+    <string name="notification_title">ByeByeDPI-REINFORCED</string>
     <string name="vpn_notification_content">VPN жұмыс істеуде</string>
     <string name="proxy_notification_content">Прокси жұмыс істеуде</string>
     <string name="general_category">Жалпы</string>
@@ -117,7 +117,6 @@
     <string name="cmd_history_pinned">Бекітілді</string>
     <string name="cmd_history_applied">Қолданылды</string>
     <string name="cmd_history_delete">Өшіру</string>
-    <string name="telegram_link">Telegram группа</string>
     <string name="title_test">Стратегияларды таңдау</string>
     <string name="test_unavailable">Алдымен тексерудің аяқталуын күтіңіз</string>
     <string name="summary_test">Командалық жолға дайындалған аргументтердің жұмысын тестілеу</string>
@@ -163,7 +162,6 @@
     <string name="battery_optimization_summary">Тұрақтылықты жақсарту үшін қосыңыз</string>
     <string name="battery_optimization_disabled_summary">Ажыратылған</string>
     <string name="permission_category">Рұқсаттар</string>
-    <string name="documentation_link">Нұсқаулық</string>
     <string name="proxytest_delay_desc">Үлкен мән тұрақтылықты арттыра алады</string>
     <string name="proxytest_requests_desc">Үлкен мән дәлдікті арттырады, бірақ тұрақтылықты төмендетуі мүмкін</string>
     <string name="proxytest_limit_desc">Үлкен мән тесттің жылдамдығын арттырады, бірақ тұрақтылықты төмендетуі мүмкін</string>
@@ -189,12 +187,6 @@
     <string name="domain_list_reset_done">Тізімдер қалпына келтірілді</string>
     <string name="main_btn_test">Тест</string>
     <string name="main_btn_list">Тізімдер</string>
-    <string name="donate">Садақа беру</string>
-    <string name="donate_message">Егер қолданба сізге пайдалы болса, маған бір кесе кофе сыйлай аласыз ☕️</string>
-    <string name="donate_cloudtips">💳 CloudTips (тек ресейлік карталар)</string>
-    <string name="donate_boosty">🧡 Boosty (РФ және шетелдік карталар)</string>
-    <string name="donate_telegram_bot">🍰 Telegram бот (карталары, әмияндар, крипто)</string>
-    <string name="donate_thanks">Қолдауыңыз бен қатысуыңызға рахмет ❤️</string>
     <string name="dns_system">Жүйе</string>
     <string name="dns_google">Google</string>
     <string name="dns_cloudflare">Cloudflare</string>

@@ -198,19 +198,13 @@
     <androidx.preference.PreferenceCategory
         android:title="@string/about_category">
 
+        <!-- U9: описание программы (текст разработчика) -->
         <Preference
-            android:key="donate"
-            android:icon="@drawable/ic_favorite"
-            android:title="@string/donate" />
+            android:key="about_app"
+            android:icon="@drawable/ic_info"
+            android:title="@string/about_app" />
 
-        <Preference
-            android:key="telegram_group"
-            android:title="@string/telegram_link"
-            android:icon="@drawable/ic_telegram">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:data="https://t.me/byebyedpi_group" />
-        </Preference>
+        <!-- U9: донаты, Telegram-группа и сайт старого автора удалены -->
 
         <Preference
             android:key="source_code"
@@ -218,16 +212,7 @@
             android:icon="@drawable/ic_github">
             <intent
                 android:action="android.intent.action.VIEW"
-                android:data="https://github.com/romanvht/ByeDPIAndroid" />
-        </Preference>
-
-        <Preference
-            android:key="documentation"
-            android:icon="@drawable/ic_documentation"
-            android:title="@string/documentation_link">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:data="https://byebyedpi.xyz" />
+                android:data="https://github.com/beratremalik-design/ByeByeDPI_reinforced" />
         </Preference>
 
         <Preference

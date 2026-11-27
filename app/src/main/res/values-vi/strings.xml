@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="byedpi_docs">https://github.com/hufrea/byedpi/blob/main/README.md</string>
-    <string name="app_name">ByeByeDPI Reinforced</string>
+    <string name="app_name">ByeByeDPI-REINFORCED</string>
     <string name="cmd_documentation">Tài liệu</string>
     <string name="toggle_connect">Bật/Tắt</string>
     <string name="vpn_connect">Kết nối</string>
@@ -62,7 +62,7 @@
     <string name="failed_to_start">Không thể khởi động %1$s</string>
     <string name="vpn_channel_name">VPN</string>
     <string name="proxy_channel_name">Proxy</string>
-    <string name="notification_title">ByeByeDPI</string>
+    <string name="notification_title">ByeByeDPI-REINFORCED</string>
     <string name="vpn_notification_content">VPN đang chạy</string>
     <string name="proxy_notification_content">Proxy đang chạy</string>
     <string name="general_category">Chung</string>
@@ -118,7 +118,6 @@
     <string name="cmd_history_pinned">Đã ghim</string>
     <string name="cmd_history_applied">Đã áp dụng</string>
     <string name="cmd_history_delete">Xóa</string>
-    <string name="telegram_link">Nhóm Telegram</string>
     <string name="title_test">Kiểm tra proxy</string>
     <string name="test_unavailable">Trước tiên, hãy đợi quá trình kiểm tra kết thúc</string>
     <string name="summary_test">Kiểm tra các bộ lệnh đã chuẩn bị</string>
@@ -164,7 +163,6 @@
     <string name="battery_optimization_summary">Bật để tăng độ ổn định</string>
     <string name="battery_optimization_disabled_summary">Đã tắt</string>
     <string name="permission_category">Quyền</string>
-    <string name="documentation_link">Hướng dẫn sử dụng</string>
     <string name="proxytest_delay_desc">Số lớn hơn có thể tăng độ ổn định</string>
     <string name="proxytest_requests_desc">Số lớn hơn tăng độ chính xác nhưng có thể giảm ổn định</string>
     <string name="proxytest_limit_desc">Số lớn hơn tăng tốc độ kiểm tra nhưng có thể giảm ổn định</string>
@@ -190,12 +188,6 @@
     <string name="domain_list_reset_done">Danh sách đã được đặt lại</string>
     <string name="main_btn_test">Kiểm tra</string>
     <string name="main_btn_list">Danh sách</string>
-    <string name="donate">Tặng</string>
-    <string name="donate_message">Nếu ứng dụng hữu ích với bạn, bạn có thể mời tôi một tách cà phê ☕️</string>
-    <string name="donate_cloudtips">💳 CloudTips (chỉ thẻ Nga)</string>
-    <string name="donate_boosty">🧡 Boosty (thẻ Nga và quốc tế)</string>
-    <string name="donate_telegram_bot">🍰 Telegram Bot (ví điện tử, crypto)</string>
-    <string name="donate_thanks">Cảm ơn sự ủng hộ và đóng góp của bạn ❤️</string>
     <string name="dns_system">Hệ thống</string>
     <string name="dns_google">Google</string>
     <string name="dns_cloudflare">Cloudflare</string>

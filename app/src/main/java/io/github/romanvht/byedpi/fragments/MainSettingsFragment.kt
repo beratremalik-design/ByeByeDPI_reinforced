@@ -87,9 +87,17 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
                 true
             }
 
-        findPreferenceNotNull<Preference>("donate")
+        // U9: раздел донатов удалён (решение пользователя 2026-11-27):
+        // Boosty/CloudTips/Keksik — ссылки старого разработчика.
+
+        // U9: «О программе» — описание от разработчика
+        findPreferenceNotNull<Preference>("about_app")
             .setOnPreferenceClickListener {
-                showDonateDialog()
+                AlertDialog.Builder(requireContext())
+                    .setTitle(getString(R.string.version))
+                    .setMessage(getString(R.string.about_description))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
                 true
             }
 
@@ -245,30 +253,6 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
                     sharedPreferences?.edit { putString("dns_ip", presets[which].first) }
                 } else {
                     onDisplayPreferenceDialog(dnsPref)
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun showDonateDialog() {
-        val context = requireContext()
-
-        val items = arrayOf(
-            getString(R.string.donate_message),
-            getString(R.string.donate_cloudtips),
-            getString(R.string.donate_boosty),
-            getString(R.string.donate_telegram_bot),
-            getString(R.string.donate_thanks),
-        )
-
-        AlertDialog.Builder(context)
-            .setTitle(getString(R.string.donate))
-            .setItems(items) { _, which ->
-                when (which) {
-                    1 -> openUrl("https://pay.cloudtips.ru/p/92c754db")
-                    2 -> openUrl("https://boosty.to/romanvht/donate")
-                    3 -> openUrl("https://t.me/romanvht_donate_bot")
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)

@@ -1,19 +1,27 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   U9: правила извлечения данных для Android 12+ (API 31+).
+   Наличие этого файла ОТМЕНЯЕТ android:allowBackup — поэтому правила
+   прописаны явно: НИЧЕГО не отправлять ни в облачный бэкап Google,
+   ни в передачу на другое устройство (device-to-device).
+   Именно через d2d-перенос/автовосстановление «воскресали» результаты
+   прошлых подборов после переустановки (замечание пользователя).
+   Семантика: если есть хотя бы один <include>, копируется ТОЛЬКО он;
+   файл «nothing» не существует, значит копируется пустое множество.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <include domain="sharedpref" path="nothing" />
+        <include domain="file" path="nothing" />
+        <include domain="database" path="nothing" />
+        <include domain="root" path="nothing" />
+        <include domain="external" path="nothing" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <include domain="sharedpref" path="nothing" />
+        <include domain="file" path="nothing" />
+        <include domain="database" path="nothing" />
+        <include domain="root" path="nothing" />
+        <include domain="external" path="nothing" />
     </device-transfer>
-    -->
 </data-extraction-rules>
