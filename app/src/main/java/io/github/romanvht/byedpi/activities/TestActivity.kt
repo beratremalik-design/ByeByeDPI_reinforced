@@ -216,8 +216,8 @@ class TestActivity : BaseActivity() {
         val sb = StringBuilder()
 
         completeStrategies.forEach { strategy ->
-            // U2: стратегии пака копируются кодами A1..C10, не сырой строкой
-            sb.appendLine(StrategyCodes.displayFor(strategy.command, sni) + "\n")
+            // U2/U5: стратегии пака копируются кодами A1..C10, не сырой строкой
+            sb.appendLine((strategy.code ?: StrategyCodes.displayFor(strategy.command, sni)) + "\n")
 
             strategy.siteResults.forEach { site ->
                 sb.appendLine("${site.site} - ${site.successCount}/${site.totalCount}")

@@ -38,9 +38,13 @@ class TestService : Service() {
         private const val CHANNEL = "Proxy test"
         private const val RESULTS_FILE = "proxy_test_results.json"
         private const val NOTIFICATION_ID = 4
-        /** Источник стратегий: встроенный asset-список, пак D2 или команды пользователя. */
-        const val SOURCE_ASSET = "asset"
-        const val SOURCE_PACK = "pack"
+        /**
+         * U5: источник стратегий — только пак 30 (SOURCE_PACK) или свой
+         * список пользователя (usercommands). Старый asset-список из 60
+         * стратегий оригинального приложения удалён.
+         */
+        const val SOURCE_PACK = TestSettings.SOURCE_PACK
+        const val SOURCE_USER = TestSettings.SOURCE_USER
         const val EXTRA_SOURCE = "extra_source"
         private val mutableState = MutableStateFlow(TestState())
         private val resultsLock = Any()
@@ -204,7 +208,9 @@ class TestService : Service() {
                     return@launch
                 }
                 Log.i(TAG, "Proxy test source=${options.source}, strategies=${options.commands.size}, sites=${options.sites.size}")
-                strategies.addAll(options.commands.map { StrategyResult(command = it) })
+                strategies.addAll(options.commands.mapIndexed { index, command ->
+                    StrategyResult(command = command, code = options.codes.getOrNull(index))
+                })
                 prepared = true
                 getPreferences().edit(commit = true) { putBoolean("is_test_running", true) }
                 publish(strategies, 0)
@@ -362,17 +368,28 @@ class TestService : Service() {
     private fun loadSettings(): TestSettings {
         val prefs = getPreferences()
         val userCommands = prefs.getBoolean("byedpi_proxytest_usercommands", false)
-        // Источник: intent-override (автоподбор) > настройка. Свой список
-        // стратегий (usercommands) сохраняет приоритет над источником пака.
-        val source = sourceOverride
-            ?: prefs.getStringNotNull("byedpi_proxytest_source", SOURCE_ASSET)
+        // U5: только пак 30 (intent-override автоподбора совместим) или свой
+        // список пользователя; asset-список старых стратегий удалён.
+        val source = if (userCommands) SOURCE_USER else (sourceOverride ?: SOURCE_PACK)
         val sniValue = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
-        val content = when {
-            userCommands -> prefs.getStringNotNull("byedpi_proxytest_commands", "")
-            source == SOURCE_PACK -> DefaultStrategyPack.PACK.joinToString("\n")
-            else -> assets.open("proxytest_strategies.list").bufferedReader().use { it.readText() }
+        val content = when (source) {
+            SOURCE_USER -> prefs.getStringNotNull("byedpi_proxytest_commands", "")
+            else -> DefaultStrategyPack.PACK.joinToString("\n")
         }
         val commands = content.replace("{sni}", "\"${sniValue}\"").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        // U5: коды пака (A1..C10) присваиваются по индексу — сопоставлением
+        // строк больше не занимаемся (см. StrategyCodes.displayFor).
+        val codes = when (source) {
+            SOURCE_PACK -> commands.map { substituted ->
+                // U5: прямое совпадение (стратегии без {sni}), затем
+                // восстановление плейсхолдера (стратегии с {sni}).
+                val index = DefaultStrategyPack.PACK.indexOf(substituted)
+                    .takeIf { it >= 0 }
+                    ?: DefaultStrategyPack.PACK.indexOf(substituted.replace("\"$sniValue\"", "{sni}"))
+                index.takeIf { it >= 0 }?.let { StrategyCodes.codeFor(it) }
+            }
+            else -> List(commands.size) { null }
+        }
         val host = prefs.getStringNotNull("byedpi_proxy_ip", "127.0.0.1")
         val port = prefs.getIntStringNotNull("byedpi_proxy_port", 1080)
         val delaySec = prefs.getIntStringNotNull("byedpi_proxytest_delay", 1).coerceAtLeast(0)
@@ -380,7 +397,7 @@ class TestService : Service() {
         val requestTimeout = prefs.getLongStringNotNull("byedpi_proxytest_timeout", 5).coerceAtLeast(1)
         val requestLimit = prefs.getIntStringNotNull("byedpi_proxytest_limit", 20).coerceAtLeast(1)
         DomainListUtils.syncLists(this)
-        return TestSettings(DomainListUtils.getActiveDomains(this).toList(), commands, host, port,
+        return TestSettings(DomainListUtils.getActiveDomains(this).toList(), commands, codes, host, port,
             delaySec, requestsCount, requestTimeout, requestLimit, source)
     }
 

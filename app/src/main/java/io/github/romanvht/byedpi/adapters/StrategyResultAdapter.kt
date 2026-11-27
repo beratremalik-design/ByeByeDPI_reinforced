@@ -70,8 +70,10 @@ class StrategyResultAdapter(
     override fun onBindViewHolder(holder: StrategyViewHolder, position: Int) {
         val strategy = strategies[position]
 
-        // U2: стратегия пака — только код (A1..C10), не сырая строка
-        holder.commandTextView.text = StrategyCodes.displayFor(strategy.command, testSni)
+        // U2/U5: стратегия пака — только код (A1..C10), не сырая строка;
+        // код берётся из прогона (по индексу пака), строковое сопоставление — запасной путь
+        holder.commandTextView.text = strategy.code
+            ?: StrategyCodes.displayFor(strategy.command, testSni)
 
         if (strategy.totalRequests > 0) {
             holder.progressLayout.visibility = View.VISIBLE

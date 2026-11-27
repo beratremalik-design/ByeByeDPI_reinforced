@@ -37,14 +37,21 @@ object StrategyCodes {
      * Отображаемое имя для строки аргументов: код пака, если строка
      * совпадает со стратегией пака; иначе строка возвращается как есть.
      *
+     * U5: сначала ищем точное совпадение, и только затем — совпадение
+     * с восстановленным {sni}. Раньше замена "sni"→{sni} выполнялась
+     * слепо и портила стратегии пака, в которых SNI прописан жёстко
+     * (A5, B1, B3, B5, B7, B9, C3, C4, C8, C9) — они показывались
+     * сырой строкой вместо кода.
+     *
      * @param sni значение SNI, которое автотест/диагностика подставляли
      * вместо {sni}: перед поиском плейсхолдер восстанавливается, иначе
      * стратегии B5/C2 пака (с {sni}) не совпадут.
      */
     fun displayFor(command: String, sni: String? = null): String {
-        var probe = command
-        if (!sni.isNullOrBlank()) probe = probe.replace("\"$sni\"", "{sni}")
-        val index = DefaultStrategyPack.PACK.indexOf(probe)
+        var index = DefaultStrategyPack.PACK.indexOf(command)
+        if (index < 0 && !sni.isNullOrBlank()) {
+            index = DefaultStrategyPack.PACK.indexOf(command.replace("\"$sni\"", "{sni}"))
+        }
         return if (index >= 0) codeFor(index) else command
     }
 }

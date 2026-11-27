@@ -3,12 +3,19 @@ package io.github.romanvht.byedpi.data
 data class TestSettings(
     val sites: List<String>,
     val commands: List<String>,
+    /** U5: коды (A1..C10) для стратегий пака; для своих списков — null. */
+    val codes: List<String?> = emptyList(),
     val host: String,
     val port: Int,
     val delaySec: Int,
     val requestsCount: Int,
     val requestTimeout: Long,
     val requestLimit: Int,
-    /** Откуда взяты стратегии: asset / pack / user (см. TestService.SOURCE_*). */
-    val source: String = "asset",
-)
+    /** Откуда взяты стратегии: pack / user (см. TestSettings.SOURCE_*). */
+    val source: String = SOURCE_PACK,
+) {
+    companion object {
+        const val SOURCE_PACK = "pack"
+        const val SOURCE_USER = "user"
+    }
+}
