@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U6: только файлы приложения (отчёты диагностики); доступ локальный -->
+<paths>
+    <files-path name="diag_reports_internal" path="." />
+    <external-files-path name="diag_reports_external" path="." />
+</paths>
