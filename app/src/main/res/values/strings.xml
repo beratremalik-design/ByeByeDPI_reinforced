@@ -163,35 +163,62 @@
     <string name="diag_dns_title">DNS (резолв устройства)</string>
     <string name="diag_dns_median">медиана резолва</string>
     <string name="diag_dns_system">системный DNS, приложение не участвует</string>
-    <string name="diag_footer">Скопируйте отчёт и отправьте разработчику (Telegram/почта). Из приложения ничего не отправляется автоматически.</string>
+    <string name="diag_footer">Скопируйте отчёт и отправьте разработчику. Из приложения ничего не отправляется автоматически.</string>
     <string name="diag_source_autopilot">автоподбор</string>
     <string name="diag_source_pack">пак</string>
     <string name="diag_source_user">своя строка</string>
     <string name="diag_source_ui">UI-настройки</string>
-    <string name="diag_summary_short">Балл %1$d/%2$d</string>
-    <!-- строки интерфейса диагностики (эти ПЕРЕВОДЯТСЯ, values-en) -->
-    <string name="diag_start">Начать диагностику</string>
-    <string name="diag_running">Идёт диагностика, около минуты…</string>
-    <string name="diag_done">Готово. Скопируйте отчёт и отправьте разработчику.</string>
+    <!-- строки интерфейса диагностики (эти ПЕРЕВОДЯТСЯ, values-en).
+         Метки прогонов и сравнения (diag_run_label*, diag_compare_*,
+         diag_adapt_*) попадают в ТЕКСТ отчёта — они живут только здесь,
+         отчёт фиксированно на русском (решение №4). -->
+    <string name="diag_x2_single_button">Тест-диагностика-X2 выбранной стратегии</string>
+    <string name="diag_x2_fullpack_button">Тест-диагностика-X2 полного пака стратегий</string>
+    <string name="diag_x2_title_single">Тест-диагностика-X2 выбранной стратегии</string>
+    <string name="diag_x2_title_fullpack">Тест-диагностика-X2 полного пака стратегий</string>
+    <string name="diag_x2_fullpack_rules">Правила: каждая из 30 стратегий ×2 прогона, в каждом прогоне — результаты по всем доменам; экспресс-набор (окружение/напрямую) не применяется; между запусками движок перезапускается.</string>
+    <string name="diag_fullpack_finished">Готово: все 30 стратегий ×2 прогона. Отчёт сохранён в папку сканирования.</string>
+    <string name="diag_strategy_picker">Выбор стратегии:</string>
+    <string name="diag_custom_strategy_item">вставить свою стратегию…</string>
+    <string name="diag_custom_hint">Своя стратегия — вставьте строку параметров из буфера обмена</string>
+    <string name="diag_custom_display">Своя стратегия</string>
+    <string name="diag_custom_empty">Сначала вставьте свою стратегию или выберите код из списка</string>
+    <string name="diag_source_selected">выбрана вручную</string>
+    <string name="diag_source_custom">своя (пользовательская)</string>
+    <string name="diag_stop">Стоп</string>
+    <string name="diag_stopped">Сканирование остановлено, данные очищены</string>
+    <string name="diag_stop_engine_first">Сначала остановите движок (VPN/Прокси) — тест должен поднять его сам</string>
+    <string name="diag_open_folder">Открыть папку с тестом</string>
+    <string name="diag_no_reports_yet">Пока нет сохранённых отчётов</string>
+    <string name="diag_open_failed">Не удалось открыть папку. Путь: %1$s</string>
+    <string name="diag_saved">Отчёт сохранён: %1$s</string>
+    <string name="diag_save_failed">Отчёт сохранить не удалось — он остался на экране, можно скопировать</string>
     <string name="diag_failed">Диагностика не удалась: %1$s</string>
     <string name="diag_copy">Скопировать</string>
     <string name="diag_share">Поделиться</string>
     <string name="diag_provider_hint">Провайдер (необязательно, попадёт в отчёт)</string>
     <string name="diag_note_hint">Примечание — например: «лаг на старте шортса, снято в момент лага»</string>
-    <string name="diag_fullpack_button">Полный прогон пака ×2 (debug)</string>
-    <string name="diag_fullpack_running">Полный прогон пака — 30–60 минут, не закрывайте приложение</string>
-    <string name="diag_fullpack_done">Протокол сохранён: %1$s</string>
-    <string name="diag_fullpack_saved">Протокол сохранён в файлы приложения (путь в статусе)</string>
-    <string name="diag_fullpack_title">Полная диагностика пака (debug)</string>
-    <string name="diag_fullpack_pass">Прогон %1$d из %2$d</string>
-    <string name="diag_fullpack_progress">Прогон %1$d/%2$d — стратегия %3$s</string>
-    <string name="diag_rules">Правила: каждая стратегия ×2 прогона, 1 запрос на домен, пауза 1.5 с между кандидатами, движок перезапускается.</string>
-    <string name="diag_progress_engine">Подготовка движка…</string>
+    <string name="diag_storage_title">Папка для отчётов</string>
+    <string name="diag_storage_message">Android ограничивает доступ к папке приложения (Android/data), и проводник может её не открыть. Выберите постоянную папку для отчётов диагностики — или используйте папку приложения.</string>
+    <string name="diag_storage_pick">Выбрать папку</string>
+    <string name="diag_storage_app">Папка приложения</string>
+    <string name="diag_storage_saved">Папка сохранена</string>
+    <string name="diag_storage_failed">Не удалось запомнить выбранную папку</string>
+    <string name="diag_progress_engine">Подготовка…</string>
     <string name="diag_progress_env">Сбор окружения…</string>
     <string name="diag_progress_direct">Контрастный тест «напрямую»…</string>
     <string name="diag_progress_checker">Чекер доменов (через обход)…</string>
     <string name="diag_progress_probe">Проба старта видео…</string>
     <string name="diag_progress_dns">Замер DNS…</string>
+    <!-- метки прогонов — только здесь (в отчёте всегда русский, решение №4) -->
+    <string name="diag_run_label">Стратегия %1$s — запуск %2$d</string>
+    <string name="diag_run_label_custom">Своя стратегия — запуск %1$d</string>
+    <string name="diag_compare_title">Сравнение прогонов (адаптация ТСПУ)</string>
+    <string name="diag_compare_scores">запуск 1: %1$d/%2$d; запуск 2: %3$d/%4$d</string>
+    <string name="diag_adapt_worse">второй прогон хуже первого — ТСПУ адаптируется к стратегии</string>
+    <string name="diag_adapt_same">существенных различий между прогонами нет</string>
+    <string name="diag_adapt_better">второй прогон не хуже первого — признаков адаптации ТСПУ не видно</string>
+    <string name="diag_adapt_incomplete">не удалось завершить оба прогона — сравнение недостоверно</string>
 
     <string name="cmd_history_delete_unpinned">Удалить незакрепленные</string>
     <string name="cmd_history_menu">Выберите действие</string>

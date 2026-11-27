@@ -46,12 +46,65 @@
 
             </com.google.android.material.textfield.TextInputLayout>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/diagStart"
+            <!-- U7: выбор стратегии для «Тест-диагностика-X2 выбранной стратегии» -->
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="@string/diag_strategy_picker">
+
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/diagStrategyPicker"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- U7: скрытое поле «вставить свою стратегию…» -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/diagCustomLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="@string/diag_custom_hint"
+                android:visibility="gone">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/diagCustomInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:inputType="textMultiLine"
+                    android:maxLines="4" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="@string/diag_start" />
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/diagStart"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/diag_x2_single_button" />
+
+                <!-- U7: принудительная остановка сканирования -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/diagStop"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/diag_stop"
+                    android:visibility="gone" />
+
+            </LinearLayout>
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
                 android:id="@+id/diagProgress"
@@ -105,14 +158,23 @@
 
             </LinearLayout>
 
+            <!-- U6: открыть папку последнего сканирования -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/diagOpenFolder"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/diag_open_folder" />
+
+            <!-- U7: полный пак ×2 — доступен всегда, отчёт в папку -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/diagFullPack"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="@string/diag_fullpack_button"
-                android:visibility="gone" />
+                android:text="@string/diag_x2_fullpack_button" />
 
         </LinearLayout>
 

@@ -117,19 +117,33 @@
          (Russian) — the report language is fixed Russian per decision,
          while this UI follows the system locale. -->
     <string name="diagnostics_summary">Run diagnostics and prepare a report for the developer</string>
-    <string name="diag_start">Start diagnostics</string>
-    <string name="diag_running">Diagnostics in progress, about a minute…</string>
-    <string name="diag_done">Done. Copy the report and send it to the developer.</string>
+    <!-- U7: diagnostics UI (report labels stay Russian, values/ only) -->
+    <string name="diag_x2_single_button">Test-diagnostic-X2 of the selected strategy</string>
+    <string name="diag_x2_fullpack_button">Test-diagnostic-X2 of the full strategy pack</string>
+    <string name="diag_strategy_picker">Strategy selection:</string>
+    <string name="diag_custom_strategy_item">insert your own strategy…</string>
+    <string name="diag_custom_hint">Own strategy — paste the argument line from the clipboard</string>
+    <string name="diag_custom_empty">Paste your own strategy first or pick a code from the list</string>
+    <string name="diag_stop">Stop</string>
+    <string name="diag_stopped">Scan stopped, collected data cleared</string>
+    <string name="diag_stop_engine_first">Stop the engine (VPN/Proxy) first — the test must start it on its own</string>
+    <string name="diag_open_folder">Open test folder</string>
+    <string name="diag_no_reports_yet">No saved reports yet</string>
+    <string name="diag_open_failed">Could not open the folder. Path: %1$s</string>
+    <string name="diag_saved">Report saved: %1$s</string>
+    <string name="diag_save_failed">Could not save the report — it stays on screen, you can copy it</string>
     <string name="diag_failed">Diagnostics failed: %1$s</string>
     <string name="diag_copy">Copy</string>
     <string name="diag_share">Share</string>
     <string name="diag_provider_hint">Carrier (optional, included in the report)</string>
     <string name="diag_note_hint">Note — e.g.: “stall at the start of a Short, captured right after the stall”</string>
-    <string name="diag_fullpack_button">Full pack run ×2 (debug)</string>
-    <string name="diag_fullpack_running">Full pack run — 30–60 minutes, keep the app open</string>
-    <string name="diag_fullpack_done">Protocol saved: %1$s</string>
-    <string name="diag_fullpack_saved">Protocol saved to app files (path in status)</string>
-    <string name="diag_progress_engine">Preparing engine…</string>
+    <string name="diag_storage_title">Reports folder</string>
+    <string name="diag_storage_message">Android restricts access to the app folder (Android/data), file managers may not open it. Pick a persistent folder for diagnostic reports — or keep using the app folder.</string>
+    <string name="diag_storage_pick">Choose folder</string>
+    <string name="diag_storage_app">App folder</string>
+    <string name="diag_storage_saved">Folder saved</string>
+    <string name="diag_storage_failed">Could not remember the selected folder</string>
+    <string name="diag_progress_engine">Preparing…</string>
     <string name="diag_progress_env">Collecting environment…</string>
     <string name="diag_progress_direct">Direct contrast test…</string>
     <string name="diag_progress_checker">Domain checker (via bypass)…</string>
