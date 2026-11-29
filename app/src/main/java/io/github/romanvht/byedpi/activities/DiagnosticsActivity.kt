@@ -12,7 +12,9 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -22,6 +24,7 @@ import com.google.android.material.textview.MaterialTextView
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
 import io.github.romanvht.byedpi.data.StrategyCodes
+import io.github.romanvht.byedpi.services.DiagnosticsService
 import io.github.romanvht.byedpi.services.NativeEngine
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
@@ -31,7 +34,6 @@ import io.github.romanvht.byedpi.utility.DiagnosticsEngine
 import io.github.romanvht.byedpi.utility.getCmdArgs
 import io.github.romanvht.byedpi.utility.getStringNotNull
 import io.github.romanvht.byedpi.utility.getPreferences
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -47,9 +49,15 @@ import kotlinx.coroutines.launch
  * «Тест-диагностика-X2 полного пака стратегий» — все 30 стратегий ×2,
  * полные результаты по доменам; экспресс-набор не применяется.
  *
- * Кнопка «Стоп» прерывает сканирование и очищает собранные данные
- * (как если бы запуска не производилось). «Открыть папку с тестом»
- * открывает папку последнего сохранённого сканирования.
+ * W1 (п.8): сами прогоны выполняет foreground-сервис
+ * [DiagnosticsService] — экран можно свободно покидать и поворачивать,
+ * сканирование не прерывается; данные не «умирают» вместе с Activity.
+ * Активность только подписана на состояние сервиса и рисует его.
+ *
+ * Кнопка «Стоп» прерывает сканирование сервиса и очищает собранные
+ * данные (как если бы запуска не производилось). «Открыть папку с
+ * тестом» открывает папку последнего сохранённого сканирования —
+ * указатель персистится (W1), после рестарта приложения работает.
  */
 class DiagnosticsActivity : BaseActivity() {
 
@@ -67,16 +75,16 @@ class DiagnosticsActivity : BaseActivity() {
     private lateinit var resultView: MaterialTextView
     private lateinit var buttonsRow: View
 
-    private var runningJob: Job? = null
-    private var lastReport: String? = null
-    private var lastSaved: DiagnosticStorage.SavedScan? = null
-
     /** Выбор после диалога хранилища: куда продолжать. */
     private enum class Pending { NONE, SINGLE, FULLPACK }
     private var pendingAction = Pending.NONE
 
     /** Последний выбор в выпадающем списке, не являющийся «своей стратегией». */
     private var lastPackChoice: String = "A1"
+
+    /** Идентификаторы уже отрисованных событий состояния (runId). */
+    private var renderedRunId = 0
+    private var renderedFinishHandled = false
 
     private val pickerItems: List<String> by lazy {
         (0 until DefaultStrategyPack.PACK.size).map { StrategyCodes.codeFor(it) } +
@@ -168,6 +176,7 @@ class DiagnosticsActivity : BaseActivity() {
         }
 
         startButton.setOnClickListener {
+            if (DiagnosticsService.isRunning) return@setOnClickListener
             if (TestService.isRunning) {
                 Toast.makeText(this, R.string.test_unavailable, Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
@@ -177,6 +186,7 @@ class DiagnosticsActivity : BaseActivity() {
         }
 
         fullPackButton.setOnClickListener {
+            if (DiagnosticsService.isRunning) return@setOnClickListener
             if (TestService.isRunning) {
                 Toast.makeText(this, R.string.test_unavailable, Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
@@ -186,22 +196,15 @@ class DiagnosticsActivity : BaseActivity() {
         }
 
         stopButton.setOnClickListener {
-            if (runningJob?.isActive == true) {
-                runningJob?.cancel()
-                // движок останавливается в finally у движка (NonCancellable);
-                // данные не сохранены — как если бы запуска не было
-                setBusy(false)
-                lastReport = null
-                lastSaved = null
-                resultView.text = ""
-                resultView.isVisible = false
-                buttonsRow.isVisible = false
-                statusView.text = getString(R.string.diag_stopped)
-            }
+            // W1: остановка через сервис; экран обновится из состояния
+            DiagnosticsService.stop(this)
         }
 
         openFolderButton.setOnClickListener {
-            val saved = lastSaved
+            // W1: сначала результат текущего прогона, затем персистентный
+            // указатель, затем fallback «последняя датная папка»
+            val saved = DiagnosticsService.state.value.saved
+                ?: DiagnosticStorage.lastSavedScan(this)
             if (saved == null) {
                 Toast.makeText(this, R.string.diag_no_reports_yet, Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
@@ -218,14 +221,14 @@ class DiagnosticsActivity : BaseActivity() {
         }
 
         findViewById<MaterialButton>(R.id.diagCopy).setOnClickListener {
-            lastReport?.let { report ->
+            DiagnosticsService.state.value.report?.let { report ->
                 ClipboardUtils.copy(this, report, getString(R.string.diagnostics))
                 Toast.makeText(this, R.string.toast_copied, Toast.LENGTH_SHORT).show()
             }
         }
 
         findViewById<MaterialButton>(R.id.diagShare).setOnClickListener {
-            lastReport?.let { report ->
+            DiagnosticsService.state.value.report?.let { report ->
                 // v1: системный шеринг (Telegram/почта/любой канал) —
                 // приложение само ничего не отправляет и никуда не ходит.
                 val send = Intent(Intent.ACTION_SEND)
@@ -234,16 +237,18 @@ class DiagnosticsActivity : BaseActivity() {
                 startActivity(Intent.createChooser(send, getString(R.string.diag_share)))
             }
         }
+
+        // W1: экран — только отражение состояния сервиса
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                DiagnosticsService.state.collect { renderState(it) }
+            }
+        }
     }
 
     override fun onSupportNavigateUp(): Boolean {
         onBackPressedDispatcher.onBackPressed()
         return true
-    }
-
-    override fun onDestroy() {
-        runningJob?.cancel()
-        super.onDestroy()
     }
 
     private fun saveChoice(value: String) {
@@ -302,7 +307,7 @@ class DiagnosticsActivity : BaseActivity() {
     // ---------- запуск одиночного X2 ----------
 
     private fun runSingle() {
-        if (runningJob?.isActive == true) return
+        if (DiagnosticsService.isRunning) return
         val prefs = getPreferences()
         val sni = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
         val isCustom = strategyPicker.text?.toString() == getString(R.string.diag_custom_strategy_item)
@@ -347,64 +352,81 @@ class DiagnosticsActivity : BaseActivity() {
             useRunningEngine = false
         }
 
-        val fileName = if (isCustom) "report_custom.txt" else "report_$displayCode.txt"
-        val kind = if (isCustom) DiagnosticStorage.Kind.CUSTOM else DiagnosticStorage.Kind.ONE
-
-        setBusy(true)
-        runningJob = lifecycleScope.launch {
-            try {
-                val report = DiagnosticsEngine.runX2Single(
-                    this@DiagnosticsActivity,
-                    command,
-                    displayCode,
-                    sourceLabel,
-                    isCustom,
-                    useRunningEngine,
-                ) { stage ->
-                    runOnUiThread { statusView.text = stage }
-                }
-                lastReport = report
-                lastSaved = DiagnosticStorage.saveReport(this@DiagnosticsActivity, kind, fileName, report)
-                if (lastSaved != null) {
-                    setBusy(false, getString(R.string.diag_saved, lastSaved!!.location))
-                } else {
-                    setBusy(false, getString(R.string.diag_save_failed))
-                }
-                showResult(report)
-            } catch (e: Exception) {
-                setBusy(false, getString(R.string.diag_failed, e.message ?: e.javaClass.simpleName))
-            }
-        }
+        DiagnosticsService.startSingle(
+            this,
+            command,
+            displayCode,
+            sourceLabel,
+            isCustom,
+            useRunningEngine,
+        )
     }
 
     // ---------- запуск X2 полного пака ----------
 
     private fun runFullPack() {
-        if (runningJob?.isActive == true) return
+        if (DiagnosticsService.isRunning) return
         if (NativeEngine.running(this) != null || appStatus.first == io.github.romanvht.byedpi.data.AppStatus.Running) {
             Toast.makeText(this, R.string.diag_stop_engine_first, Toast.LENGTH_LONG).show()
             return
         }
-        setBusy(true)
-        runningJob = lifecycleScope.launch {
-            try {
-                val report = DiagnosticsEngine.runX2FullPack(this@DiagnosticsActivity) { stage ->
-                    runOnUiThread { statusView.text = stage }
-                }
-                lastSaved = DiagnosticStorage.saveReport(
-                    this@DiagnosticsActivity, DiagnosticStorage.Kind.ALL, "pack_x2.txt", report,
-                )
-                // Полотно на ~1800 строк в интерфейс не выводим — только файл
-                lastReport = null
-                if (lastSaved != null) {
-                    setBusy(false, getString(R.string.diag_saved, lastSaved!!.location))
-                } else {
-                    setBusy(false, getString(R.string.diag_save_failed))
-                }
-                Toast.makeText(this@DiagnosticsActivity, R.string.diag_fullpack_finished, Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                setBusy(false, getString(R.string.diag_failed, e.message ?: e.javaClass.simpleName))
+        DiagnosticsService.startFullPack(this)
+    }
+
+    // ---------- отрисовка состояния сервиса (W1) ----------
+
+    private fun renderState(state: DiagnosticsService.RunState) {
+        if (state.runId != renderedRunId) {
+            renderedRunId = state.runId
+            renderedFinishHandled = false
+            if (state.isRunning) {
+                // новый прогон: экран сбрасывается
+                resultView.text = ""
+                resultView.isVisible = false
+                buttonsRow.isVisible = false
+                statusView.text = state.progressText(this)
             }
+        }
+        when {
+            state.isRunning -> {
+                setBusy(true)
+                statusView.text = state.progressText(this)
+                updateProgress(state)
+            }
+            state.isStopping -> setBusy(true)
+            state.finished && !renderedFinishHandled -> {
+                renderedFinishHandled = true
+                setBusy(false)
+                val saved = state.saved
+                statusView.text = when {
+                    saved != null -> getString(R.string.diag_saved, saved.location)
+                    state.saveFailed -> getString(R.string.diag_save_failed)
+                    state.error != null -> getString(R.string.diag_failed, state.error)
+                    else -> ""
+                }
+                // Полотно полного пака в интерфейс не выводим — только файл
+                if (state.kind == DiagnosticsService.Kind.SINGLE) {
+                    state.report?.let { showResult(it) }
+                }
+            }
+            state.stopped && !renderedFinishHandled -> {
+                renderedFinishHandled = true
+                setBusy(false)
+                resultView.text = ""
+                resultView.isVisible = false
+                buttonsRow.isVisible = false
+                statusView.text = getString(R.string.diag_stopped)
+            }
+        }
+    }
+
+    private fun updateProgress(state: DiagnosticsService.RunState) {
+        if (state.kind == DiagnosticsService.Kind.FULLPACK && state.runsTotal > 0) {
+            progress.isIndeterminate = false
+            progress.max = state.runsTotal
+            progress.setProgressCompat(state.runsDone, true)
+        } else {
+            progress.isIndeterminate = true
         }
     }
 

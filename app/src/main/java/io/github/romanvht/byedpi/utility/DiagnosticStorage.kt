@@ -51,6 +51,15 @@ object DiagnosticStorage {
 
     private const val PREF_TREE_URI = "diagnostic_storage_tree_uri"
 
+    // W1: указатель последнего сохранённого сканирования — переживает
+    // рестарт процесса (прежде поле lastSaved жило в Activity, и после
+    // перезапуска приложения «Открыть папку с тестом» отвечало
+    // «пока нет сохранённых отчётов», хотя папка существовала).
+    private const val PREF_LAST_REPORT = "diagnostic_last_report_ref"
+    private const val PREF_LAST_DIR = "diagnostic_last_dir_ref"
+    private const val PREF_LAST_IS_SAF = "diagnostic_last_is_saf"
+    private const val PREF_LAST_LOCATION = "diagnostic_last_location"
+
     /** Вид сканирования: подпапка + суффикс имени подпапки с датой. */
     enum class Kind(val dirName: String, val suffix: String) {
         ONE(DIR_ONE, "one"),
@@ -204,7 +213,9 @@ object DiagnosticStorage {
     }
 
     /**
-     * Сохраняет отчёт сканирования в подпапку с датой.
+     * Сохраняет отчёт сканирования в подпапку с датой и запоминает
+     * указатель на него (W1) — «Открыть папку с тестом» работает и
+     * после рестарта приложения.
      *
      * @param fileName имя txt-файла, например «report_A1.txt»
      * @return [SavedScan] или null, если записать не удалось.
@@ -221,6 +232,7 @@ object DiagnosticStorage {
                 val report = resolveUnique(scanDir, fileName)
                 report.writeText(content)
                 SavedScan(report.absolutePath, openAppFolderIntent(context, scanDir, report))
+                    .also { persistLastScan(context, it, report.absolutePath, scanDir.absolutePath, isSaf = false) }
             } else {
                 val base = DocumentFile.fromTreeUri(context, uri)
                     ?: throw IOException("tree unavailable")
@@ -236,6 +248,7 @@ object DiagnosticStorage {
                     out.write(content.toByteArray(Charsets.UTF_8))
                 } ?: throw IOException("cannot open output stream")
                 SavedScan(report.uri.toString(), openTreeFolderIntent(scanDir.uri))
+                    .also { persistLastScan(context, it, report.uri.toString(), scanDir.uri.toString(), isSaf = true) }
             }
         } catch (e: Exception) {
             Log.e(TAG, "saveReport failed", e)
@@ -261,6 +274,99 @@ object DiagnosticStorage {
         var n = 2
         while (File(dir, "$stem($n)$ext").exists()) n++
         return File(dir, "$stem($n)$ext")
+    }
+
+    // ---------- W1: последний скан после рестарта ----------
+
+    private fun persistLastScan(
+        context: Context,
+        saved: SavedScan,
+        reportRef: String,
+        dirRef: String,
+        isSaf: Boolean,
+    ) {
+        try {
+            context.getPreferences().edit()
+                .putString(PREF_LAST_REPORT, reportRef)
+                .putString(PREF_LAST_DIR, dirRef)
+                .putBoolean(PREF_LAST_IS_SAF, isSaf)
+                .putString(PREF_LAST_LOCATION, saved.location)
+                .apply()
+        } catch (e: Exception) {
+            Log.w(TAG, "persistLastScan failed", e)
+        }
+    }
+
+    /**
+     * Последнее сохранённое сканирование для «Открыть папку с тестом»:
+     * сначала персистентный указатель (W1), при его недоступности —
+     * fallback «последняя датная папка» перебором хранилища.
+     */
+    fun lastSavedScan(context: Context): SavedScan? {
+        lastScanFromPrefs(context)?.let { return it }
+        return findLatestScan(context)
+    }
+
+    private fun lastScanFromPrefs(context: Context): SavedScan? {
+        val prefs = context.getPreferences()
+        val reportRef = prefs.getStringNotNull(PREF_LAST_REPORT, "")
+        val dirRef = prefs.getStringNotNull(PREF_LAST_DIR, "")
+        if (reportRef.isBlank() || dirRef.isBlank()) return null
+        val isSaf = prefs.getBoolean(PREF_LAST_IS_SAF, false)
+        val location = prefs.getStringNotNull(PREF_LAST_LOCATION, reportRef)
+        return try {
+            if (isSaf) {
+                val dirUri = Uri.parse(dirRef)
+                // право на дерево могло устареть после перезагрузки —
+                // проверяем доступ к папке лёгким перебором
+                DocumentFile.fromTreeUri(context, dirUri)?.listFiles() ?: return null
+                SavedScan(location, openTreeFolderIntent(dirUri))
+            } else {
+                val report = File(reportRef)
+                val dir = File(dirRef)
+                if (!report.isFile || !dir.isDirectory) return null
+                SavedScan(location, openAppFolderIntent(context, dir, report))
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "last scan pointer unavailable", e)
+            null
+        }
+    }
+
+    /**
+     * Fallback: самая свежая подпапка сканирования среди трёх видов
+     * (штамп «yyyy.MM.dd_HH.mm_суффикс» сортируется лексикографически),
+     * внутри — первый txt-отчёт.
+     */
+    fun findLatestScan(context: Context): SavedScan? = try {
+        val uri = pickedTreeUri(context)
+        if (uri == null) {
+            val base = appBaseDir(context)
+            val candidate = Kind.entries
+                .map { File(base, it.dirName) }
+                .flatMap { dir -> dir.listFiles()?.filter { it.isDirectory } ?: emptyList() }
+                .maxByOrNull { it.name }
+                ?: return null
+            val report = candidate.listFiles()
+                ?.firstOrNull { it.isFile && it.name.endsWith(".txt") }
+                ?: return null
+            SavedScan(report.absolutePath, openAppFolderIntent(context, candidate, report))
+        } else {
+            val base = DocumentFile.fromTreeUri(context, uri) ?: return null
+            val root = base.findFile(BASE_DIR_NAME) ?: return null
+            val candidate = Kind.entries
+                .mapNotNull { root.findFile(it.dirName) }
+                .flatMap { dir -> dir.listFiles().filter { it.isDirectory } }
+                .maxByOrNull { it.name.orEmpty() }
+                ?: return null
+            val report = candidate.listFiles()
+                .firstOrNull { it.isFile && (it.name ?: "").endsWith(".txt") }
+                ?: return null
+            SavedScan(report.uri.toString(), openTreeFolderIntent(candidate.uri))
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "findLatestScan failed", e)
+        null
     }
 
     // ---------- «Открыть папку с тестом» ----------

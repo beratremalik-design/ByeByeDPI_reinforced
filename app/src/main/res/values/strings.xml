@@ -222,6 +222,11 @@
     <string name="diag_adapt_better">второй прогон не хуже первого — признаков адаптации ТСПУ не видно</string>
     <string name="diag_adapt_incomplete">не удалось завершить оба прогона — сравнение недостоверно</string>
 
+    <!-- W1: сервис диагностики и баннер «Идёт тестирование» (п.8/п.3) -->
+    <string name="diag_channel">Диагностика</string>
+    <string name="diag_banner_progress">Стратегия %1$d из %2$d, прогон %3$d/%4$d</string>
+    <string name="main_testing_banner">Идёт тестирование</string>
+
     <string name="cmd_history_delete_unpinned">Удалить незакрепленные</string>
     <string name="cmd_history_menu">Выберите действие</string>
     <string name="cmd_history_apply">Применить</string>

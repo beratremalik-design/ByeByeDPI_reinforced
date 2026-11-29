@@ -22,10 +22,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.*
 import io.github.romanvht.byedpi.databinding.ActivityMainBinding
+import io.github.romanvht.byedpi.services.DiagnosticsService
 import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
@@ -237,6 +240,7 @@ class MainActivity : BaseActivity() {
 
         migrateDefaults()
         migrateFakeSni()
+        migratePackCodes()
 
         // D2: тихий автоподбор стратегии из встроенного пака при запуске.
         // Небольшая задержка — дать ServiceManager.refresh восстановить статус.
@@ -246,6 +250,19 @@ class MainActivity : BaseActivity() {
                 AutopilotManager.maybeRunStartup(this@MainActivity)
             } catch (e: Exception) {
                 Log.e(TAG, "Autopilot startup failed", e)
+            }
+        }
+
+        // W1: баннер «Идёт тестирование» на главном экране (п.3) —
+        // общий признак любого теста (диагностика X2 / прогон пака)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    DiagnosticsService.state.collect { updateTestBanner() }
+                }
+                launch {
+                    TestService.state.collect { updateTestBanner() }
+                }
             }
         }
 
@@ -262,6 +279,43 @@ class MainActivity : BaseActivity() {
         ServiceManager.refresh(this)
         updateStatus()
         updateStrategyButton()
+        updateTestBanner()
+    }
+
+    /**
+     * W1/п.3: баннер «Идёт тестирование» — общий признак «идёт тест»
+     * на главном экране: диагностика X2 (DiagnosticsService) или прогон
+     * пака (TestService, в т.ч. автоподбор). В покое скрыт.
+     */
+    private fun updateTestBanner() {
+        val diag = DiagnosticsService.state.value
+        val test = TestService.state.value
+        when {
+            diag.isRunning -> {
+                binding.testBannerCard.visibility = View.VISIBLE
+                binding.testBannerStage.text = diag.progressText(this)
+                bindBannerProgress(
+                    diag.kind == DiagnosticsService.Kind.FULLPACK && diag.runsTotal > 0,
+                    diag.runsTotal,
+                    diag.runsDone,
+                )
+            }
+            test.isRunning -> {
+                binding.testBannerCard.visibility = View.VISIBLE
+                val total = test.strategies.size
+                binding.testBannerStage.text = getString(R.string.test_process, test.currentStrategy, total)
+                bindBannerProgress(total > 0, total, test.strategies.count { it.isCompleted })
+            }
+            else -> binding.testBannerCard.visibility = View.GONE
+        }
+    }
+
+    private fun bindBannerProgress(determinate: Boolean, max: Int, value: Int) {
+        binding.testBannerProgress.isIndeterminate = !determinate
+        if (determinate) {
+            binding.testBannerProgress.max = max
+            binding.testBannerProgress.setProgressCompat(value, true)
+        }
     }
 
     override fun onDestroy() {
@@ -566,5 +620,26 @@ class MainActivity : BaseActivity() {
             preferences.edit { putString("byedpi_fake_sni", "ya.ru") }
         }
         preferences.edit { putBoolean("byedpi_sni_migrated_v1", true) }
+    }
+
+    /**
+     * W2/п.11: разовая миграция legacy-истории — записи, совпавшие с
+     * паком улучшенным матчером (обратная замена {sni} только в -n),
+     * нормализуются к канонической строке пака и дальше показываются
+     * кодом; несопоставимые (свои строки пользователя) остаются как есть.
+     */
+    private fun migratePackCodes() {
+        val preferences = getPreferences()
+        if (preferences.getBoolean("byedpi_cmd_codes_migrated_v1", false)) return
+        try {
+            val sni = preferences.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
+            val rewritten = HistoryUtils(this).migratePackCodes(sni)
+            if (rewritten > 0) {
+                Log.i(TAG, "Pack codes migration rewrote $rewritten history entries")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Pack codes migration failed", e)
+        }
+        preferences.edit { putBoolean("byedpi_cmd_codes_migrated_v1", true) }
     }
 }

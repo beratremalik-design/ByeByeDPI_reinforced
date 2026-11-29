@@ -205,11 +205,15 @@ object DiagnosticsEngine {
      * результаты по доменам. Экспресс-набор (окружение/напрямую) для
      * полного пака НЕ применяется (решение пользователя 2026-11-27).
      *
+     * @param onRunEvent W1: структурный прогресс «стратегия N из 30,
+     *   прогон r из 2» — для уведомления сервиса и баннера главного
+     *   экрана (стратегия по порядку пака, 1-базная).
      * @return готовый текст отчёта (сохраняет вызывающий код).
      */
     suspend fun runX2FullPack(
         context: Context,
         onProgress: (String) -> Unit,
+        onRunEvent: ((strategyOrdinal: Int, strategyTotal: Int, run: Int, runTotal: Int) -> Unit)? = null,
     ): String = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val prefs = app.getPreferences()
@@ -242,6 +246,7 @@ object DiagnosticsEngine {
             val code = StrategyCodes.codeFor(index)
             val command = rawCmd.replace("{sni}", "\"$sni\"")
             for (run in 1..2) {
+                onRunEvent?.invoke(index + 1, DefaultStrategyPack.PACK.size, run, 2)
                 val label = app.getString(R.string.diag_run_label, code, run)
                 onProgress.invoke(label)
                 sb.appendLine("— $label —")

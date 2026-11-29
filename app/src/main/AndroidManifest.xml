@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.QUICKBOOT_POWERON" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -105,6 +106,13 @@
 
         <service
             android:name=".services.TestService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
+        <!-- W1: foreground-сервис диагностики X2 — переживает уход с
+             экрана/поворот/Doze (п.8 «полный пак прерывается») -->
+        <service
+            android:name=".services.DiagnosticsService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
 
