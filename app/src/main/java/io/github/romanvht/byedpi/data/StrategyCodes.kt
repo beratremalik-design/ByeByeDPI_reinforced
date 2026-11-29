@@ -43,15 +43,35 @@ object StrategyCodes {
      * (A5, B1, B3, B5, B7, B9, C3, C4, C8, C9) — они показывались
      * сырой строкой вместо кода.
      *
+     * W2 (п.11): обратная замена — только в аргументе -n («якорь
+     * -n \"...\"»), НЕ глобально. У стратегий с динамическим SNI
+     * (B5, C2) подставленный SNI стоит именно в -n; у B5 вдобавок
+     * жёсткий SNI в -H:\"ya.ru\". Глобальная замена превращала
+     * -H:\"ya.ru\" … -n \"ya.ru\" в -H:{sni} … -n {sni}, совпадение
+     * с B5 пропадало и в списке/истории показывалась сырая строка.
+     *
      * @param sni значение SNI, которое автотест/диагностика подставляли
      * вместо {sni}: перед поиском плейсхолдер восстанавливается, иначе
      * стратегии B5/C2 пака (с {sni}) не совпадут.
      */
     fun displayFor(command: String, sni: String? = null): String {
+        val index = indexForCommand(command, sni)
+        return if (index != null) codeFor(index) else command
+    }
+
+    /**
+     * W2: индекс пака для строки аргументов — точное совпадение, затем
+     * совпадение с восстановленным {sni} ТОЛЬКО в аргументе -n (см.
+     * displayFor). Используется отображением и разовой миграцией
+     * legacy-истории.
+     */
+    fun indexForCommand(command: String, sni: String? = null): Int? {
         var index = DefaultStrategyPack.PACK.indexOf(command)
         if (index < 0 && !sni.isNullOrBlank()) {
-            index = DefaultStrategyPack.PACK.indexOf(command.replace("\"$sni\"", "{sni}"))
+            index = DefaultStrategyPack.PACK.indexOf(
+                command.replace("-n \"$sni\"", "-n {sni}")
+            )
         }
-        return if (index >= 0) codeFor(index) else command
+        return if (index >= 0) index else null
     }
 }

@@ -3,6 +3,8 @@ package io.github.romanvht.byedpi.utility
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.romanvht.byedpi.data.Command
+import io.github.romanvht.byedpi.data.DefaultStrategyPack
+import io.github.romanvht.byedpi.data.StrategyCodes
 import com.google.gson.Gson
 import androidx.core.content.edit
 
@@ -88,5 +90,40 @@ class HistoryUtils(context: Context) {
     fun clearUnpinnedHistory() {
         val history = getHistory().filter { it.pinned }
         saveHistory(history)
+    }
+
+    /**
+     * W2/п.11: разовая миграция legacy-истории (записи-«хвосты» тянутся
+     * из prefs прежних установок). Старые записи пересопоставляются
+     * улучшенным матчером [StrategyCodes.indexForCommand] (обратная
+     * замена {sni} только в аргументе -n); совпавшие с паком записи
+     * нормализуются к канонической строке пака с подставленным SNI —
+     * дальше они всюду показываются кодом и распознаются как пак.
+     * Несопоставимые (введённые вручную) остаются сырыми строками —
+     * это осознанный ввод пользователя.
+     *
+     * Форма строки при применении не меняется (подстановка {sni} в
+     * момент применения не выполняется), поэтому храним каноническую
+     * строку пака С ПОДСТАВЛЕННЫМ текущим SNI — применение даёт тот же
+     * результат, что и прежде.
+     *
+     * @return число переписанных записей.
+     */
+    fun migratePackCodes(sni: String): Int {
+        val history = getHistory()
+        if (history.isEmpty()) return 0
+        var rewritten = 0
+        val updated = history.map { entry ->
+            val index = StrategyCodes.indexForCommand(entry.text, sni) ?: return@map entry
+            val canonical = DefaultStrategyPack.PACK[index].replace("{sni}", "\"$sni\"")
+            if (canonical != entry.text) {
+                rewritten++
+                entry.copy(text = canonical)
+            } else {
+                entry
+            }
+        }
+        if (rewritten > 0) saveHistory(updated)
+        return rewritten
     }
 }
