@@ -75,3 +75,23 @@ SHA-256:
 
 * [hufrea](https://github.com/hufrea) — for [ByeDPI](https://github.com/hufrea/byedpi)
 * [dovecoteescapee](https://github.com/dovecoteescapee) — for the original implementation of [ByeDPIAndroid](https://github.com/dovecoteescapee/ByeDPIAndroid)
+
+---
+
+## ByeByeDPI-REINFORCED · W series — version 2.0.0 (2000)
+
+The W series on top of base 720b0fb (U9) closes the 11 items of the "shortcomings report" dated 2026-11-29:
+
+| Patch | What it does |
+|-------|--------------|
+| W1 | X2 diagnostics moved into a foreground service (dataSync + wake lock + progress notification): leaving the screen / rotation / Doze no longer kill a full-pack run; the last-report pointer survives process restarts; "Testing in progress" banner on the main screen |
+| W2 | Strategy display: `{sni}` reverse replacement anchored to the `-n` argument only; one-time legacy history migration — pack-matching entries render as codes |
+| W3 | Settings export hygiene: neutral brand marker instead of the applicationId; strategy lines masked (XOR+Base64); import understands both formats |
+| W4 | Rotation over a dynamic pool built from the last autopilot scores (score ≥ max−1, pack-index order); toggle on by default, activates after the first run |
+| W5 | "Autopilot" button on the main screen: pack run → best strategy → engine start; manual mode stays (long-press / Settings) |
+| W6 | App filtering is whitelist-only (migration keeps user's selection); forbidden-packages list (asset `forbidden_packages.txt`) |
+| W7 | About text — honest wording (not a VPN, no encryption, real IP stays visible) |
+| W8 | Translations of our strings into kk/tr/vi (+68 strings missed in en). The kk translation was made without a native reviewer — corrections are welcome |
+| W9 | Version 2.0.0 (2000), this section |
+
+Items 1 (notification icon cache on vivo) and 6 (design/punk button) are outside the series: the first needs no code changes, the second awaits assets (will ship as a separate W10 patch).
