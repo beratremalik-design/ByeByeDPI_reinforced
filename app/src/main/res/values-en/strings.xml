@@ -59,7 +59,7 @@
     <string name="source_code_link">Source code</string>
     <string name="byedpi_readme_link">What does it all mean?</string>
     <string name="about_app">About</string>
-    <string name="about_description">ByeByeDPI-REINFORCED is the reinforced build of ByeByeDPI by beratremalik.\n\nLocal DPI bypass (including YouTube) right on the device: no VPN servers, no external proxies, no data sent anywhere — no telemetry.\n\nBuilt in a pack of 30 strategies coded A1…C10, best-strategy autopilot (off by default), strategy rotation (off by default). X2 diagnostics saves reports into the X2_diagnostic_tests folder and never sends anything by itself.\n\nSource code is open in the developer repository (link in this section). Found a bug — send the diagnostics report to the developer manually.</string>
+    <string name="about_description">This app is not a VPN. Android’s VPN mode is only used to route traffic through a local engine: nothing is sent to a remote server.\n\nTraffic is not encrypted and your IP address is not hidden: the sites you visit see your real IP, but your provider cannot tell which site you are accessing. In essence, your provider watches your traffic — the app adds a bit of privacy for you.</string>
     <string name="failed_to_start">Failed to start %1$s</string>
     <string name="vpn_channel_name">VPN</string>
     <string name="proxy_channel_name">Proxy</string>
