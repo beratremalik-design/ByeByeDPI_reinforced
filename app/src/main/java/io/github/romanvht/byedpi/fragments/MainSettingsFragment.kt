@@ -69,14 +69,15 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
                 true
             }
 
-        // U8: «Автоподбор стратегии» теперь в основных настройках
+        // U8: «Автоподбор стратегии» теперь в основных настройках;
+        // W5 (п.4): тот же полный контур, что и у кнопки на главном
+        // экране (прогон пака → лучшая → включение VPN)
         findPreferenceNotNull<Preference>("run_autopilot")
             .setOnPreferenceClickListener {
                 if (TestService.isRunning) {
                     Toast.makeText(requireContext(), R.string.test_unavailable, Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(requireContext(), R.string.autopilot_started, Toast.LENGTH_LONG).show()
-                    TestService.start(requireContext(), TestService.SOURCE_PACK)
+                    AutopilotManager.runFullCycle(requireContext())
                 }
                 true
             }

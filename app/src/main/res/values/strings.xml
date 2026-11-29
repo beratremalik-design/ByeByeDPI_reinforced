@@ -294,6 +294,7 @@
     <string name="autopilot_enabled_summary">Тихо проверить встроенный пак из 30 стратегий и применить лучшую. По умолчанию выключен — включите, если хотите, чтобы приложение само подбирало стратегию при каждом запуске. Молча меняется только стратегия по умолчанию или прошлый автоподбор; свою стратегию автопилот не перезаписывает</string>
     <string name="autopilot_run_now">Запустить автоподбор сейчас</string>
     <string name="autopilot_started">Идёт автоподбор стратегии (~5–10 минут)</string>
+    <string name="autopilot_needs_cmd_mode">Автоподбор работает в командном режиме — включите «Настройки командной строки» в настройках</string>
     <string name="autopilot_proposal_title">Автоподбор нашёл стратегию</string>
     <string name="autopilot_proposal_text">Ваша стратегия не изменена автоматически. Найденный вариант:</string>
     <string name="autopilot_apply">Применить</string>
@@ -323,7 +324,7 @@
     <string name="domain_list_delete_failed">Не удалось удалить список доменов</string>
     <string name="domain_list_reset">Сбросить списки</string>
     <string name="domain_list_reset_done">Списки сброшены</string>
-    <string name="main_btn_test">Подбор</string>
+    <string name="main_btn_test">Автоподбор</string>
     <string name="main_btn_list">Списки</string>
     <string name="dns_system">Системный</string>
     <string name="dns_google">Google</string>

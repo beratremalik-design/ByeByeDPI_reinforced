@@ -219,7 +219,20 @@ class MainActivity : BaseActivity() {
         }
 
         binding.testProxyButton.setOnClickListener {
+            // W5 (п.4): кнопка «Автоподбор» — прогон пака 30 → лучшая →
+            // включение VPN. Ручной режим (свой список, конкретная
+            // стратегия) остаётся на экране подбора — долгий тап
+            if (TestService.isRunning || DiagnosticsService.isRunning) {
+                Toast.makeText(this, R.string.test_unavailable, Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            AutopilotManager.runFullCycle(this)
+        }
+
+        binding.testProxyButton.setOnLongClickListener {
+            // W5: ручной режим подбора — свой список / конкретная стратегия
             startActivity(Intent(this, TestActivity::class.java))
+            true
         }
 
         binding.domainListsButton.setOnClickListener {
@@ -269,6 +282,11 @@ class MainActivity : BaseActivity() {
         if (!TestService.isRunning && getPreferences().getBoolean("auto_connect", false) &&
             appStatus.first != AppStatus.Running) {
             this.start()
+        } else if (getPreferences().getBoolean(AutopilotManager.KEY_PENDING_CONNECT, false)) {
+            // W5 (п.4): автоподбор закончился, но согласие на VPN не было
+            // выдано — показываем системный диалог и дожимаем подключение
+            getPreferences().edit { putBoolean(AutopilotManager.KEY_PENDING_CONNECT, false) }
+            if (appStatus.first != AppStatus.Running) this.start()
         }
 
         ShortcutUtils.update(this)

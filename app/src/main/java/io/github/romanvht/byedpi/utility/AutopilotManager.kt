@@ -1,15 +1,18 @@
 package io.github.romanvht.byedpi.utility
 
 import android.content.Context
+import android.net.VpnService
 import android.util.Log
 import android.widget.Toast
 import androidx.core.content.edit
 import com.google.gson.Gson
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
+import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.data.StrategyResult
 import io.github.romanvht.byedpi.data.RESTART_ACTION
+import io.github.romanvht.byedpi.data.START_ACTION
 import io.github.romanvht.byedpi.services.NativeEngine
 import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
@@ -42,6 +45,20 @@ object AutopilotManager {
     const val KEY_APPLIED = "byedpi_autopilot_applied_args"
     const val KEY_ROTATION_ENABLED = "byedpi_rotation_enabled"
     private const val KEY_ROTATION_INDEX = "byedpi_rotation_index"
+
+    /**
+     * W5 (п.4): признак «прогон запущен кнопкой/настройкой — полный
+     * контур»: после завершения прогона движок включается
+     * автоматически (прогон пака → лучшая → VPN/Proxy).
+     */
+    const val KEY_CONNECT_AFTER = "byedpi_autopilot_connect_after"
+
+    /**
+     * W5 (п.4): согласие на VPN не выдано — автостарт из сервиса
+     * невозможен; при следующем открытии приложения MainActivity
+     * покажет системный диалог и дожмёт подключение.
+     */
+    const val KEY_PENDING_CONNECT = "byedpi_autopilot_pending_connect"
 
     /**
      * W4 (п.2): тумблер ротации по умолчанию ВКЛЮЧЁН (решение
@@ -158,8 +175,55 @@ object AutopilotManager {
         return if (bestScore.toDouble() / total >= ratio) best else null
     }
 
+    /**
+     * W5 (п.4): единый механизм автоподбора для обоих входов — кнопка
+     * «Автоподбор» на главном экране и «Запустить автоподбор сейчас»
+     * в настройках. Полный контур: прогон пака 30 → применение лучшей →
+     * включение VPN/Proxy ([KEY_CONNECT_AFTER]). Ручной режим (свой
+     * список, выбор конкретной стратегии) остаётся отдельным экраном
+     * подбора как второй путь — этот метод его не трогает.
+     */
+    fun runFullCycle(context: Context) {
+        val prefs = context.getPreferences()
+        if (TestService.isRunning) {
+            return
+        }
+        if (!prefs.getCmdEnable()) {
+            Toast.makeText(context, R.string.autopilot_needs_cmd_mode, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (NativeEngine.running(context) != null) {
+            Toast.makeText(context, R.string.diag_stop_engine_first, Toast.LENGTH_LONG).show()
+            return
+        }
+        prefs.edit { putBoolean(KEY_CONNECT_AFTER, true) }
+        Toast.makeText(context, R.string.autopilot_started, Toast.LENGTH_LONG).show()
+        TestService.start(context, TestService.SOURCE_PACK)
+        Log.i(TAG, "Autopilot full cycle started (connect after run)")
+    }
+
+    /**
+     * W5 (п.4): включение движка после прогона, помеченного флагом
+     * [KEY_CONNECT_AFTER]. VPN без согласия пользователя стартовать из
+     * сервиса нельзя — тогда ставим [KEY_PENDING_CONNECT] и MainActivity
+     * при следующем открытии дожмёт старт через системный диалог.
+     */
+    private suspend fun connectAfterRun(context: Context) {
+        val prefs = context.getPreferences()
+        if (NativeEngine.running(context) != null) return
+        val mode = prefs.mode()
+        val startable = mode != Mode.VPN || VpnService.prepare(context) == null
+        if (startable) {
+            Log.i(TAG, "Autopilot full cycle: connecting engine ($mode)")
+            ServiceManager.handleAction(context, START_ACTION, mode)
+        } else {
+            Log.i(TAG, "Autopilot full cycle: VPN consent missing — deferring to MainActivity")
+            prefs.edit { putBoolean(KEY_PENDING_CONNECT, true) }
+        }
+    }
+
     /** Завершение прогона пака: сохранить состояние и применить лучшую. */
-    fun onPackTestCompleted(context: Context, results: List<StrategyResult>) {
+    suspend fun onPackTestCompleted(context: Context, results: List<StrategyResult>) {
         val prefs = context.getPreferences()
         // W4 (п.2): баллы всех стратегий последнего прогона — источник
         // динамического пула ротации; не тестировавшиеся — с баллом −1.
@@ -177,6 +241,12 @@ object AutopilotManager {
                 unresolved = true,
                 scores = scores,
             ))
+            // W5 (п.4): полный контур завершается даже без кандидата —
+            // иначе флаг «подключить после прогона» зависнет до следующего запуска
+            if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
+                prefs.edit { putBoolean(KEY_CONNECT_AFTER, false) }
+                connectAfterRun(context)
+            }
             return
         }
         saveState(prefs, State(
@@ -188,6 +258,12 @@ object AutopilotManager {
             scores = scores,
         ))
         apply(context, best)
+        // W5 (п.4): прогон, запущенный кнопкой/настройкой, заканчивается
+        // включением движка — полная автоматизация
+        if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
+            prefs.edit { putBoolean(KEY_CONNECT_AFTER, false) }
+            connectAfterRun(context)
+        }
     }
 
     /**
