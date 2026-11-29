@@ -254,6 +254,7 @@ class MainActivity : BaseActivity() {
         migrateDefaults()
         migrateFakeSni()
         migratePackCodes()
+        migrateWhitelistOnly()
 
         // D2: тихий автоподбор стратегии из встроенного пака при запуске.
         // Небольшая задержка — дать ServiceManager.refresh восстановить статус.
@@ -638,6 +639,33 @@ class MainActivity : BaseActivity() {
             preferences.edit { putString("byedpi_fake_sni", "ya.ru") }
         }
         preferences.edit { putBoolean("byedpi_sni_migrated_v1", true) }
+    }
+
+    /**
+     * W6 (п.9): режим приложения — ТОЛЬКО белый список. У существующих
+     * установок не-whitelist переводится в whitelist С СОХРАНЕНИЕМ
+     * выбранных приложений (решение пользователя), кроме приложений
+     * из запрет-листа — они снимаются автоматически. Свежие установки
+     * получают whitelist через migrateDefaults (U3).
+     */
+    private fun migrateWhitelistOnly() {
+        val preferences = getPreferences()
+        if (preferences.getBoolean("whitelist_only_migrated_v1", false)) return
+
+        if (preferences.getStringNotNull("applist_type", "") != "whitelist") {
+            preferences.edit { putString("applist_type", "whitelist") }
+            Log.i(TAG, "Whitelist-only migration: applist_type -> whitelist")
+        }
+
+        val selected = preferences.getSelectedApps().toSet()
+        if (selected.isNotEmpty()) {
+            val forbidden = ForbiddenPackages.filterForbidden(this, selected)
+            if (forbidden.isNotEmpty()) {
+                preferences.edit { putStringSet("selected_apps", selected - forbidden) }
+                Log.i(TAG, "Whitelist-only migration removed forbidden apps: $forbidden")
+            }
+        }
+        preferences.edit { putBoolean("whitelist_only_migrated_v1", true) }
     }
 
     /**

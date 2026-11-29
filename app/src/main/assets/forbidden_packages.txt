@@ -1,0 +1,82 @@
+# ЗАПРЕТ-ЛИСТ приложений (W6, п.9 «Описания недоработок…» от 2026-11-29)
+#
+# Назначение: приложения из этого списка НЕЛЬЗЯ добавить в белый список
+# туннеля. Чекбокс в выборе приложений недоступен с пояснением; при
+# миграции не-whitelist установок такие приложения снимаются
+# автоматически. Запрет касается ТОЛЬКО добавления в туннель — сами
+# приложения на телефоне не затрагиваются. Никакой телеметрии.
+#
+# Формат: один package id на строку. Строки с # — комментарии.
+# Список пополняется без правки кода: просто добавьте строку с package id.
+#
+# Источник: сообщение пользователя (48 позиций). Идентификаторы
+# выверены по каталогам RuStore / Google Play / APK-зеркалам 30.11.
+# Малораспространённые id закомментированы с пометкой «уточнить» —
+# верифицировать на устройстве: adb shell pm list packages | grep -i <имя>.
+
+# --- Банки и финансы ---
+ru.sberbankmobile                 # Сбербанк (СберБанк Онлайн)
+ru.sberbankmobilewhite            # СберБанк Онлайн (белая сборка) — вариант того же банка
+ru.sberbank.investor              # СберИнвестиции («Сбер инвестиции»)
+com.alphabank.mobile.client       # Альфа-Банк
+ru.vtb24.mobilebanking.android    # ВТБ
+ru.gazprombank.android.mobilebank.main  # Газпромбанк
+ru.nspk.mirpay                    # Мир Pay (НСПК)
+# ru.psbank.???                   # ПСБ — уточнить package id (adb shell pm list packages | grep -i psb)
+# com.alfa.investments.???        # Альфа-Инвестиции — уточнить package id (grep -i alfa)
+
+# --- Маркетплейсы и доставка ---
+ru.ozon.app.android               # Ozon
+ru.wildberries.wildberries        # Wildberries
+com.avito.android                 # Avito
+ru.megamarket.marketplace         # Мегамаркет
+com.logistic.sdek                 # СДЭК (СДЭК: Доставка и Шопинг)
+ru.sbcs.store                     # Самокат (Smart Space LLC)
+ru.tander.magnit                  # Магнит: акции и доставка (АО «Тандер»)
+ru.pyaterochka.app.browser        # Пятёрочка: доставка продуктов (X5); приложение «X5 Клуб» уточнить
+# ru.instamart.???                # Купер (бывш. СберМаркет/Инстамарт) — уточнить package id (grep -i instamart)
+# ???                             # БелкаКар — уточнить package id (grep -i belka)
+
+# --- Такси и каршеринг ---
+ru.yandex.taxi                    # Яндекс Go (такси, доставка, самокаты)
+# ru.taxsee.???                   # Такси «Максим» — уточнить package id (grep -i taxsee)
+# ru.delimobil.???                # Делимобиль — уточнить package id (grep -i delimobil)
+
+# --- Соцсети и почта ---
+com.vkontakte.android             # ВК
+ru.ok.android                     # Одноклассники (OK)
+ru.mail.mailapp                   # Почта Mail.ru
+
+# --- Госсервисы и ГИС ---
+ru.rostel                         # Госуслуги (официальный package id; не путать с Ростелекомом)
+ru.crptech.mark                   # Честный знак (ЦРПТ)
+# ???                             # Инспектор (ГИС ЭПД-связанный инспекторский софт) — уточнить
+# ???                             # ГИС ЭПД (электронные перевозочные документы) — уточнить
+# ru.glonass.???                  # АО «ГЛОНАСС» — уточнить package id (grep -i glonass)
+
+# --- Транспорт/логистика, НКО, медицина, развлечение ---
+# ru.khl.???                      # КХЛ (Континентальная хоккейная лига) — уточнить
+# ???                             # Клиники «Медси» — уточнить
+# ???                             # «Мать и дитя» — уточнить
+# ru.lizaalert.???                # ЛизаАлерт — уточнить (grep -i lizaalert)
+# ???                             # Платформа «Добро.рф» — уточнить
+ru.ivi.client                     # Иви (IVI)
+ru.kinopoisk                      # Кинопоиск
+ru.rutube.app                     # RuTube
+
+# --- Яндекс и связанные ---
+com.yandex.browser                # Яндекс Браузер
+ru.yandex.yandexmaps              # Яндекс Карты
+ru.yandex.music                   # Яндекс Музыка
+ru.yandex.zen                     # Дзен
+ru.dublgis.dgismobile             # 2ГИС
+
+# --- Операторы связи ---
+ru.mts.mymts                      # Мой МТС
+ru.beeline.services               # Мой Билайн
+ru.megafon.mlk                    # МегаФон (личный кабинет)
+com.dartit.RTcabinet              # Мой Ростелеком
+ru.filit.motiv.app                # Мотив (МотивТелеком) — id из каталога, при сомнении уточнить
+# ru.tele2.mytele2                # T2 (Мой Т2, бывш. Tele2) — уточнить package id (grep -i tele2)
+# ru.vtbmobile.???                # ВТБ-Мобайл (виртуальный оператор) — уточнить (grep -i vtbmobile)
+# ???                             # Next mobile — уточнить package id (grep -i next)

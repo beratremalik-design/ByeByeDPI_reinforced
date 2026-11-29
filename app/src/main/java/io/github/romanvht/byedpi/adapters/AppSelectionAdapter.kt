@@ -10,11 +10,13 @@ import android.widget.Filter
 import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.AppInfo
+import io.github.romanvht.byedpi.utility.ForbiddenPackages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +34,9 @@ class AppSelectionAdapter(
     private val filteredApps: MutableList<AppInfo> = allApps.toMutableList()
     private val adapterScope = CoroutineScope(Dispatchers.Main + Job())
 
+    /** W6 (п.9): запрет-лист — package id, которые нельзя вести в туннель. */
+    private val forbidden: Set<String> = ForbiddenPackages.load(context)
+
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val appIcon: ImageView = view.findViewById(R.id.appIcon)
         val appName: TextView = view.findViewById(R.id.appName)
@@ -48,6 +53,15 @@ class AppSelectionAdapter(
             val position = holder.bindingAdapterPosition
             if (position != RecyclerView.NO_POSITION) {
                 val app = filteredApps[position]
+                if (app.packageName in forbidden) {
+                    // W6 (п.9): запрещённые приложения в туннель не попадают
+                    Toast.makeText(
+                        context,
+                        R.string.app_forbidden_hint,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setOnClickListener
+                }
                 app.isSelected = !app.isSelected
                 notifyItemChanged(position)
                 updateSelectedApps()
@@ -70,6 +84,14 @@ class AppSelectionAdapter(
         }
 
         holder.appCheckBox.isChecked = app.isSelected
+        if (app.packageName in forbidden) {
+            // W6 (п.9): чекбокс недоступен с пояснением (тост по тапу на строку)
+            holder.appCheckBox.isEnabled = false
+            holder.appCheckBox.alpha = 0.4f
+        } else {
+            holder.appCheckBox.isEnabled = true
+            holder.appCheckBox.alpha = 1.0f
+        }
 
         holder.iconLoadJob?.cancel()
 
@@ -133,7 +155,11 @@ class AppSelectionAdapter(
     }
 
     private fun getAllSelectedPackages(): Set<String> {
-        return originalApps.filter { it.isSelected }.map { it.packageName }.toSet()
+        // W6 (п.9): запрещённые не попадают в белый список даже случайно
+        return originalApps
+            .filter { it.isSelected && it.packageName !in forbidden }
+            .map { it.packageName }
+            .toSet()
     }
 
     private fun updateSelectedApps() {

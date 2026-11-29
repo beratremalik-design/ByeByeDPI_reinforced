@@ -146,7 +146,6 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         val ipv6 = findPreferenceNotNull<SwitchPreference>("ipv6_enable")
         val proxy = findPreferenceNotNull<PreferenceCategory>("byedpi_proxy_category")
 
-        val applistType = findPreferenceNotNull<ListPreference>("applist_type")
         val selectedApps = findPreferenceNotNull<Preference>("selected_apps")
         val batteryOptimization = findPreferenceNotNull<Preference>("battery_optimization")
         val storageAccess = findPreferenceNotNull<Preference>("storage_access")
@@ -187,27 +186,15 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
                 dns.isVisible = privateDnsState !is PrivateDnsState.Configured
                 ipv6.isVisible = true
 
-                when (applistType.value) {
-                    "disable" -> {
-                        applistType.isVisible = true
-                        selectedApps.isVisible = false
-                    }
-                    "blacklist", "whitelist" -> {
-                        applistType.isVisible = true
-                        selectedApps.isVisible = true
-                    }
-                    else -> {
-                        applistType.isVisible = true
-                        selectedApps.isVisible = false
-                        Log.w(TAG, "Unexpected applistType value: ${applistType.value}")
-                    }
-                }
+                // W6 (п.9): режим приложения — только белый список,
+                // прежний выбор «Нет/Чёрный/Белый» убран из UI;
+                // выбор приложений доступен
+                selectedApps.isVisible = true
             }
 
             Mode.Proxy -> {
                 dns.isVisible = false
                 ipv6.isVisible = false
-                applistType.isVisible = false
                 selectedApps.isVisible = false
             }
         }

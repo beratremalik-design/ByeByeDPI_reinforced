@@ -227,6 +227,9 @@
     <string name="diag_banner_progress">Стратегия %1$d из %2$d, прогон %3$d/%4$d</string>
     <string name="main_testing_banner">Идёт тестирование</string>
 
+    <!-- W6: запрет-лист приложений (п.9) -->
+    <string name="app_forbidden_hint">Приложение в запрет-листе — в туннель добавить нельзя. ТСПУ сопоставляет трафик по приложениям, поэтому банки, госсервисы и мессенджеры с госучастием в обход не включаются</string>
+
     <string name="cmd_history_delete_unpinned">Удалить незакрепленные</string>
     <string name="cmd_history_menu">Выберите действие</string>
     <string name="cmd_history_apply">Применить</string>
