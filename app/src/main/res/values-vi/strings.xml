@@ -245,7 +245,7 @@
     <string name="diag_dns_system">DNS hệ thống, ứng dụng không tham gia</string>
     <string name="autopilot_channel">Tự động chọn</string>
     <string name="diag_progress_engine">Đang chuẩn bị…</string>
-    <string name="rotation_enabled_summary">Mỗi lần khởi động engine sẽ lần lượt dùng một trong các chiến lược tốt nhất của lần chọn tự động gần nhất: nhóm gồm mọi chiến lược có điểm không thấp hơn điểm cao nhất quá một điểm, thứ tự theo số hiệu trong gói. Ngưỡng tự thích nghi với các danh sách tên miền của bạn. Lý do: để hệ thống chặn không kịp “quen” với một kiểu bypass duy nhất — dấu vết kết nối thay đổi từng ngày. Chiến lược của bạn không bao giờ bị thay thế. Bật theo mặc định nhưng chỉ kích hoạt sau lần chọn tự động đầu tiên: nếu chưa chạy lần nào, xoay vòng bị bỏ qua — hãy chạy tự động chọn trước</string>
+    <string name="rotation_enabled_summary">Mỗi lần khởi động engine sẽ lần lượt dùng một trong các chiến lược tốt nhất của lần chọn tự động gần nhất: nhóm — điểm không thấp hơn điểm cao nhất quá một điểm. Chiến lược của bạn không bị thay thế. Bật sau lần chọn tự động đầu tiên. Lý do: để hệ thống chặn không kịp “quen”.</string>
     <string name="diag_adapt_better">lần chạy thứ hai không kém hơn lần đầu — không thấy dấu hiệu thích nghi TSPU</string>
     <string name="diag_checker_title">Bộ kiểm tra (%1$d tên miền, qua bypass)</string>
     <string name="diag_time">Thời gian</string>

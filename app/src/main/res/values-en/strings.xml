@@ -59,7 +59,7 @@
     <string name="source_code_link">Source code</string>
     <string name="byedpi_readme_link">What does it all mean?</string>
     <string name="about_app">About</string>
-    <string name="about_description">This app is not a VPN. Android’s VPN mode is only used to route traffic through a local engine: nothing is sent to a remote server.\n\nTraffic is not encrypted and your IP address is not hidden: the sites you visit see your real IP, but your provider cannot tell which site you are accessing. In essence, your provider watches your traffic — the app adds a bit of privacy for you.</string>
+    <string name="about_description">ByeByeDPI-REINFORCED is an enhanced and reworked ByeByeDPI by Beratremalik.\n\nThis app is not a VPN! Android’s VPN mode is only used to route traffic through a local engine: nothing is sent to a remote server.\n\nTraffic is not encrypted and your IP address is not hidden: the sites you visit see your real IP, but your provider cannot tell which site you are accessing. In essence, your provider carefully monitors your traffic — the app adds a bit of privacy when using certain apps (YouTube, Discord, etc.).</string>
     <string name="failed_to_start">Failed to start %1$s</string>
     <string name="vpn_channel_name">VPN</string>
     <string name="proxy_channel_name">Proxy</string>
@@ -236,7 +236,7 @@
     <string name="autopilot_state_ok">Applied #%1$d (%2$s): %3$d/%4$d</string>
     <string name="autopilot_state_unresolved">No confident candidate found; will retry in a day</string>
     <string name="rotation_enabled">Strategy rotation</string>
-    <string name="rotation_enabled_summary">On every engine start the app takes the next of the best strategies of the last autopilot run: the pool is every strategy scoring within one point of the maximum, ordered by pack number. The threshold adapts to your domain lists automatically. Why: so the blocking never gets used to one and the same bypass pattern — the connection fingerprint changes day by day. Your own strategy is never replaced by rotation. On by default, but it activates after the first autopilot run: if the autopilot has not run yet, rotation is skipped — run the autopilot first</string>
+    <string name="rotation_enabled_summary">On each engine start the next best strategy from the last autopilot run is used: pool — score within one point of the maximum. Your own strategy is never replaced. Activates after the first autopilot run. Why: so the blocking never gets used to the same bypass pattern.</string>
 
     <string name="domain_lists">Domain Lists</string>
     <string name="domain_lists_summary">Managing domain lists for testing</string>

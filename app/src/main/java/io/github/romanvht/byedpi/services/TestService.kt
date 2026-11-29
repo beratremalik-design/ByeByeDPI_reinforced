@@ -260,26 +260,37 @@ class TestService : Service() {
                             Log.e(TAG, "Failed to save proxy test results", e)
                             failed = true
                         }
-                        // D2: по завершении прогона из пака — автоподбор лучшей стратегии
-                        if (settings?.source == SOURCE_PACK) {
-                            try {
-                                AutopilotManager.onPackTestCompleted(this@TestService, snapshot(strategies))
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Autopilot failed to apply results", e)
-                            }
-                        }
                         getPreferences().edit(commit = true) { putBoolean("is_test_running", false) }
                     }
                     testJob = null
-                    @Suppress("DEPRECATION")
-                    stopForeground(true)
-                    stopSelfResult(lastStartId)
+                    // W-fix1 (смартфон-тест 30.11): сброс состояния делаем ДО
+                    // автоподбора. Прежний порядок (сброс в самом конце)
+                    // приводил к тому, что onPackTestCompleted ->
+                    // connectAfterRun -> ServiceManager.handleAction выходил
+                    // по guard'у «TestService.isRunning» и включение VPN
+                    // после автоподбора молча терялось: «тест, окончание —
+                    // и всё».
                     mutableState.value = if (prepared) TestState(
                         runId = previous.runId,
                         isLoaded = true,
                         strategies = snapshot(strategies),
                         failed = failed,
                     ) else previous.copy(failed = failed)
+                    // D2/W5: по завершении прогона из пака — автоподбор
+                    // лучшей стратегии; полный контур (кнопка «Автоподбор»)
+                    // заканчивается включением VPN/Proxy. Вызов идёт ДО
+                    // stopForeground: TestService ещё foreground — окно
+                    // FGS-старта для сервиса движка открыто (Android 12+).
+                    if (prepared && settings?.source == SOURCE_PACK) {
+                        try {
+                            AutopilotManager.onPackTestCompleted(this@TestService, snapshot(strategies))
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Autopilot failed to apply results", e)
+                        }
+                    }
+                    @Suppress("DEPRECATION")
+                    stopForeground(true)
+                    stopSelfResult(lastStartId)
                 }
             }
         }

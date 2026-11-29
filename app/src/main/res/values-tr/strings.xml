@@ -244,7 +244,7 @@
     <string name="diag_dns_system">sistem DNS\'i, uygulama dahil değil</string>
     <string name="autopilot_channel">Otomatik seçim</string>
     <string name="diag_progress_engine">Hazırlanıyor…</string>
-    <string name="rotation_enabled_summary">Motorun her başlangıcında son otomatik seçimin en iyi stratejilerinden biri sırayla alınır: havuz — puanı en yüksekten bir puan düşük olmayan tüm stratejiler, sıra paket numarasına göre. Eşik, alan adı listelerinize kendiliğinden uyarlanır. Neden: engellemenin tek bir baypas desenine alışmaması için — bağlantı parmak izi gün gün değişir. Kendi stratejiniz asla değiştirilmez. Varsayılan olarak açıktır, ancak ilk otomatik seçimden sonra etkinleşir: seçim henüz çalıştırılmadıysa rotasyon atlanır — önce otomatik seçimi çalıştırın</string>
+    <string name="rotation_enabled_summary">Motorun her başlangıcında son otomatik seçimin en iyi stratejilerinden biri sırayla kullanılır: havuz — puanı en yüksekten bir puan düşük olmayan. Kendi stratejiniz değiştirilmez. İlk otomatik seçimden sonra etkinleşir. Neden: engellemenin alışmaması için.</string>
     <string name="diag_adapt_better">ikinci koşu birincisinden kötü değil — TSPU adaptasyon belirtisi yok</string>
     <string name="diag_checker_title">Denetleyici (%1$d alan adı, baypas ile)</string>
     <string name="diag_time">Zaman</string>
