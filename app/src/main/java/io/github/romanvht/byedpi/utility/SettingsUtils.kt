@@ -19,6 +19,19 @@ object SettingsUtils {
     private const val TAG = "SettingsUtils"
     private val separatePreferenceKeys = setOf("byedpi_command_history", "selected_apps")
 
+    /** Нейтральный маркер бренда вместо applicationId (п.5: не светим id пакета). */
+    private const val APP_MARKER = "ByeByeDPI-REINFORCED"
+
+    /**
+     * W3 (п.5): strategy-строки маскируются при экспорте (XOR+Base64 со
+     * своими константами, см. StrategyMask); при импорте принимаются оба
+     * формата — и кодированные, и сырые (экспорты v1.9.9).
+     */
+    private val strategySettingKeys = setOf(
+        "byedpi_cmd_args",
+        AutopilotManager.KEY_APPLIED, // byedpi_autopilot_applied_args
+    )
+
     enum class Section {
         SETTINGS,
         HISTORY,
@@ -116,10 +129,14 @@ object SettingsUtils {
     private fun settingsJson(context: Context, sections: Set<Section>): String {
         val prefs = context.getPreferences()
         val export = AppSettings(
-            app = BuildConfig.APPLICATION_ID,
+            // W3 (п.5): нейтральный маркер бренда вместо applicationId
+            app = APP_MARKER,
             version = BuildConfig.VERSION_NAME,
             history = if (Section.HISTORY in sections) {
-                HistoryUtils(context).getHistory()
+                HistoryUtils(context).getHistory().map { command ->
+                    // W3: strategy-строки истории — в кодированном виде
+                    command.copy(text = StrategyMask.mask(command.text) ?: command.text)
+                }
             } else {
                 null
             },
@@ -130,7 +147,17 @@ object SettingsUtils {
                 null
             },
             settings = if (Section.SETTINGS in sections) {
-                prefs.all.filterKeys { it !in separatePreferenceKeys }
+                prefs.all
+                    .filterKeys { it !in separatePreferenceKeys }
+                    .mapValues { (key, value) ->
+                        // W3: текущая стратегия и применённая автоподбором —
+                        // в кодированном виде
+                        if (key in strategySettingKeys && value is String && value.isNotBlank()) {
+                            StrategyMask.mask(value) ?: value
+                        } else {
+                            value
+                        }
+                    }
             } else {
                 null
             }
@@ -140,7 +167,11 @@ object SettingsUtils {
 
     private fun parseSettings(context: Context, json: String): AppSettings? {
         val settings = Gson().fromJson(json, AppSettings::class.java)
-        if (settings?.app == BuildConfig.APPLICATION_ID) return settings
+        // W3: принимаем и новый маркер бренда, и applicationId прежних
+        // экспортов (v1.9.x) — обратная совместимость; прочее — чужой файл.
+        if (settings?.app == APP_MARKER || settings?.app == BuildConfig.APPLICATION_ID) {
+            return settings
+        }
 
         Toast.makeText(context, R.string.import_failed, Toast.LENGTH_LONG).show()
         return null
@@ -186,7 +217,16 @@ object SettingsUtils {
                             when (value) {
                                 is Int -> putInt(key, value)
                                 is Boolean -> putBoolean(key, value)
-                                is String -> putString(key, value)
+                                is String -> putString(
+                                    key,
+                                    // W3: strategy-строки — расшифровка «enc1:»,
+                                    // сырые значения (экспорты v1.9.9) — как есть
+                                    if (key in strategySettingKeys) {
+                                        StrategyMask.unmaskOrRaw(value)
+                                    } else {
+                                        value
+                                    }
+                                )
                                 is Float -> putFloat(key, value)
                                 is Long -> putLong(key, value)
                                 is Double -> {
@@ -218,7 +258,13 @@ object SettingsUtils {
             }
 
             if (Section.HISTORY in sections && import.history != null) {
-                HistoryUtils(context).saveHistory(import.history)
+                // W3: strategy-строки истории — расшифровка «enc1:»,
+                // сырые значения (экспорты v1.9.9) — как есть
+                HistoryUtils(context).saveHistory(
+                    import.history.map { command ->
+                        command.copy(text = StrategyMask.unmaskOrRaw(command.text))
+                    }
+                )
             }
 
             if (Section.DOMAIN_LISTS in sections && import.domainLists != null) {
