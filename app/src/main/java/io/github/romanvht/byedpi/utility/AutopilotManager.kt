@@ -40,8 +40,23 @@ object AutopilotManager {
     const val KEY_ENABLED = "byedpi_autopilot_enabled"
     const val KEY_STATE = "byedpi_autopilot_state"
     const val KEY_APPLIED = "byedpi_autopilot_applied_args"
-    private const val KEY_ROTATION_ENABLED = "byedpi_rotation_enabled"
+    const val KEY_ROTATION_ENABLED = "byedpi_rotation_enabled"
     private const val KEY_ROTATION_INDEX = "byedpi_rotation_index"
+
+    /**
+     * W4 (п.2): тумблер ротации по умолчанию ВКЛЮЧЁН (решение
+     * пользователя; прежнее «OFF до стабилизации» сознательно изменено).
+     * Активируется только после первого подбора: без результатов пака
+     * ротировать нечего.
+     */
+    const val DEFAULT_ROTATION_ENABLED = true
+
+    /**
+     * W4 (п.2): пул ротации — стратегии с баллом не ниже максимума
+     * на [POOL_MARGIN]; число любое, порог сам подстраивается под
+     * пользовательские списки доменов (не хардкод 27).
+     */
+    private const val POOL_MARGIN = 1
 
     /** Повтор неудачного автоподбора — не чаще раза в сутки. */
     private const val RERUN_COOLDOWN_MS = 24L * 60 * 60 * 1000
@@ -55,6 +70,12 @@ object AutopilotManager {
         val bestScore: Int = 0,
         val bestTotal: Int = 0,
         val unresolved: Boolean = false,
+        /**
+         * W4 (п.2): баллы ВСЕХ стратегий последнего прогона пака
+         * (−1 — не тестировалась); null — состояние прежних версий
+         * (без баллов) — пул ротации тогда пуст до нового подбора.
+         */
+        val scores: List<Int>? = null,
     )
 
     fun isEnabled(prefs: android.content.SharedPreferences): Boolean =
@@ -140,6 +161,13 @@ object AutopilotManager {
     /** Завершение прогона пака: сохранить состояние и применить лучшую. */
     fun onPackTestCompleted(context: Context, results: List<StrategyResult>) {
         val prefs = context.getPreferences()
+        // W4 (п.2): баллы всех стратегий последнего прогона — источник
+        // динамического пула ротации; не тестировавшиеся — с баллом −1.
+        val scores = List(DefaultStrategyPack.PACK.size) { index ->
+            results.getOrNull(index)
+                ?.takeIf { it.isCompleted && it.totalRequests > 0 }
+                ?.successCount ?: -1
+        }
         val best = pickBest(results)
         if (best == null) {
             Log.w(TAG, "Autopilot: no strategy reached the threshold, keeping current")
@@ -147,6 +175,7 @@ object AutopilotManager {
                 packVersion = DefaultStrategyPack.VERSION,
                 lastRunAt = System.currentTimeMillis(),
                 unresolved = true,
+                scores = scores,
             ))
             return
         }
@@ -156,8 +185,25 @@ object AutopilotManager {
             bestIndex = best,
             bestScore = results[best].successCount,
             bestTotal = results[best].totalRequests,
+            scores = scores,
         ))
         apply(context, best)
+    }
+
+    /**
+     * W4 (п.2): динамический пул ротации из результатов последнего
+     * прогона пака — стратегии с баллом >= maxScore − [POOL_MARGIN],
+     * В ПОРЯДКЕ ИНДЕКСА ПАКА (стелс-правило §4.6: короче полотно /
+     * меньше фейков — раньше). Порог сам подстраивается под
+     * пользовательские списки доменов. Пустой список — результатов
+     * нет (подбор не запускался или состояние прежних версий).
+     */
+    fun rotationPool(state: State?): List<Int> {
+        val scores = state?.scores ?: return emptyList()
+        val valid = scores.filter { it >= 0 }
+        if (valid.isEmpty()) return emptyList()
+        val threshold = valid.max() - POOL_MARGIN
+        return scores.indices.filter { scores[it] >= threshold }
     }
 
     /**
@@ -215,29 +261,38 @@ object AutopilotManager {
     }
 
     /**
-     * P6 (заготовка): ротация ядра V3a -> C -> Z1 -> V4b на каждом старте
-     * движка (§4.6 — разные отпечатки рукопожатия в разные дни).
-     * Выключена по умолчанию; включать после стабилизации автоподбора.
-     * Меняется только автоподбор-строка или дефолт — своя стратегия
-     * пользователя ротацией не затрагивается.
+     * W4 (п.2): ротация по ДИНАМИЧЕСКОМУ пулу вместо фиксированного
+     * ядра A1..A4: на каждом старте движка берётся следующая стратегия
+     * из пула лучших последнего подбора (балл >= max−1, порядок по
+     * индексу пака). Тумблер по умолчанию ВКЛЮЧЁН
+     * ([DEFAULT_ROTATION_ENABLED]); если подбор ещё не запускался —
+     * ротация пропускается (сначала запустите подбор — пояснение в
+     * описании тумблера). Меняется только автоподбор-строка или дефолт
+     * — своя стратегия пользователя ротацией не затрагивается.
      */
     fun beforeEngineStart(context: Context) {
         val prefs = context.getPreferences()
-        if (!prefs.getBoolean(KEY_ROTATION_ENABLED, false)) return
+        if (!prefs.getBoolean(KEY_ROTATION_ENABLED, DEFAULT_ROTATION_ENABLED)) return
         if (!prefs.getCmdEnable()) return
         val current = prefs.getCmdArgs()
         val previousApplied = prefs.getStringNotNull(KEY_APPLIED, "")
         val ownsCurrent = current == DEFAULT_CMD_ARGS || current == previousApplied
         if (!ownsCurrent) return
 
+        val pool = rotationPool(getState(prefs))
+        if (pool.isEmpty()) {
+            Log.i(TAG, "Rotation: no pack results yet — skipped (run the autopilot first)")
+            return
+        }
+
         val index = prefs.getInt(KEY_ROTATION_INDEX, 0)
-        val packIndex = DefaultStrategyPack.ROTATION_CORE[index % DefaultStrategyPack.ROTATION_CORE.size]
+        val packIndex = pool[index % pool.size]
         val cmd = DefaultStrategyPack.PACK[packIndex]
         prefs.edit {
             putString("byedpi_cmd_args", cmd)
             putString(KEY_APPLIED, cmd)
             putInt(KEY_ROTATION_INDEX, index + 1)
         }
-        Log.i(TAG, "Rotation: applied strategy #$packIndex (step $index)")
+        Log.i(TAG, "Rotation: applied strategy ${StrategyCodes.codeFor(packIndex)} (pool ${pool.size}, step $index)")
     }
 }

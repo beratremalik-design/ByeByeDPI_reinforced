@@ -232,7 +232,7 @@
     <string name="autopilot_state_ok">Applied #%1$d (%2$s): %3$d/%4$d</string>
     <string name="autopilot_state_unresolved">No confident candidate found; will retry in a day</string>
     <string name="rotation_enabled">Strategy rotation</string>
-    <string name="rotation_enabled_summary">On every engine start the app takes the next of the four selected rotation strategies (A1, A2, A3, A4). Why: so the blocking never gets used to one and the same bypass pattern — the connection fingerprint changes day by day. How to use: turn it on and just use the app; no manual strategy switching needed. Your own strategy is never replaced by rotation; off by default — enable it once the autopilot has settled on a stable strategy</string>
+    <string name="rotation_enabled_summary">On every engine start the app takes the next of the best strategies of the last autopilot run: the pool is every strategy scoring within one point of the maximum, ordered by pack number. The threshold adapts to your domain lists automatically. Why: so the blocking never gets used to one and the same bypass pattern — the connection fingerprint changes day by day. Your own strategy is never replaced by rotation. On by default, but it activates after the first autopilot run: if the autopilot has not run yet, rotation is skipped — run the autopilot first</string>
 
     <string name="domain_lists">Domain Lists</string>
     <string name="domain_lists_summary">Managing domain lists for testing</string>
