@@ -74,6 +74,9 @@ class MainActivity : BaseActivity() {
     private val vpnRegister =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == RESULT_OK) {
+                // W10-flash: разрешение получено — движок стартует; красим
+                // кнопку сразу, не дожидаясь broadcast от сервиса.
+                applyPunkState(true)
                 ServiceManager.start(this, Mode.VPN)
             } else {
                 Toast.makeText(this, R.string.vpn_permission_denied, Toast.LENGTH_SHORT).show()
@@ -413,15 +416,27 @@ class MainActivity : BaseActivity() {
                 if (intentPrepare != null) {
                     vpnRegister.launch(intentPrepare)
                 } else {
+                    // W10-flash: оптимистичная отрисовка — вспышка и зелёный
+                    // арт в тот же кадр, что и нажатие; broadcast от сервиса
+                    // лишь подтвердит уже показанное состояние. Если движок
+                    // не запустится, FAILED_BROADCAST вернёт красную гамму
+                    // (applyPunkState сам отанимирует откат).
+                    applyPunkState(true)
                     ServiceManager.start(this, Mode.VPN)
                 }
             }
 
-            Mode.Proxy -> ServiceManager.start(this, Mode.Proxy)
+            Mode.Proxy -> {
+                applyPunkState(true)
+                ServiceManager.start(this, Mode.Proxy)
+            }
         }
     }
 
     private fun stop() {
+        // W10-flash: см. комментарий в start() — отклик мгновенный,
+        // без ожидания остановки движка.
+        applyPunkState(false)
         ServiceManager.stop()
     }
 
@@ -476,6 +491,8 @@ class MainActivity : BaseActivity() {
      * включено — зелёная (#002009 фон, #8CD09F элементы), текст белый
      * (цвета пользователя). Окно красится мгновенно, панк-кнопка —
      * с анимацией (см. swapPunk); первая отрисовка — без анимации.
+     * W10-flash: вызывается и оптимистично, прямо из обработчика
+     * нажатия (см. start/stop), чтобы вспышка не ждала сервис.
      */
     private fun applyPunkState(running: Boolean) {
         val animate = punkRunningShown != null && punkRunningShown != running
@@ -537,21 +554,25 @@ class MainActivity : BaseActivity() {
     }
 
     /**
-     * W10 (п.6): смена панк-иконки. Кроссфейд двух слоёв с альфа-вспышкой
-     * (входящий слой 0.2 -> 1.0) и коротким scale-pulse контейнера;
-     * суммарно ~230 мс. Только view.animate() — без внешних ресурсов и
-     * без утечек (аниматоры привязаны к view и отменяются перед стартом).
+     * W10 (п.6): смена панк-иконки. W10-flash: арт переключается
+     * мгновенно под белой вспышкой (пик альфы 0.9, спад ~170 мс) —
+     * «эффект фотоспышки»; scale-pulse сокращён до ~220 мс суммарно.
+     * Только view.animate() — без внешних ресурсов и без утечек
+     * (аниматоры привязаны к view и отменяются перед стартом).
      */
     private fun swapPunk(running: Boolean, animate: Boolean) {
         val on = binding.punkIconOn
         val off = binding.punkIconOff
+        val flash = binding.punkFlash
 
         if (!animate) {
             on.animate().cancel()
             off.animate().cancel()
+            flash.animate().cancel()
             binding.statusButtonCard.animate().cancel()
             on.alpha = if (running) 1f else 0f
             off.alpha = if (running) 0f else 1f
+            flash.alpha = 0f
             binding.statusButtonCard.scaleX = 1f
             binding.statusButtonCard.scaleY = 1f
             return
@@ -562,20 +583,29 @@ class MainActivity : BaseActivity() {
 
         incoming.animate().cancel()
         outgoing.animate().cancel()
-        incoming.alpha = 0.2f
-        incoming.animate().alpha(1f).setDuration(220).start()
-        outgoing.animate().alpha(0f).setDuration(180).start()
-
+        flash.animate().cancel()
         binding.statusButtonCard.animate().cancel()
+
+        // Мгновенная смена арта — белый пик вспышки прикрывает «склейку»,
+        // поэтому переключение состояния читается в тот же кадр.
+        incoming.alpha = 1f
+        outgoing.alpha = 0f
+        flash.alpha = 0.9f
+        flash.animate()
+            .alpha(0f)
+            .setDuration(170)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+
         binding.statusButtonCard.animate()
-            .scaleX(0.90f).scaleY(0.90f)
-            .setDuration(110)
+            .scaleX(0.88f).scaleY(0.88f)
+            .setDuration(90)
             .setInterpolator(DecelerateInterpolator())
             .withEndAction {
                 binding.statusButtonCard.animate()
                     .scaleX(1f).scaleY(1f)
-                    .setDuration(150)
-                    .setInterpolator(OvershootInterpolator(1.4f))
+                    .setDuration(130)
+                    .setInterpolator(OvershootInterpolator(1.6f))
                     .start()
             }
             .start()

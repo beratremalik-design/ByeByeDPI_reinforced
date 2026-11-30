@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- W10 (п.6): белая круглая вспышка поверх панк-арта. Показывается
+     из swapPunk(): пик альфы 0.9 и спад ~170 мс — эффект «фотовспышки»
+     в момент переключения состояния кнопки. Размер совпадает с
+     status_button_card, овал повторяет скругление карточки. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#FFFFFF" />
+</shape>

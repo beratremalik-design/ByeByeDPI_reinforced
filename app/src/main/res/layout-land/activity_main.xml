@@ -115,6 +115,18 @@
                     android:contentDescription="@null"
                     android:alpha="0.0" />
 
+                <!-- W10 (п.6): белый овал-вспышка, тот же слой, что в
+                     activity_main.xml; альфа управляется из кода. -->
+                <View
+                    android:id="@+id/punk_flash"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/punk_flash"
+                    android:contentDescription="@null"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:alpha="0.0" />
+
             </FrameLayout>
 
         </com.google.android.material.card.MaterialCardView>
