@@ -352,7 +352,7 @@
     <string name="diag_custom_empty">Önce kendi stratejinizi yapıştırın veya listeden bir kod seçin</string>
     <string name="diag_source_ui">arayüz ayarları</string>
     <string name="diag_storage_app">Uygulama klasörü</string>
-    <string name="about_description">Uygulama bir VPN değildir. Android\'deki VPN modu yalnızca trafiği yerel motor üzerinden yönlendirmek için kullanılır: uzak sunucuya hiçbir şey gönderilmez.\n\nTrafik şifrelenmez, IP adresiniz gizlenmez: ziyaret ettiğiniz site gerçek IP\'nizi görür, ancak sağlayıcı hangi siteye eriştiğinizi belirleyemez. Özünde sağlayıcı trafiğinizi izler — uygulama size bir miktar gizlilik ekler.</string>
+    <string name="about_description">ByeByeDPI-REINFORCED, Beratremalik tarafından güçlendirilmiş ve yeniden işlenmiş bir ByeByeDPI sürümüdür.\n\nUygulama bir VPN değildir! Android\'deki VPN modu yalnızca trafiği yerel motor üzerinden yönlendirmek için kullanılır: uzak sunucuya hiçbir şey gönderilmez.\n\nTrafik şifrelenmez, IP adresiniz gizlenmez: ziyaret ettiğiniz site gerçek IP\'nizi görür, ancak sağlayıcı hangi siteye eriştiğinizi belirleyemez. Özünde sağlayıcı trafiğinizi dikkatle izler — uygulama belirli uygulamalarla (YouTube, Discord vb.) çalışırken size bir miktar gizlilik katar.</string>
     <string name="autopilot_category">Otomatik strateji seçimi</string>
     <string name="diag_footer">Raporu kopyalayın ve geliştiriciye gönderin. Uygulamadan hiçbir şey otomatik gönderilmez.</string>
     <string name="diag_save_failed">Rapor kaydedilemedi — ekranda kalır, kopyalayabilirsiniz</string>

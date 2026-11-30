@@ -2,4 +2,19 @@
 <resources>
     <color name="icon_color">#002009</color>
     <color name="green_active">#4CAF50</color>
+
+    <!-- W10 (п.6): панк-оформление главного окна, цвета пользователя.
+         Выключено = красная гамма (панк смотрит влево),
+         включено = зелёная (зеркальный панк смотрит вправо).
+         Карточка/пилюля — фон, высветленный к цвету элементов на 10%/7%. -->
+    <color name="punk_on_bg">#002009</color>
+    <color name="punk_on_accent">#8CD09F</color>
+    <color name="punk_on_text">#FFFFFF</color>
+    <color name="punk_on_card">#0E3218</color>
+    <color name="punk_off_bg">#171112</color>
+    <color name="punk_off_accent">#FBACBC</color>
+    <color name="punk_off_text">#FFFFFF</color>
+    <color name="punk_off_card">#2E2023</color>
+    <!-- вторичный текст (адрес прокси) поверх тёмного фона — белый с прозрачностью -->
+    <color name="punk_text_soft">#B3FFFFFF</color>
 </resources>

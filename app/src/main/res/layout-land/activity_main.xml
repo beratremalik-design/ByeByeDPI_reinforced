@@ -84,20 +84,38 @@
             android:layout_width="120dp"
             android:layout_height="120dp"
             app:cardCornerRadius="60dp"
-            app:cardElevation="8dp"
+            app:cardElevation="0dp"
+            app:cardBackgroundColor="@android:color/transparent"
             app:strokeWidth="0dp"
             android:clickable="true"
             android:focusable="true"
-            android:foreground="?attr/selectableItemBackground">
+            android:foreground="?attr/selectableItemBackgroundBorderless">
 
-            <ImageView
-                android:id="@+id/status_button_icon"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_power"
-                android:contentDescription="@string/vpn_connect"
-                app:tint="?attr/colorOnPrimary" />
+            <!-- W10 (п.6): панк-кнопка — те же два слоя, что в activity_main.xml,
+                 чтобы view-binding оставался non-null в landscape -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <ImageView
+                    android:id="@+id/punk_icon_off"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/punk_button_off"
+                    android:contentDescription="@null"
+                    android:alpha="1.0" />
+
+                <ImageView
+                    android:id="@+id/punk_icon_on"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/punk_button_on"
+                    android:contentDescription="@null"
+                    android:alpha="0.0" />
+
+            </FrameLayout>
 
         </com.google.android.material.card.MaterialCardView>
 

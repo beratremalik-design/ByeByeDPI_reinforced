@@ -13,7 +13,10 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.ArrayAdapter
+import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
@@ -22,9 +25,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.card.MaterialCardView
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.*
 import io.github.romanvht.byedpi.databinding.ActivityMainBinding
@@ -41,6 +47,12 @@ import kotlin.system.exitProcess
 class MainActivity : BaseActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var historyUtils: HistoryUtils
+
+    /**
+     * W10 (п.6): показанное состояние панк-кнопки. null — первая отрисовка
+     * (без анимации), иначе переключение идёт с кроссфейдом и пульсом.
+     */
+    private var punkRunningShown: Boolean? = null
 
     companion object {
         private val TAG: String = MainActivity::class.java.simpleName
@@ -423,13 +435,13 @@ class MainActivity : BaseActivity() {
 
         binding.proxyAddress.text = getString(R.string.proxy_address, ip, port)
 
+        // W10 (п.6): панк-тема главного окна — красная гамма, когда движок
+        // остановлен, зелёная — когда запущен; сама кнопка (два слоя
+        // панк-артов) переключается кроссфейдом с вспышкой и пульсом
+        applyPunkState(status == AppStatus.Running)
+
         when (status) {
             AppStatus.Halted -> {
-                val typedValue = android.util.TypedValue()
-                theme.resolveAttribute(android.R.attr.colorPrimary, typedValue,true)
-                binding.statusButtonCard.setCardBackgroundColor(typedValue.data)
-                binding.statusButtonIcon.clearColorFilter()
-
                 when (preferences.mode()) {
                     Mode.VPN -> {
                         binding.statusText.setText(R.string.vpn_disconnected)
@@ -442,9 +454,6 @@ class MainActivity : BaseActivity() {
             }
 
             AppStatus.Running -> {
-                binding.statusButtonCard.setCardBackgroundColor(ContextCompat.getColor(this, R.color.green_active))
-                binding.statusButtonIcon.setColorFilter(ContextCompat.getColor(this, android.R.color.white))
-
                 when (mode) {
                     Mode.VPN -> {
                         binding.statusText.setText(R.string.vpn_connected)
@@ -456,6 +465,120 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
+    }
+
+    /** Цвет из палитры панк-темы (см. values/colors.xml, блок W10). */
+    private fun punkColor(id: Int): Int = ContextCompat.getColor(this, id)
+
+    /**
+     * W10 (п.6): перекраска главного окна по состоянию движка.
+     * Выключено — красная гамма (#171112 фон, #FBACBC элементы),
+     * включено — зелёная (#002009 фон, #8CD09F элементы), текст белый
+     * (цвета пользователя). Окно красится мгновенно, панк-кнопка —
+     * с анимацией (см. swapPunk); первая отрисовка — без анимации.
+     */
+    private fun applyPunkState(running: Boolean) {
+        val animate = punkRunningShown != null && punkRunningShown != running
+        punkRunningShown = running
+
+        val bg = punkColor(if (running) R.color.punk_on_bg else R.color.punk_off_bg)
+        val accent = punkColor(if (running) R.color.punk_on_accent else R.color.punk_off_accent)
+        val text = punkColor(if (running) R.color.punk_on_text else R.color.punk_off_text)
+        val card = punkColor(if (running) R.color.punk_on_card else R.color.punk_off_card)
+
+        binding.root.setBackgroundColor(bg)
+        findViewById<MaterialToolbar>(R.id.toolbar).let { toolbar ->
+            toolbar.setBackgroundColor(bg)
+            toolbar.setTitleTextColor(text)
+            toolbar.overflowIcon?.mutate()?.setTint(text)
+        }
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        binding.statusText.setTextColor(text)
+        binding.proxyAddress.setTextColor(punkColor(R.color.punk_text_soft))
+        binding.strategyButton.setCardBackgroundColor(card)
+        binding.strategyButtonName.setTextColor(text)
+        binding.strategyButtonText.setTextColor(text)
+
+        listOf(
+            binding.editorButton,
+            binding.settingsButton,
+            binding.testProxyButton,
+            binding.domainListsButton,
+        ).forEach { tintPunkCard(it, card, accent, text) }
+
+        binding.statusButtonCard.contentDescription =
+            getString(if (running) R.string.vpn_disconnect else R.string.vpn_connect)
+        swapPunk(running, animate)
+    }
+
+    /**
+     * W10: перекраска нижней карточки (фон + иконка + подпись). Дети
+     * в разметке без id — обходим один уровень вложенности; структура
+     * card > LinearLayout > (ImageView, TextView) одинакова в обоих layout.
+     */
+    private fun tintPunkCard(card: MaterialCardView, bg: Int, accent: Int, text: Int) {
+        card.setCardBackgroundColor(bg)
+        for (i in 0 until card.childCount) {
+            val group = card.getChildAt(i)
+            if (group !is ViewGroup) continue
+            for (j in 0 until group.childCount) {
+                when (val child = group.getChildAt(j)) {
+                    is ImageView -> child.setColorFilter(accent)
+                    is TextView -> child.setTextColor(text)
+                }
+            }
+        }
+    }
+
+    /**
+     * W10 (п.6): смена панк-иконки. Кроссфейд двух слоёв с альфа-вспышкой
+     * (входящий слой 0.2 -> 1.0) и коротким scale-pulse контейнера;
+     * суммарно ~230 мс. Только view.animate() — без внешних ресурсов и
+     * без утечек (аниматоры привязаны к view и отменяются перед стартом).
+     */
+    private fun swapPunk(running: Boolean, animate: Boolean) {
+        val on = binding.punkIconOn
+        val off = binding.punkIconOff
+
+        if (!animate) {
+            on.animate().cancel()
+            off.animate().cancel()
+            binding.statusButtonCard.animate().cancel()
+            on.alpha = if (running) 1f else 0f
+            off.alpha = if (running) 0f else 1f
+            binding.statusButtonCard.scaleX = 1f
+            binding.statusButtonCard.scaleY = 1f
+            return
+        }
+
+        val incoming = if (running) on else off
+        val outgoing = if (running) off else on
+
+        incoming.animate().cancel()
+        outgoing.animate().cancel()
+        incoming.alpha = 0.2f
+        incoming.animate().alpha(1f).setDuration(220).start()
+        outgoing.animate().alpha(0f).setDuration(180).start()
+
+        binding.statusButtonCard.animate().cancel()
+        binding.statusButtonCard.animate()
+            .scaleX(0.90f).scaleY(0.90f)
+            .setDuration(110)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                binding.statusButtonCard.animate()
+                    .scaleX(1f).scaleY(1f)
+                    .setDuration(150)
+                    .setInterpolator(OvershootInterpolator(1.4f))
+                    .start()
+            }
+            .start()
     }
 
     private fun updateStrategyButton() {

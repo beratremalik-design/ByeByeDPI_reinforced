@@ -353,7 +353,7 @@
     <string name="diag_custom_empty">Trước tiên hãy dán chiến lược của bạn hoặc chọn mã trong danh sách</string>
     <string name="diag_source_ui">cài đặt giao diện</string>
     <string name="diag_storage_app">Thư mục ứng dụng</string>
-    <string name="about_description">Ứng dụng này không phải là VPN. Chế độ VPN trên Android chỉ được dùng để chuyển hướng lưu lượng qua engine cục bộ: không có gì được gửi đến máy chủ từ xa.\n\nLưu lượng không được mã hóa, địa chỉ IP của bạn không bị ẩn: trang web bạn truy cập thấy IP thật của bạn, nhưng nhà mạng không xác định được bạn đang truy cập trang nào. Về bản chất, nhà mạng theo dõi lưu lượng của bạn — ứng dụng giúp bạn có thêm một chút riêng tư.</string>
+    <string name="about_description">ByeByeDPI-REINFORCED là phiên bản ByeByeDPI được tăng cường và tái phát triển bởi Beratremalik.\n\nỨng dụng này không phải là VPN! Chế độ VPN trên Android chỉ được dùng để chuyển hướng lưu lượng qua engine cục bộ: không có gì được gửi đến máy chủ từ xa.\n\nLưu lượng không được mã hóa, địa chỉ IP của bạn không bị ẩn: trang web bạn truy cập thấy IP thật của bạn, nhưng nhà mạng không xác định được bạn đang truy cập trang nào. Về bản chất, nhà mạng theo dõi lưu lượng của bạn một cách kỹ lưỡng — ứng dụng giúp bạn có thêm một chút riêng tư khi làm việc với một số chương trình nhất định (YouTube, Discord, v.v.).</string>
     <string name="autopilot_category">Tự động chọn chiến lược</string>
     <string name="diag_footer">Sao chép báo cáo và gửi cho nhà phát triển. Ứng dụng không tự gửi bất cứ thứ gì.</string>
     <string name="diag_save_failed">Không thể lưu báo cáo — nó vẫn ở trên màn hình, bạn có thể sao chép</string>
