@@ -37,4 +37,92 @@
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">50%</item>
     </style>
+
+    <!-- W11: панк-палитра всех окон, динамически по состоянию движка
+         (решение пользователя 02.12). Оверлей применяется в BaseActivity
+         ДО inflate контента: color*/textColor* всех экранов, preference-
+         фрагментов, item-layout'ов и диалогов разрешаются в гамме.
+         Включено — зелёная гамма, выключено — красная (цвета пользователя,
+         блок W10 в colors.xml); текст белый, карточка = фон + 10% акцента.
+         Наборы атрибутов обоих оверлеев симметричны — переключение гаммы
+         замещает каждый атрибут. -->
+    <style name="ThemeOverlay.ByeDPI.PunkOn" parent="">
+        <item name="android:colorBackground">@color/punk_on_bg</item>
+        <item name="android:windowBackground">@color/punk_on_bg</item>
+        <item name="android:statusBarColor">@color/punk_on_bg</item>
+        <item name="android:navigationBarColor">@color/punk_on_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="colorPrimary">@color/punk_on_accent</item>
+        <item name="colorPrimaryVariant">@color/punk_on_accent</item>
+        <item name="colorOnPrimary">@color/punk_on_text</item>
+        <item name="colorOnPrimarySurface">@color/punk_on_text</item>
+        <item name="colorSecondary">@color/punk_on_accent</item>
+        <item name="colorSecondaryVariant">@color/punk_on_accent</item>
+        <item name="colorOnSecondary">@color/punk_on_text</item>
+        <item name="colorSurface">@color/punk_on_card</item>
+        <item name="colorOnSurface">@color/punk_on_text</item>
+        <item name="colorSurfaceVariant">@color/punk_on_card</item>
+        <item name="colorOnSurfaceVariant">@color/punk_text_soft</item>
+        <item name="colorSurfaceContainer">@color/punk_on_card</item>
+        <item name="colorSurfaceContainerLowest">@color/punk_on_bg</item>
+        <item name="colorSurfaceContainerLow">@color/punk_on_card</item>
+        <item name="colorSurfaceContainerHigh">@color/punk_on_card</item>
+        <item name="colorSurfaceContainerHighest">@color/punk_on_card</item>
+        <item name="colorOutline">@color/punk_text_soft</item>
+        <item name="android:textColorPrimary">@color/punk_on_text</item>
+        <item name="android:textColorSecondary">@color/punk_text_soft</item>
+        <item name="android:textColorTertiary">@color/punk_text_soft</item>
+        <item name="android:textColorHint">@color/punk_text_soft</item>
+        <item name="android:editTextColor">@color/punk_on_text</item>
+        <item name="colorControlNormal">@color/punk_on_accent</item>
+        <item name="colorControlActivated">@color/punk_on_accent</item>
+        <item name="colorControlHighlight">@color/punk_on_ripple</item>
+        <item name="android:colorControlNormal">@color/punk_on_accent</item>
+        <item name="android:colorControlActivated">@color/punk_on_accent</item>
+        <item name="android:colorControlHighlight">@color/punk_on_ripple</item>
+        <item name="colorSwitchThumbNormal">@color/punk_text_soft</item>
+        <item name="alertDialogTheme">@style/CustomAlertDialog</item>
+        <item name="materialAlertDialogTheme">@style/CustomAlertDialog</item>
+    </style>
+
+    <style name="ThemeOverlay.ByeDPI.PunkOff" parent="">
+        <item name="android:colorBackground">@color/punk_off_bg</item>
+        <item name="android:windowBackground">@color/punk_off_bg</item>
+        <item name="android:statusBarColor">@color/punk_off_bg</item>
+        <item name="android:navigationBarColor">@color/punk_off_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="colorPrimary">@color/punk_off_accent</item>
+        <item name="colorPrimaryVariant">@color/punk_off_accent</item>
+        <item name="colorOnPrimary">@color/punk_off_text</item>
+        <item name="colorOnPrimarySurface">@color/punk_off_text</item>
+        <item name="colorSecondary">@color/punk_off_accent</item>
+        <item name="colorSecondaryVariant">@color/punk_off_accent</item>
+        <item name="colorOnSecondary">@color/punk_off_text</item>
+        <item name="colorSurface">@color/punk_off_card</item>
+        <item name="colorOnSurface">@color/punk_off_text</item>
+        <item name="colorSurfaceVariant">@color/punk_off_card</item>
+        <item name="colorOnSurfaceVariant">@color/punk_text_soft</item>
+        <item name="colorSurfaceContainer">@color/punk_off_card</item>
+        <item name="colorSurfaceContainerLowest">@color/punk_off_bg</item>
+        <item name="colorSurfaceContainerLow">@color/punk_off_card</item>
+        <item name="colorSurfaceContainerHigh">@color/punk_off_card</item>
+        <item name="colorSurfaceContainerHighest">@color/punk_off_card</item>
+        <item name="colorOutline">@color/punk_text_soft</item>
+        <item name="android:textColorPrimary">@color/punk_off_text</item>
+        <item name="android:textColorSecondary">@color/punk_text_soft</item>
+        <item name="android:textColorTertiary">@color/punk_text_soft</item>
+        <item name="android:textColorHint">@color/punk_text_soft</item>
+        <item name="android:editTextColor">@color/punk_off_text</item>
+        <item name="colorControlNormal">@color/punk_off_accent</item>
+        <item name="colorControlActivated">@color/punk_off_accent</item>
+        <item name="colorControlHighlight">@color/punk_off_ripple</item>
+        <item name="android:colorControlNormal">@color/punk_off_accent</item>
+        <item name="android:colorControlActivated">@color/punk_off_accent</item>
+        <item name="android:colorControlHighlight">@color/punk_off_ripple</item>
+        <item name="colorSwitchThumbNormal">@color/punk_text_soft</item>
+        <item name="alertDialogTheme">@style/CustomAlertDialog</item>
+        <item name="materialAlertDialogTheme">@style/CustomAlertDialog</item>
+    </style>
 </resources>

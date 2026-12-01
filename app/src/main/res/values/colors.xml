@@ -17,4 +17,9 @@
     <color name="punk_off_card">#2E2023</color>
     <!-- вторичный текст (адрес прокси) поверх тёмного фона — белый с прозрачностью -->
     <color name="punk_text_soft">#B3FFFFFF</color>
+
+    <!-- W11: панк-палитра во всех окнах (динамика по состоянию движка).
+         Подсветка нажатий (ripple) — акцент с прозрачностью под гамму. -->
+    <color name="punk_on_ripple">#338CD09F</color>
+    <color name="punk_off_ripple">#33FBACBC</color>
 </resources>
