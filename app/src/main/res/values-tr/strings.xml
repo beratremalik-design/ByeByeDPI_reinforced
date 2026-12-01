@@ -1,6 +1,7 @@
 <resources>
     <string name="byedpi_docs">https://github.com/hufrea/byedpi/blob/main/README.md</string>
     <string name="app_name">ByeByeDPI-REINFORCED</string>
+    <string name="main_title">BBDPI - REINFORCED</string>
     <string name="cmd_documentation">Dökümantasyon</string>
     <string name="toggle_connect">Aç/Kapat</string>
     <string name="vpn_connect">Bağlan</string>
@@ -9,6 +10,8 @@
     <string name="vpn_disconnected">Bağlantı Kesildi (VPN)</string>
     <string name="proxy_up">Bağlandı (Proxy)</string>
     <string name="proxy_down">Bağlantı Kesildi (Proxy)</string>
+    <string name="status_connected">Bağlandı</string>
+    <string name="status_disconnected">Bağlantı Kesildi</string>
     <string name="proxy_start">Başlat</string>
     <string name="proxy_stop">Durdur</string>
     <string name="service_start_btn">Başlat</string>

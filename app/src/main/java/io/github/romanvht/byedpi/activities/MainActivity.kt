@@ -166,6 +166,9 @@ class MainActivity : BaseActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setupToolbar()
+        // W12: заголовок главного окна — «BBDPI - REINFORCED» (одними
+        // заглавными, единая высота букв); надпись лаунчера не менялась.
+        supportActionBar?.title = getString(R.string.main_title)
 
         historyUtils = HistoryUtils(this)
 
@@ -441,9 +444,9 @@ class MainActivity : BaseActivity() {
     }
 
     private fun updateStatus() {
-        val (status, mode) = appStatus
+        val (status, _) = appStatus
 
-        Log.i(TAG, "Updating status: $status, $mode")
+        Log.i(TAG, "Updating status: $status")
 
         val preferences = getPreferences()
         val (ip, port) = preferences.getProxyIpAndPort()
@@ -455,31 +458,11 @@ class MainActivity : BaseActivity() {
         // панк-артов) переключается кроссфейдом с вспышкой и пульсом
         applyPunkState(status == AppStatus.Running)
 
-        when (status) {
-            AppStatus.Halted -> {
-                when (preferences.mode()) {
-                    Mode.VPN -> {
-                        binding.statusText.setText(R.string.vpn_disconnected)
-                    }
-
-                    Mode.Proxy -> {
-                        binding.statusText.setText(R.string.proxy_down)
-                    }
-                }
-            }
-
-            AppStatus.Running -> {
-                when (mode) {
-                    Mode.VPN -> {
-                        binding.statusText.setText(R.string.vpn_connected)
-                    }
-
-                    Mode.Proxy -> {
-                        binding.statusText.setText(R.string.proxy_up)
-                    }
-                }
-            }
-        }
+        // W12: единая подпись без уточнения режима — «Подключено»/«Отключено»
+        binding.statusText.setText(
+            if (status == AppStatus.Running) R.string.status_connected
+            else R.string.status_disconnected
+        )
     }
 
     /** Цвет из палитры панк-темы (см. values/colors.xml, блок W10). */

@@ -1,6 +1,7 @@
 <resources>
     <string name="byedpi_docs">https://github.com/hufrea/byedpi/blob/main/README.md</string>
     <string name="app_name">ByeByeDPI-REINFORCED</string>
+    <string name="main_title">BBDPI - REINFORCED</string>
     <string name="cmd_documentation">Документация ByeDPI</string>
     <string name="toggle_connect">Вкл/Выкл</string>
     <string name="vpn_connect">Подключить</string>
@@ -9,6 +10,8 @@
     <string name="vpn_disconnected">Отключено (VPN)</string>
     <string name="proxy_up">Подключено (Proxy)</string>
     <string name="proxy_down">Отключено (Proxy)</string>
+    <string name="status_connected">Подключено</string>
+    <string name="status_disconnected">Отключено</string>
     <string name="proxy_start">Старт</string>
     <string name="proxy_stop">Стоп</string>
     <string name="service_start_btn">Старт</string>

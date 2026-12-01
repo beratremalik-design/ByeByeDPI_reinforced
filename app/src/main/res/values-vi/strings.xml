@@ -2,6 +2,7 @@
 <resources>
     <string name="byedpi_docs">https://github.com/hufrea/byedpi/blob/main/README.md</string>
     <string name="app_name">ByeByeDPI-REINFORCED</string>
+    <string name="main_title">BBDPI - REINFORCED</string>
     <string name="cmd_documentation">Tài liệu</string>
     <string name="toggle_connect">Bật/Tắt</string>
     <string name="vpn_connect">Kết nối</string>
@@ -10,6 +11,8 @@
     <string name="vpn_disconnected">Ngắt kết nối (VPN)</string>
     <string name="proxy_up">Đã kết nối (Proxy)</string>
     <string name="proxy_down">Ngắt kết nối (Proxy)</string>
+    <string name="status_connected">Đã kết nối</string>
+    <string name="status_disconnected">Ngắt kết nối</string>
     <string name="proxy_start">Bắt đầu</string>
     <string name="proxy_stop">Dừng</string>
     <string name="service_start_btn">Bắt đầu</string>
