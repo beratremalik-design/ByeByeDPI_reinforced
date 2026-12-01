@@ -88,8 +88,10 @@
             app:cardBackgroundColor="@android:color/transparent"
             app:strokeWidth="0dp"
             android:clickable="true"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackgroundBorderless">
+            android:focusable="true">
+            <!-- W10-flash2: ripple убран, как в activity_main.xml —
+                 он читался второй, более слабой вспышкой. -->
+
 
             <!-- W10 (п.6): панк-кнопка — те же два слоя, что в activity_main.xml,
                  чтобы view-binding оставался non-null в landscape -->

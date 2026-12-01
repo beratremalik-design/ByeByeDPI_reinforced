@@ -493,9 +493,12 @@ class MainActivity : BaseActivity() {
      * с анимацией (см. swapPunk); первая отрисовка — без анимации.
      * W10-flash: вызывается и оптимистично, прямо из обработчика
      * нажатия (см. start/stop), чтобы вспышка не ждала сервис.
+     * W10-flash2: повтор уже показанного состояния (broadcast после
+     * оптимистичной отрисовки) не трогает панк-кнопку вовсе.
      */
     private fun applyPunkState(running: Boolean) {
-        val animate = punkRunningShown != null && punkRunningShown != running
+        val firstDraw = punkRunningShown == null
+        val animate = !firstDraw && punkRunningShown != running
         punkRunningShown = running
 
         val bg = punkColor(if (running) R.color.punk_on_bg else R.color.punk_off_bg)
@@ -531,7 +534,7 @@ class MainActivity : BaseActivity() {
 
         binding.statusButtonCard.contentDescription =
             getString(if (running) R.string.vpn_disconnect else R.string.vpn_connect)
-        swapPunk(running, animate)
+        swapPunk(running, animate, firstDraw)
     }
 
     /**
@@ -559,17 +562,26 @@ class MainActivity : BaseActivity() {
      * «эффект фотоспышки»; scale-pulse сокращён до ~220 мс суммарно.
      * Только view.animate() — без внешних ресурсов и без утечек
      * (аниматоры привязаны к view и отменяются перед стартом).
+     * W10-flash2: повтор уже показанного состояния (STARTED/STOPPED
+     * broadcast после оптимистичной отрисовки) — ранний выход БЕЗ
+     * cancel(): раньше подтверждение обрывало вспышку на пике, и при
+     * быстром старте движка она исчезала за несколько кадров («вспышки
+     * нет»), а в паре с ripple читалась как вторая слабая вспышка.
      */
-    private fun swapPunk(running: Boolean, animate: Boolean) {
+    private fun swapPunk(running: Boolean, animate: Boolean, firstDraw: Boolean) {
         val on = binding.punkIconOn
         val off = binding.punkIconOff
         val flash = binding.punkFlash
 
-        if (!animate) {
-            on.animate().cancel()
-            off.animate().cancel()
-            flash.animate().cancel()
-            binding.statusButtonCard.animate().cancel()
+        if (!animate && !firstDraw) return
+
+        on.animate().cancel()
+        off.animate().cancel()
+        flash.animate().cancel()
+        binding.statusButtonCard.animate().cancel()
+
+        if (firstDraw) {
+            // Первая отрисовка окна — мгновенно, без анимаций.
             on.alpha = if (running) 1f else 0f
             off.alpha = if (running) 0f else 1f
             flash.alpha = 0f

@@ -278,8 +278,13 @@
                 app:cardBackgroundColor="@android:color/transparent"
                 app:strokeWidth="0dp"
                 android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless">
+                android:focusable="true">
+                <!-- W10-flash2: ripple (?attr/selectableItemBackgroundBorderless)
+                     убран — система рисовала поверх арта своё белое свечение,
+                     которое читалось как вторая, более слабая вспышка сразу
+                     после основной. Отклик на нажатие — вспышка и пульс
+                     из swapPunk(). -->
+
 
                 <!-- W10 (п.6): панк-кнопка — два слоя для кроссфейда.
                      Красный панк (взгляд влево) = выключено,
