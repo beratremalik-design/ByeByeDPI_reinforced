@@ -241,6 +241,13 @@
     <string name="rotation_enabled">Strategy rotation</string>
     <string name="rotation_enabled_summary">On each engine start the next best strategy from the last autopilot run is used: pool — score within one point of the maximum. Your own strategy is never replaced. Activates after the first autopilot run. Why: so the blocking never gets used to the same bypass pattern.</string>
 
+    <!-- P9: session strategy randomization (chaos) -->
+    <string name="chaos_toggle_title">Strategy randomization</string>
+    <string name="chaos_toggle_summary">Jitter of every split point (±3 bytes), 10–13 ladder splits, fake-size borders (±10%), random white-pool SNI, fake TTL (±2). The strategy code A1..C10 stays the same. Why: the handshake looks different every time — nothing to learn from.</string>
+    <string name="chaos_kernel_toggle_title">Kernel jitter (experimental)</string>
+    <string name="chaos_kernel_toggle_summary">Adds kernel flags to the strategy: random split shift and fake TTL per connection, random TLS-record borders. Applied on the next start; if the kernel does not support them — one start without them and the toggle turns itself off.</string>
+    <string name="chaos_kernel_unsupported">Kernel without jitter support — session jitter applied</string>
+
     <string name="domain_lists">Domain Lists</string>
     <string name="domain_lists_summary">Managing domain lists for testing</string>
     <string name="domain_list_add_new">Add new list</string>

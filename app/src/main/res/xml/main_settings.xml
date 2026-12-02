@@ -110,6 +110,23 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
 
+        <!-- P9: сессионная рандомизация стратегии (chaos);
+             тумблер ядра — задел под серию P10, активен только при chaos -->
+        <SwitchPreference
+            android:key="byedpi_chaos_enabled"
+            android:title="@string/chaos_toggle_title"
+            android:summary="@string/chaos_toggle_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreference
+            android:key="byedpi_chaos_kernel_flags"
+            android:title="@string/chaos_kernel_toggle_title"
+            android:summary="@string/chaos_kernel_toggle_summary"
+            android:defaultValue="false"
+            android:dependency="byedpi_chaos_enabled"
+            app:iconSpaceReserved="false" />
+
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

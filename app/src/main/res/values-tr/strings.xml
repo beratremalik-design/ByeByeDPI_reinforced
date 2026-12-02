@@ -248,6 +248,14 @@
     <string name="autopilot_channel">Otomatik seçim</string>
     <string name="diag_progress_engine">Hazırlanıyor…</string>
     <string name="rotation_enabled_summary">Motorun her başlangıcında son otomatik seçimin en iyi stratejilerinden biri sırayla kullanılır: havuz — puanı en yüksekten bir puan düşük olmayan. Kendi stratejiniz değiştirilmez. İlk otomatik seçimden sonra etkinleşir. Neden: engellemenin alışmaması için.</string>
+
+    <!-- P9: oturum stratejisi rastgeleleştirme (chaos) -->
+    <string name="chaos_toggle_title">Strateji rastgeleleştirme</string>
+    <string name="chaos_toggle_summary">Her bölme noktasının jitter’i (±3 bayt), merdivenin 10–13 bölünmesi, sahte boyut sınırları (±10%), beyaz havuzdan rastgele SNI, sahte TTL (±2). Strateji kodu A1..C10 değişmez. Neden: el sıkışma her seferinde farklı olur — öğrenilecek bir şey kalmaz.</string>
+    <string name="chaos_kernel_toggle_title">Çekirdek jitter’i (deneysel)</string>
+    <string name="chaos_kernel_toggle_summary">Stratejiye çekirdek bayrakları ekler: her bağlantıda rastgele bölme kayması ve sahte TTL, rastgele TLS-kayıt sınırları. Sonraki başlatmada uygulanır; çekirdek desteklemiyorsa bir kez onsuz başlatılır ve anahtar kendiliğinden kapanır.</string>
+    <string name="chaos_kernel_unsupported">Çekirdekte jitter desteği yok — oturum jitter’i uygulandı</string>
+
     <string name="diag_adapt_better">ikinci koşu birincisinden kötü değil — TSPU adaptasyon belirtisi yok</string>
     <string name="diag_checker_title">Denetleyici (%1$d alan adı, baypas ile)</string>
     <string name="diag_time">Zaman</string>

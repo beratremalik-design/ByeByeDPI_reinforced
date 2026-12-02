@@ -249,6 +249,14 @@
     <string name="autopilot_channel">Tự động chọn</string>
     <string name="diag_progress_engine">Đang chuẩn bị…</string>
     <string name="rotation_enabled_summary">Mỗi lần khởi động engine sẽ lần lượt dùng một trong các chiến lược tốt nhất của lần chọn tự động gần nhất: nhóm — điểm không thấp hơn điểm cao nhất quá một điểm. Chiến lược của bạn không bị thay thế. Bật sau lần chọn tự động đầu tiên. Lý do: để hệ thống chặn không kịp “quen”.</string>
+
+    <!-- P9: ngẫu nhiên hóa chiến lược theo phiên (chaos) -->
+    <string name="chaos_toggle_title">Ngẫu nhiên hóa chiến lược</string>
+    <string name="chaos_toggle_summary">Jitter mỗi điểm chia (±3 byte), 10–13 lần chia của bậc thang, biên kích thước giả (±10%), SNI ngẫu nhiên từ nhóm trắng, TTL giả (±2). Mã chiến lược A1..C10 không đổi. Lý do: phần bắt tay mỗi lần một khác — không có gì để “học”.</string>
+    <string name="chaos_kernel_toggle_title">Jitter nhân (thử nghiệm)</string>
+    <string name="chaos_kernel_toggle_summary">Thêm cờ nhân vào chiến lược: dịch chuyển chia và TTL giả ngẫu nhiên trên mỗi kết nối, biên bản ghi TLS ngẫu nhiên. Áp dụng ở lần khởi động kế; nếu nhân không hỗ trợ — khởi động một lần không cờ và công tắc tự tắt.</string>
+    <string name="chaos_kernel_unsupported">Nhân không hỗ trợ jitter — đã dùng jitter theo phiên</string>
+
     <string name="diag_adapt_better">lần chạy thứ hai không kém hơn lần đầu — không thấy dấu hiệu thích nghi TSPU</string>
     <string name="diag_checker_title">Bộ kiểm tra (%1$d tên miền, qua bypass)</string>
     <string name="diag_time">Thời gian</string>
