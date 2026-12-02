@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import io.github.romanvht.byedpi.data.UISettings
 import io.github.romanvht.byedpi.utility.DomainListUtils
+import io.github.romanvht.byedpi.utility.StrategyChaos
 import io.github.romanvht.byedpi.utility.checkIpAndPortInArgs
 import io.github.romanvht.byedpi.utility.getCmdArgs
 import io.github.romanvht.byedpi.utility.getCmdEnable
@@ -60,7 +61,17 @@ class ByeDpiProxyCmdPreferences(val args: Array<String>) : ByeDpiProxyPreference
     constructor(preferences: SharedPreferences, context: Context) : this(
         parseCmdToArguments(
             context,
-            preferences.getCmdArgs(),
+            // P9: сессионная рандомизация шаблона при рабочем старте движка
+            // (seed → byedpi_chaos_last_seed). Прогоны пака (автоподбор,
+            // полный X2) передают команду явно через второй конструктор —
+            // мимо рандомизации, эталонные шаблоны.
+            preferences.let { prefs ->
+                if (StrategyChaos.isEnabled(prefs)) {
+                    StrategyChaos.randomizeForStart(prefs, prefs.getCmdArgs())
+                } else {
+                    prefs.getCmdArgs()
+                }
+            },
             preferences.getStringNotNull("byedpi_proxy_ip", "127.0.0.1"),
             preferences.getStringNotNull("byedpi_proxy_port", "1080"),
         )
