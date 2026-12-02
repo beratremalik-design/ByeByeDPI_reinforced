@@ -160,10 +160,15 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
 
         // U2: в строке редактора команд показываем код стратегии пака
         // (A1..C10); своя строка пользователя отображается как есть.
+        // P9: при включённой рандомизации — суффикс «+chaos» (seed — в
+        // заголовке отчёта X2 и в byedpi_chaos_last_seed).
+        val chaosSuffix = if (requireContext().getPreferences()
+                .getBoolean(StrategyChaos.KEY_ENABLED, false)
+        ) "+chaos" else ""
         cmdSettings.summary = StrategyCodes.displayFor(
             requireContext().getPreferences().getCmdArgs(),
             requireContext().getPreferences().getStringNotNull("byedpi_proxytest_sni", "ya.ru")
-        )
+        ) + chaosSuffix
 
         if (cmdEnable) {
             val (cmdIp, cmdPort) = sharedPreferences?.checkIpAndPortInCmd() ?: Pair(null, null)

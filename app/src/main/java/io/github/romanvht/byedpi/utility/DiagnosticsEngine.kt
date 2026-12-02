@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.telephony.TelephonyManager
 import android.util.Log
+import androidx.core.content.edit
 import io.github.romanvht.byedpi.BuildConfig
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URL
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -98,6 +100,32 @@ object DiagnosticsEngine {
         DomainListUtils.syncLists(app)
         val sites = DomainListUtils.getActiveDomains(app).toList()
 
+        // P9: если тумблер «Рандомизация» включён — сессия стратегии случайна.
+        // Временный движок: свежий seed на весь тест (оба прогона — одна строка,
+        // сравнение прогонов остаётся честным); работающий движок уже стартовал
+        // со своей сессионной строкой — берём его сохранённый seed. Seed в
+        // заголовке позволяет восстановить строку байт-в-байт (§2.3 спеки).
+        val chaosEnabled = prefs.getBoolean(StrategyChaos.KEY_ENABLED, false)
+        var chaosSeed: String? = null
+        var effectiveCommand = command
+        if (chaosEnabled) {
+            if (useRunningEngine) {
+                chaosSeed = prefs.getString(StrategyChaos.KEY_LAST_SEED, null)
+            } else {
+                val seed = SecureRandom().nextLong()
+                val applied = StrategyRandomizer.apply(command, seed)
+                if (applied.ok) {
+                    effectiveCommand = applied.strategy
+                    chaosSeed = seed.toString()
+                    prefs.edit { putString(StrategyChaos.KEY_LAST_SEED, chaosSeed) }
+                } else {
+                    Log.w(TAG, "chaos: randomization failed (${applied.error}) — template used as is")
+                }
+            }
+        }
+        // Отчёт фиксированно на русском (решение №4) — как autopilotStateRu.
+        val displayLabel = if (chaosSeed != null) "$displayCode+chaos" else displayCode
+
         // --- 1. Окружение — один раз перед прогонами ---
         onProgress.invoke(app.getString(R.string.diag_progress_env))
         val timeFmt = SimpleDateFormat("yyyy-MM-dd HH:mm z", Locale.ENGLISH)
@@ -129,7 +157,10 @@ object DiagnosticsEngine {
         }
         sb.appendLine("${app.getString(R.string.diag_private_dns)}: ${describePrivateDns(app, privateDns)}")
         sb.appendLine("$engineLine; ${app.getString(R.string.diag_quic)}: ${onOff(app, quicBlock)}")
-        sb.appendLine("${app.getString(R.string.diag_strategy)}: $displayCode ($sourceLabel)")
+        sb.appendLine("${app.getString(R.string.diag_strategy)}: $displayLabel ($sourceLabel)")
+        if (chaosSeed != null) {
+            sb.appendLine("Рандомизация: ON, seed=$chaosSeed")
+        }
         sb.appendLine("${app.getString(R.string.diag_autopilot)}: ${autopilotStateRu(app)}")
         val note = prefs.getStringNotNull("diagnostic_note", "").trim()
         if (note.isNotEmpty()) {
@@ -154,14 +185,14 @@ object DiagnosticsEngine {
         val scores = mutableListOf<Int>()
         val total = sites.size
         for (run in 1..2) {
-            onProgress.invoke(runLabel(app, displayCode, isCustom, run))
+            onProgress.invoke(runLabel(app, displayLabel, isCustom, run))
             sb.appendLine()
-            sb.appendLine("— ${runLabel(app, displayCode, isCustom, run)} —")
+            sb.appendLine("— ${runLabel(app, displayLabel, isCustom, run)} —")
             var engine: NativeEngine? = null
             try {
                 if (!useRunningEngine) {
                     engine = NativeEngine(app, Mode.Proxy, foreground = false)
-                    engine.start(testConfiguration(app, command, ip, port.toInt()))
+                    engine.start(testConfiguration(app, effectiveCommand, ip, port.toInt()))
                     delay(600)
                 }
                 val score = appendChecks(app, sb, ip, port.toInt(), timeout, sites)
