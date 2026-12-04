@@ -155,6 +155,8 @@ struct params {
     int fake_ttl_min; // --fake-ttl-rand MIN:MAX, случайный TTL фейков
     int fake_ttl_max; // на соединение (sticky); 0 = выключено
     int tlsrec_jitter; // --tlsrec-jitter N, джиттер tlsrec-позиций на соединение
+    int pool_random;   // --pool-random: 1=fake (per-фейк, как раньше), 2=conn
+                       // (sticky SNI пула на соединение); 0 = выключено
     
     bool tfo;
     unsigned int timeout, ptimeout;

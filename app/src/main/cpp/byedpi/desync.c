@@ -512,7 +512,8 @@ static long jitter_pos(unsigned int seed, unsigned int idx,
 
 
 static void tamp(char *buffer, size_t bfsize, ssize_t *n, 
-        const struct desync_params *dp, struct proto_info *info)
+        const struct desync_params *dp, struct proto_info *info,
+        struct eval *val)
 {
     if (dp->mod_http && is_http(buffer, *n)) {
         LOG(LOG_S, "modify HTTP: n=%zd\n", *n);
@@ -541,6 +542,16 @@ static void tamp(char *buffer, size_t bfsize, ssize_t *n,
                 pos -= 5;
             }
             pos += (long )part.s * (part.r - r);
+            // P10: per-connection джиттер tlsrec-позиций (аддитивный,
+            // отдельный индексный диапазон 0x10000+; может отменить запись
+            // при pos < lp — существующая защита ниже)
+            if (params.tlsrec_jitter > 0) {
+                if (!val->pair->dseed) {
+                    val->pair->dseed = (unsigned int )rand();
+                }
+                pos += jitter_pos(val->pair->dseed,
+                    0x10000 + (unsigned int )rc, 0, params.tlsrec_jitter);
+            }
             if (pos < lp) {
                 LOG(LOG_E, "tlsrec cancel: %ld < %ld\n", pos, lp);
                 break;
@@ -590,7 +601,7 @@ ssize_t desync(struct poolhd *pool,
         }
     }
     if (!skip) {
-        tamp(buffer, bfsize, np, &dp, &info);
+        tamp(buffer, bfsize, np, &dp, &info, val);
     }
     ssize_t n = *np;
     

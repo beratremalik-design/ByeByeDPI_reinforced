@@ -126,6 +126,10 @@ static const char help_text[] = {
     "                              Global, additive to -J, per connection\n"
     "    --fake-ttl-rand <m>:<M>   Random TTL of fake packets in range, sticky\n"
     "                              per connection, overrides -t/default\n"
+    "    --tlsrec-jitter <num>     Random deviation of tlsrec positions, 0-255\n"
+    "                              Global, additive, per connection\n"
+    "    --pool-random <mode>      SNI pool selection: fake - per fake packet\n"
+    "                              (default), conn - sticky per connection\n"
     "    -a, --udp-fake <count>    UDP fakes count, default 0\n"
     "    -k, --drop-quic           Silently drop UDP packets to port 443 (QUIC),\n"
     "                              client falls back to TCP/TLS after timeout\n"
@@ -192,6 +196,8 @@ const struct option options[] = {
     {"jitter",        1, 0, 'J'},
     {"split-jitter",  1, 0, 1001}, // long-only slot (P10)
     {"fake-ttl-rand", 1, 0, 1002}, // long-only slot (P10)
+    {"tlsrec-jitter", 1, 0, 1003}, // long-only slot (P10)
+    {"pool-random",   1, 0, 1004}, // long-only slot (P10)
     {"udp-fake",      1, 0, 'a'},
     {"drop-quic",     0, 0, 'k'}, // short-only slot (parse_args builds the opt string from this table)
     {"def-ttl",       1, 0, 'g'},
@@ -1240,6 +1246,26 @@ int parse_args(int argc, char **argv)
             else {
                 params.fake_ttl_min = (int )val;
                 params.fake_ttl_max = (int )val2;
+            }
+            break;
+
+        case 1003: // --tlsrec-jitter (P10)
+            val = strtol(optarg, &end, 0);
+            if (val < 0 || val > 255 || *end)
+                invalid = 1;
+            else
+                params.tlsrec_jitter = val;
+            break;
+
+        case 1004: // --pool-random conn|fake (P10)
+            if (!strcmp(optarg, "conn")) {
+                params.pool_random = 2;
+            }
+            else if (!strcmp(optarg, "fake")) {
+                params.pool_random = 1;
+            }
+            else {
+                invalid = 1;
             }
             break;
 
