@@ -74,7 +74,17 @@ class ByeDpiProxyCmdPreferences(val args: Array<String>) : ByeDpiProxyPreference
             },
             preferences.getStringNotNull("byedpi_proxy_ip", "127.0.0.1"),
             preferences.getStringNotNull("byedpi_proxy_port", "1080"),
-        )
+        ).let { args ->
+            // P10: kernel-флаги per-connection джиттера при тумблере
+            // «Джиттер ядра (эксп.)» — глобальные опции в конце команды
+            // (в группы -A не попадают). Fallback при старте — в
+            // ServiceManager.startSession (одна попытка без флагов).
+            if (StrategyChaos.isKernelEnabled(preferences)) {
+                args + StrategyChaos.KERNEL_ARGS
+            } else {
+                args
+            }
+        }
     )
 
     constructor(context: Context, command: String, host: String, port: Int) : this(

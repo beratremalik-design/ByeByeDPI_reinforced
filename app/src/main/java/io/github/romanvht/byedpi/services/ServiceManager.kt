@@ -6,12 +6,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
+import android.widget.Toast
 import android.util.Log
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.*
 import io.github.romanvht.byedpi.utility.AutopilotManager
+import io.github.romanvht.byedpi.utility.StrategyChaos
 import io.github.romanvht.byedpi.utility.createPauseNotification
+import io.github.romanvht.byedpi.utility.getPreferences
 import io.github.romanvht.byedpi.utility.registerNotificationChannel
+import androidx.core.content.edit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
@@ -178,6 +182,38 @@ object ServiceManager {
             current.started.await()
         } catch (e: CancellationException) {
             stopSession(current, await = false)
+            throw e
+        } catch (e: Throwable) {
+            // P10 fallback (спека §4.4): одна повторная попытка без
+            // kernel-флагов джиттера, если старт с ними не прошёл
+            // («ядро не поддерживает»); после неё тумблер выключается сам
+            // (текст chaos_kernel_toggle_summary/chaos_kernel_unsupported).
+            val cfg = if (current.configuration.isCompleted) {
+                current.configuration.getCompleted()
+            } else null
+            if (!current.stopping && commands.get() == command && cfg != null
+                    && StrategyChaos.hasKernelFlags(cfg.args)) {
+                Log.w(TAG, "P10 fallback: start failed with kernel jitter flags — one retry without them")
+                stopSession(current)
+                val prefs = app.getPreferences()
+                prefs.edit { putBoolean(StrategyChaos.KEY_KERNEL_FLAGS, false) }
+                Toast.makeText(app, R.string.chaos_kernel_unsupported, Toast.LENGTH_LONG).show()
+                val retry = Session(mode, NativeEngine(app, mode))
+                session = retry
+                retry.configuration.complete(
+                    cfg.copy(args = StrategyChaos.stripKernelFlags(cfg.args)))
+                publish(mode, AppStatus.Running, STARTED_BROADCAST)
+                monitor(retry, launchService = true)
+                try {
+                    if (configured?.isCompleted == false) {
+                        configured?.complete(retry.configured.await())
+                    }
+                    return@withLock retry.started.await()
+                } catch (e2: CancellationException) {
+                    stopSession(retry, await = false)
+                    throw e2
+                }
+            }
             throw e
         }
     }

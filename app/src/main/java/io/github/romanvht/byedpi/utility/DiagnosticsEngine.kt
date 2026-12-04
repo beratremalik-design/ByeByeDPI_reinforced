@@ -161,6 +161,15 @@ object DiagnosticsEngine {
         if (chaosSeed != null) {
             sb.appendLine("Рандомизация: ON, seed=$chaosSeed")
         }
+        // P10: kernel-джиттер — вставляется на РАБОЧЕМ старте движка;
+        // временные движки одиночного X2 идут вторым конструктором
+        // ByeDpiProxyCmdPreferences (мимо вставки) — эталонность прогонов
+        // сохраняется. Значения — из StrategyChaos.KERNEL_ARGS.
+        if (StrategyChaos.isKernelEnabled(prefs)) {
+            sb.appendLine("Джиттер ядра: ON (split±${StrategyChaos.KERNEL_SPLIT_JITTER}, " +
+                "ttl ${StrategyChaos.KERNEL_FAKE_TTL_MIN}..${StrategyChaos.KERNEL_FAKE_TTL_MAX}, " +
+                "tlsrec±${StrategyChaos.KERNEL_TLSREC_JITTER}, pool:conn; вставка на рабочем старте)")
+        }
         sb.appendLine("${app.getString(R.string.diag_autopilot)}: ${autopilotStateRu(app)}")
         val note = prefs.getStringNotNull("diagnostic_note", "").trim()
         if (note.isNotEmpty()) {
