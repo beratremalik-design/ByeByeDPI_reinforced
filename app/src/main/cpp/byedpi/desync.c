@@ -33,6 +33,21 @@
 #define ERR_WAIT -12
 
 
+// P10: TTL фейков — случайный в диапазоне --fake-ttl-rand, sticky на соединение
+// (0 = режим выключен — прежнее поведение: -t группы или DEFAULT_TTL)
+static int conn_fake_ttl(struct eval *val, const struct desync_params *opt)
+{
+    if (params.fake_ttl_max > 0) {
+        if (!val->pair->fake_ttl) {
+            val->pair->fake_ttl = params.fake_ttl_min
+                + rand() % (params.fake_ttl_max - params.fake_ttl_min + 1);
+        }
+        return val->pair->fake_ttl;
+    }
+    return opt->ttl ? opt->ttl : DEFAULT_TTL;
+}
+
+
 int setttl(int fd, int ttl)
 {
     int ret6 = setsockopt(fd, IPPROTO_IPV6,
@@ -226,7 +241,7 @@ static ssize_t send_fake(struct eval *val, const char *buffer,
         val->restore_fake = p;
         val->restore_fake_len = pkt.size;
         
-        if (setttl(val->fd, opt->ttl ? opt->ttl : DEFAULT_TTL) < 0) {
+        if (setttl(val->fd, conn_fake_ttl(val, opt)) < 0) {
             break;
         }
         val->restore_ttl = 1;
@@ -349,7 +364,7 @@ static ssize_t send_fake(struct eval *val, const char *buffer,
             uniperror("SetFilePointer");
             break;
         }
-        if (setttl(val->fd, opt->ttl ? opt->ttl : DEFAULT_TTL) < 0) {
+        if (setttl(val->fd, conn_fake_ttl(val, opt)) < 0) {
             break;
         }
         s->ov.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);

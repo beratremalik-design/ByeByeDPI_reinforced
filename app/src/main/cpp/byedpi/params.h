@@ -152,6 +152,9 @@ struct params {
     // P10: per-connection джиттер ядра (глобальные опции, аддитивные к
     // per-group параметрам; 0 = выключено, поведение прежнее)
     int split_jitter;
+    int fake_ttl_min; // --fake-ttl-rand MIN:MAX, случайный TTL фейков
+    int fake_ttl_max; // на соединение (sticky); 0 = выключено
+    int tlsrec_jitter; // --tlsrec-jitter N, джиттер tlsrec-позиций на соединение
     
     bool tfo;
     unsigned int timeout, ptimeout;

@@ -124,6 +124,8 @@ static const char help_text[] = {
     "                              Deterministic per connection and request\n"
     "    --split-jitter <num>      Extra random deviation of split positions, 0-255\n"
     "                              Global, additive to -J, per connection\n"
+    "    --fake-ttl-rand <m>:<M>   Random TTL of fake packets in range, sticky\n"
+    "                              per connection, overrides -t/default\n"
     "    -a, --udp-fake <count>    UDP fakes count, default 0\n"
     "    -k, --drop-quic           Silently drop UDP packets to port 443 (QUIC),\n"
     "                              client falls back to TCP/TLS after timeout\n"
@@ -189,6 +191,7 @@ const struct option options[] = {
     {"tlsminor",      1, 0, 'm'},
     {"jitter",        1, 0, 'J'},
     {"split-jitter",  1, 0, 1001}, // long-only slot (P10)
+    {"fake-ttl-rand", 1, 0, 1002}, // long-only slot (P10)
     {"udp-fake",      1, 0, 'a'},
     {"drop-quic",     0, 0, 'k'}, // short-only slot (parse_args builds the opt string from this table)
     {"def-ttl",       1, 0, 'g'},
@@ -1221,6 +1224,23 @@ int parse_args(int argc, char **argv)
                 invalid = 1;
             else
                 params.split_jitter = val;
+            break;
+
+        case 1002: // --fake-ttl-rand MIN:MAX (P10)
+            end = optarg;
+            val = strtol(end, &end, 0);
+            long val2 = val;
+            if (*end == ':') {
+                val2 = strtol(end + 1, &end, 0);
+            }
+            if (val < 1 || val > 255 || val2 < 1 || val2 > 255
+                    || val2 < val || *end) {
+                invalid = 1;
+            }
+            else {
+                params.fake_ttl_min = (int )val;
+                params.fake_ttl_max = (int )val2;
+            }
             break;
 
         case 'a':

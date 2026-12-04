@@ -85,6 +85,7 @@ struct eval {
     ssize_t round_sent;
     unsigned int round_count;
     unsigned int dseed;
+    int fake_ttl; // P10: per-connection случайный TTL фейков (0 = не выбран)
     
     struct desync_params *dp;
     uint64_t dp_mask;
