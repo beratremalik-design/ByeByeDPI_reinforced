@@ -122,6 +122,8 @@ static const char help_text[] = {
     "    -m, --tlsminor <ver>      Change minor version of TLS\n"
     "    -J, --jitter <num>        Random deviation of split positions, 0-255\n"
     "                              Deterministic per connection and request\n"
+    "    --split-jitter <num>      Extra random deviation of split positions, 0-255\n"
+    "                              Global, additive to -J, per connection\n"
     "    -a, --udp-fake <count>    UDP fakes count, default 0\n"
     "    -k, --drop-quic           Silently drop UDP packets to port 443 (QUIC),\n"
     "                              client falls back to TCP/TLS after timeout\n"
@@ -186,6 +188,7 @@ const struct option options[] = {
     {"tlsrec",        1, 0, 'r'},
     {"tlsminor",      1, 0, 'm'},
     {"jitter",        1, 0, 'J'},
+    {"split-jitter",  1, 0, 1001}, // long-only slot (P10)
     {"udp-fake",      1, 0, 'a'},
     {"drop-quic",     0, 0, 'k'}, // short-only slot (parse_args builds the opt string from this table)
     {"def-ttl",       1, 0, 'g'},
@@ -696,18 +699,26 @@ void clear_params(char *line, char **argv)
 
 int parse_args(int argc, char **argv) 
 {
-    int optc = sizeof(options)/sizeof(*options);
-    for (int i = 0, e = optc; i < e; i++)
-        optc += options[i].has_arg;
+    int optc = 0;
+    for (int i = 0; i < (int )(sizeof(options)/sizeof(*options)); i++) {
+        if (options[i].val > 0xff) {
+            continue; // long-only options (P10) — not in short optstring
+        }
+        optc += 1 + options[i].has_arg;
+    }
         
     char opt[optc + 1];
     opt[optc] = 0;
     
-    for (int i = 0, o = 0; o < optc; i++, o++) {
+    for (int i = 0, o = 0; i < (int )(sizeof(options)/sizeof(*options)); i++) {
+        if (options[i].val > 0xff) {
+            continue; // long-only options (P10)
+        }
         opt[o] = options[i].val;
+        o++;
         for (int c = options[i].has_arg; c; c--) {
-            o++;
             opt[o] = ':';
+            o++;
         }
     }
     //
@@ -1202,6 +1213,14 @@ int parse_args(int argc, char **argv)
                 invalid = 1;
             else
                 dp->jitter = val;
+            break;
+
+        case 1001: // --split-jitter (P10)
+            val = strtol(optarg, &end, 0);
+            if (val < 0 || val > 255 || *end)
+                invalid = 1;
+            else
+                params.split_jitter = val;
             break;
 
         case 'a':

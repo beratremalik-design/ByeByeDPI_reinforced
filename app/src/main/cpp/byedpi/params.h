@@ -148,6 +148,10 @@ struct params {
     bool wait_send;
     int def_ttl;
     bool custom_ttl;
+
+    // P10: per-connection джиттер ядра (глобальные опции, аддитивные к
+    // per-group параметрам; 0 = выключено, поведение прежнее)
+    int split_jitter;
     
     bool tfo;
     unsigned int timeout, ptimeout;

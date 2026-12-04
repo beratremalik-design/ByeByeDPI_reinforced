@@ -547,6 +547,11 @@ ssize_t desync(struct poolhd *pool,
         struct eval *val, struct buffer *buff, ssize_t *np, bool *wait)
 {
     struct desync_params dp = *val->pair->dp;
+    // P10: глобальный per-connection джиттер разбиений — аддитивно к per-group -J
+    if (params.split_jitter > 0) {
+        dp.jitter += params.split_jitter;
+        if (dp.jitter > 255) dp.jitter = 255;
+    }
     struct proto_info info = { 0 };
     
     int sfd = val->fd;
