@@ -80,6 +80,7 @@ struct eval {
     union sockaddr_u addr;
     char *host;
     int host_len;
+    int pool_sni; // P10: sticky SNI пула на соединение (0 = не выбран, иначе sidx+1)
     
     ssize_t recv_count;
     ssize_t round_sent;

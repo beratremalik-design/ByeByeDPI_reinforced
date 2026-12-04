@@ -123,7 +123,8 @@ static char *alloc_pktd(size_t n)
 
 
 static struct packet get_tcp_fake(const char *buffer, ssize_t n,
-        struct proto_info *info, const struct desync_params *opt)
+        struct proto_info *info, const struct desync_params *opt,
+        struct eval *val)
 {
     struct packet pkt = { 0 };
     if (opt->fake_data.data) {
@@ -161,7 +162,18 @@ static struct packet get_tcp_fake(const char *buffer, ssize_t n,
     int pool_n = opt->fake_sni_pool ? sni_pool_size() : 0;
     int sni_n = opt->fake_sni_count + pool_n;
     if (sni_n) {
-        int sidx = rand() % sni_n;
+        int sidx;
+        if (params.pool_random == 2) {
+            // P10: sticky-выбор SNI на соединение (sentinel sidx+1, 0 = не выбран;
+            // struct eval обнуляется memset'ом при создании)
+            if (!val->pair->pool_sni) {
+                val->pair->pool_sni = rand() % sni_n + 1;
+            }
+            sidx = val->pair->pool_sni - 1;
+        }
+        else {
+            sidx = rand() % sni_n;
+        }
         sni = sidx < pool_n ?
             sni_pool_get(sidx) : opt->fake_sni_list[sidx - pool_n];
     }
@@ -653,7 +665,7 @@ ssize_t desync(struct poolhd *pool,
         switch (part.m) {
             #ifdef FAKE_SUPPORT
             case DESYNC_FAKE:;
-                struct packet pkt = get_tcp_fake(buffer, n, &info, &dp);
+                struct packet pkt = get_tcp_fake(buffer, n, &info, &dp, val);
                 if (!pkt.data) {
                     return -1;
                 }
