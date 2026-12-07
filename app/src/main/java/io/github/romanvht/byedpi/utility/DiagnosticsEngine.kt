@@ -157,6 +157,16 @@ object DiagnosticsEngine {
         }
         sb.appendLine("${app.getString(R.string.diag_private_dns)}: ${describePrivateDns(app, privateDns)}")
         sb.appendLine("$engineLine; ${app.getString(R.string.diag_quic)}: ${onOff(app, quicBlock)}")
+        // P11: режим резолвинга целей ядром (КОНФИГУРАЦИЯ; вставка --doh
+        // происходит на рабочем старте, прогоны X2 идут мимо неё —
+        // эталонные). Fallback на getaddrinfo выполняет само ядро при
+        // неудаче (виден только в логе ядра).
+        sb.appendLine(
+            "DoH: " + if (DnsOverHttps.isEnabled(prefs))
+                "ON (${DnsOverHttps.endpoint(prefs)})"
+            else
+                "OFF (плейнтекст UDP53)"
+        )
         sb.appendLine("${app.getString(R.string.diag_strategy)}: $displayLabel ($sourceLabel)")
         if (chaosSeed != null) {
             sb.appendLine("Рандомизация: ON, seed=$chaosSeed")
@@ -279,6 +289,13 @@ object DiagnosticsEngine {
         if (note.isNotEmpty()) {
             sb.appendLine("${app.getString(R.string.diag_note)}: $note")
         }
+        // P11: режим резолвинга целей ядром — конфигурация (см. одиночный X2)
+        sb.appendLine(
+            "DoH: " + if (DnsOverHttps.isEnabled(prefs))
+                "ON (${DnsOverHttps.endpoint(prefs)})"
+            else
+                "OFF (плейнтекст UDP53)"
+        )
         sb.appendLine(app.getString(R.string.diag_x2_fullpack_rules))
         sb.appendLine()
 
