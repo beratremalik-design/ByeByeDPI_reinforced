@@ -26,4 +26,16 @@
         <item name="blacklist">Blacklist</item>
         <item name="whitelist">Whitelist</item>
     </array>
+
+    <!-- P11: предустановки DoH-эндпоинтов (RFC 8484 wireformat) -->
+    <array name="doh_endpoint_entries">
+        <item>8.8.8.8 (Google, default)</item>
+        <item>dns.google (Google)</item>
+        <item>1.1.1.1 (Cloudflare, untested on RT)</item>
+    </array>
+    <array name="doh_endpoint_values">
+        <item>https://8.8.8.8/dns-query</item>
+        <item>https://dns.google/dns-query</item>
+        <item>https://1.1.1.1/dns-query</item>
+    </array>
 </resources>

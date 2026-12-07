@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import io.github.romanvht.byedpi.data.UISettings
 import io.github.romanvht.byedpi.utility.DomainListUtils
+import io.github.romanvht.byedpi.utility.DnsOverHttps
 import io.github.romanvht.byedpi.utility.StrategyChaos
 import io.github.romanvht.byedpi.utility.checkIpAndPortInArgs
 import io.github.romanvht.byedpi.utility.getCmdArgs
@@ -84,6 +85,17 @@ class ByeDpiProxyCmdPreferences(val args: Array<String>) : ByeDpiProxyPreference
             } else {
                 args
             }
+        }.let { args ->
+            // P11: --doh <url> при тумблере «DoH-резолвер» — глобальная
+            // опция в конце команды (резолвинг целей через DoH, fallback
+            // getaddrinfo на стороне ядра). dns_ip остаётся объявленным
+            // системе. Вставка только на рабочем старте — как у P10.
+            val dohArgs = DnsOverHttps.argsFor(preferences)
+            if (dohArgs != null) {
+                args + dohArgs
+            } else {
+                args
+            }
         }
     )
 
@@ -92,10 +104,13 @@ class ByeDpiProxyCmdPreferences(val args: Array<String>) : ByeDpiProxyPreference
     )
 }
 
-class ByeDpiProxyUIPreferences(val settings: UISettings = UISettings()) : ByeDpiProxyPreferences {
+class ByeDpiProxyUIPreferences(
+    val settings: UISettings = UISettings(),
+    private val preferences: SharedPreferences? = null,
+) : ByeDpiProxyPreferences {
 
     constructor(preferences: SharedPreferences) : this(
-        UISettings.fromSharedPreferences(preferences)
+        UISettings.fromSharedPreferences(preferences), preferences
     )
 
     val uiargs: Array<String>
@@ -184,6 +199,12 @@ class ByeDpiProxyUIPreferences(val settings: UISettings = UISettings()) : ByeDpi
 
             // U2: полный текст аргументов в лог не попадает (только счётчик)
             Log.d("ProxyPref", "UI to cmd: ${args.size} args")
-            return args.toTypedArray()
+            // P11: --doh при тумблере — на рабочем старте (как в Cmd-пути)
+            val dohArgs = preferences?.let { DnsOverHttps.argsFor(it) }
+            return if (dohArgs != null) {
+                (args + dohArgs).toTypedArray()
+            } else {
+                args.toTypedArray()
+            }
         }
 }

@@ -248,6 +248,10 @@
     <string name="chaos_kernel_toggle_summary">Adds kernel flags to the strategy: random split shift and fake TTL per connection, random TLS-record borders. Applied on the next start; if the kernel does not support them — one start without them and the toggle turns itself off.</string>
     <string name="chaos_kernel_unsupported">Kernel without jitter support — session jitter applied</string>
 
+    <!-- P11: kernel DoH resolver (spec §5 = P5) -->
+    <string name="doh_toggle_title">DoH resolver (experimental)</string>
+    <string name="doh_toggle_summary">Resolves target hostnames via DoH (RFC 8484, TLS 443) instead of plaintext UDP53: DNS becomes invisible to the ISP. ~3 s deadline, automatic fallback to the system resolver on failure. The tunnel DNS server (dns_ip) stays declared to the system. Applied on the next start; shown in the X2 report as a "DoH:" line.</string>
+    <string name="doh_endpoint_title">DoH endpoint</string>
     <string name="domain_lists">Domain Lists</string>
     <string name="domain_lists_summary">Managing domain lists for testing</string>
     <string name="domain_list_add_new">Add new list</string>

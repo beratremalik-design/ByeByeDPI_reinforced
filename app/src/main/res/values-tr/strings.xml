@@ -169,6 +169,10 @@
     <string name="proxytest_requests_desc">Daha yüksek bir sayı doğruluğu artırır ama stabiliteyi azaltabilir</string>
     <string name="proxytest_limit_desc">Daha yüksek bir sayı testi hızlandırır ama stabiliteyi azaltabilir</string>
     <string name="proxytest_timeout_desc">Daha yüksek bir sayı testi yavaşlatır ama stabiliteyi artırır</string>
+    <!-- P11: çekirdek DoH çözücü (spec §5 = P5) -->
+    <string name="doh_toggle_title">DoH çözücü (deneysel)</string>
+    <string name="doh_toggle_summary">Hedef adları DoH üzerinden (RFC 8484, TLS 443) çözümlenir: DNS sağlayıcıya görünmez hale gelir. ~3 sn zaman aşımı, hata durumunda sistem çözücüsüne otomatik dönüş. Tünelin DNS sunucusu (dns_ip) değişmez. Sonraki başlatmada uygulanır; X2 raporunda "DoH:" satırında görünür.</string>
+    <string name="doh_endpoint_title">DoH uç noktası</string>
     <string name="domain_lists">Alan Adı Listeleri</string>
     <string name="domain_lists_summary">Test için alan adı listelerini ekleyin, düzenleyin veya kaldırın</string>
     <string name="domain_list_add_new">Yeni Liste Ekle</string>

@@ -169,6 +169,10 @@
     <string name="proxytest_requests_desc">Үлкен мән дәлдікті арттырады, бірақ тұрақтылықты төмендетуі мүмкін</string>
     <string name="proxytest_limit_desc">Үлкен мән тесттің жылдамдығын арттырады, бірақ тұрақтылықты төмендетуі мүмкін</string>
     <string name="proxytest_timeout_desc">Үлкен мән тесттің жылдамдығын азайтады, бірақ тұрақтылықты арттырады</string>
+    <!-- P11: ядро DoH-резолвері (спека §5 = P5) -->
+    <string name="doh_toggle_title">DoH-резолвер (эксперименттік)</string>
+    <string name="doh_toggle_summary">Мақсаттарды DoH арқылы (RFC 8484, TLS 443) ашу: DNS провайдерге көрінбейді. ~3 с дедлайн, сәтсіздікте жүйелік резолвингке автоқайта орады. Туннельдің DNS-сервері (dns_ip) өзгеріссіз қалады. Келесі іске қосуда қолданылады; X2-есепте «DoH:» жолымен көрінеді.</string>
+    <string name="doh_endpoint_title">DoH-эндпоинт</string>
     <string name="domain_lists">Домендер тізімдері</string>
     <string name="domain_lists_summary">Тестілеу үшін домендер тізімдерін қосыңыз, өңдеңіз немесе жойыңыз</string>
     <string name="domain_list_add_new">Жаңа тізім қосу</string>

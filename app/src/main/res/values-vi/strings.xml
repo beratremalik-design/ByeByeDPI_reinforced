@@ -170,6 +170,10 @@
     <string name="proxytest_requests_desc">Số lớn hơn tăng độ chính xác nhưng có thể giảm ổn định</string>
     <string name="proxytest_limit_desc">Số lớn hơn tăng tốc độ kiểm tra nhưng có thể giảm ổn định</string>
     <string name="proxytest_timeout_desc">Số lớn hơn giảm tốc độ kiểm tra nhưng tăng ổn định</string>
+    <!-- P11: bộ phân giải DoH của nhân (đặc tả §5 = P5) -->
+    <string name="doh_toggle_title">Bộ phân giải DoH (thử nghiệm)</string>
+    <string name="doh_toggle_summary">Phân giải tên đích qua DoH (RFC 8484, TLS 443) thay vì UDP53 bản rõ: DNS không còn hiển thị với nhà mạng. Hạn ~3 giây, khi thất bại tự động quay về bộ phân giải hệ thống. Máy chủ DNS của tunnel (dns_ip) giữ nguyên. Áp dụng từ lần khởi động tiếp theo; hiển thị trong báo cáo X2 bằng dòng "DoH:".</string>
+    <string name="doh_endpoint_title">Điểm cuối DoH</string>
     <string name="domain_lists">Danh sách tên miền</string>
     <string name="domain_lists_summary">Quản lý danh sách tên miền dùng để kiểm tra</string>
     <string name="domain_list_add_new">Thêm danh sách mới</string>
