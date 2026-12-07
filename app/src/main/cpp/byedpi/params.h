@@ -160,6 +160,11 @@ struct params {
     
     bool tfo;
     unsigned int timeout, ptimeout;
+
+    // P11: URL DoH-эндпоинта (--doh https://8.8.8.8/dns-query, long-only
+    // слот 1005); NULL = выключено, поведение без флага байт-в-байт прежнее.
+    // Семантика в proxy.c resolve(): DoH → fallback getaddrinfo.
+    const char *doh_url;
     int to_count_lim;
     int to_bytes_lim;
     char cache_pre;

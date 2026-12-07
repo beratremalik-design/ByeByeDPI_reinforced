@@ -10,6 +10,7 @@
 #include "packets.h"
 #include "error.h"
 #include "conev.h"
+#include "doh.h"
 
 #ifndef _WIN32
     #include <arpa/inet.h>
@@ -130,6 +131,9 @@ static const char help_text[] = {
     "                              Global, additive, per connection\n"
     "    --pool-random <mode>      SNI pool selection: fake - per fake packet\n"
     "                              (default), conn - sticky per connection\n"
+    "    --doh <url>               Resolve target hostnames via DoH (RFC 8484)\n"
+    "                              over TLS 443, e.g. https://8.8.8.8/dns-query\n"
+    "                              ~3s timeout, falls back to getaddrinfo\n"
     "    -a, --udp-fake <count>    UDP fakes count, default 0\n"
     "    -k, --drop-quic           Silently drop UDP packets to port 443 (QUIC),\n"
     "                              client falls back to TCP/TLS after timeout\n"
@@ -198,6 +202,9 @@ const struct option options[] = {
     {"fake-ttl-rand", 1, 0, 1002}, // long-only slot (P10)
     {"tlsrec-jitter", 1, 0, 1003}, // long-only slot (P10)
     {"pool-random",   1, 0, 1004}, // long-only slot (P10)
+    #ifdef DOH_SUPPORT
+    {"doh",           1, 0, 1005}, // long-only slot (P11)
+    #endif
     {"udp-fake",      1, 0, 'a'},
     {"drop-quic",     0, 0, 'k'}, // short-only slot (parse_args builds the opt string from this table)
     {"def-ttl",       1, 0, 'g'},
@@ -1268,6 +1275,18 @@ int parse_args(int argc, char **argv)
                 invalid = 1;
             }
             break;
+
+        #ifdef DOH_SUPPORT
+        case 1005: // --doh <url> (P11): валидация разбора без сети;
+                   // TLS/кэш инициализируются лениво при первом resolve
+            if (doh_config(optarg)) {
+                invalid = 1;
+            }
+            else {
+                params.doh_url = optarg;
+            }
+            break;
+        #endif
 
         case 'a':
             val = strtol(optarg, &end, 0);

@@ -12,6 +12,7 @@
 #include "extend.h"
 #include "error.h"
 #include "packets.h"
+#include "doh.h"
 
 #ifdef _WIN32
     #include <winsock2.h>
@@ -140,6 +141,18 @@ static int resolve(const char *chost, int len,
     memcpy(host, chost, len);
     
     LOG(LOG_S, "resolve: %s\n", host);
+    
+    // P11: при --doh резолвинг целей через DoH (RFC 8484) поверх TLS 443;
+    // любая неудача (сеть/таймаут ~3 с/сервер) — fallback на getaddrinfo,
+    // параметр не роняет резолвинг. Без флага поведение прежнее.
+    #ifdef DOH_SUPPORT
+    if (params.doh_url) {
+        if (doh_resolve(host, params.ipv6 ? AF_UNSPEC : AF_INET, addr) == 0) {
+            return 0;
+        }
+        LOG(LOG_S, "doh: fallback: %s\n", host);
+    }
+    #endif
     
     if (getaddrinfo(host, 0, &hints, &res) || !res) {
         return -1;
