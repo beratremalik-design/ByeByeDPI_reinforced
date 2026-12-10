@@ -11,6 +11,7 @@ import androidx.preference.*
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.BuildConfig
 import io.github.romanvht.byedpi.activities.DiagnosticsActivity
+import io.github.romanvht.byedpi.activities.NetworkProfilesActivity
 import io.github.romanvht.byedpi.activities.TestActivity
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.PrivateDnsState
@@ -59,6 +60,15 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         findPreferenceNotNull<Preference>("diagnostics")
             .setOnPreferenceClickListener {
                 val intent = Intent(context, DiagnosticsActivity::class.java)
+                startActivity(intent)
+                true
+            }
+
+        // P15: «Профили сетей» — стратегия/тумблеры per-SSID, запись
+        // по автоподбору, ручной fallback без геолокации
+        findPreferenceNotNull<Preference>("network_profiles")
+            .setOnPreferenceClickListener {
+                val intent = Intent(context, NetworkProfilesActivity::class.java)
                 startActivity(intent)
                 true
             }
@@ -157,6 +167,10 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
 
         // U8: строка-состояние под «Запустить автоподбор сейчас»
         runAutopilot.summary = AutopilotManager.stateDescription(requireContext())
+
+        // P15: строка-состояние под «Профили сетей» — сеть + профиль
+        findPreferenceNotNull<Preference>("network_profiles").summary =
+            NetworkProfiles.describeCurrent(requireContext())
 
         // U2: в строке редактора команд показываем код стратегии пака
         // (A1..C10); своя строка пользователя отображается как есть.

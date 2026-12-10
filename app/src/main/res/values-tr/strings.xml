@@ -377,4 +377,35 @@
     <string name="diag_verdict_partial">bazı alan adlarına doğrudan erişilemiyor</string>
     <string name="diag_progress_probe">Video başlangıç testi…</string>
     <string name="diag_flaky">bilinen dalgalanma, gürültü</string>
+    <!-- P15/P16: ağ profilleri + sağlık dedektörü -->
+    <string name="network_profiles">Ağ profilleri</string>
+    <string name="np_settings_summary_with">%1$s · profil %2$s (%3$s)</string>
+    <string name="np_settings_summary_without">%1$s · profil yok</string>
+    <string name="np_current_network">Geçerli ağ: %1$s</string>
+    <string name="np_current_network_unknown">Ağ algılanamadı (konum izni yok veya SSID kullanılamıyor). Varsayılan profil kullanılır.</string>
+    <string name="np_default_profile">Varsayılan profil (ağ algılanamadı)</string>
+    <string name="np_location_needed">Android 9+, Wi-Fi adını yalnızca konum izniyle verir (koordinatlar okunmaz ve kaydedilmez). İzin yoksa varsayılan profil ve manuel seçim kullanılır.</string>
+    <string name="np_request_location">Konuma izin ver</string>
+    <string name="np_save_current">Geçerli ayarları profil olarak kaydet</string>
+    <string name="np_apply_now">Uygula</string>
+    <string name="np_overwrite">Geçerli ayarlardan üzerine yaz</string>
+    <string name="np_delete">Sil</string>
+    <string name="np_empty">Henüz profil yok — otomatik seçimi çalıştırın, sonuç geçerli ağın profiline kaydedilir.</string>
+    <string name="np_profile_meta">Strateji %1$s · %2$s</string>
+    <string name="np_profile_avg">Ortalama puan %1$.2f</string>
+    <string name="np_profile_youtubei">youtubei %1$s</string>
+    <string name="np_toggle_chaos">Rastgeleleştirme AÇIK</string>
+    <string name="np_toggle_kernel">Çekirdek jitter AÇIK</string>
+    <string name="np_toggle_doh">DoH AÇIK</string>
+    <string name="np_profile_settings_only">Otomatik seçim verisi olmayan ayarlar</string>
+    <string name="np_applied_toast">Profil uygulandı: %1$s</string>
+    <string name="np_overwrite_confirm">«%1$s» ağının profili geçerli ayarlarla üzerine yazılsın mı (strateji, anahtarlar)?</string>
+    <string name="np_delete_confirm">«%1$s» ağının profili silinsin mi? Sonraki otomatik seçim onu yeniden oluşturur.</string>
+    <string name="np_banner_applied">Ağ profili uygulandı: %1$s</string>
+    <string name="health_banner_title">Ağ sağlığı</string>
+    <string name="health_banner_probing">Ağ sağlığı kontrol ediliyor…</string>
+    <string name="health_banner_blocked">Görünüşe göre TSPU bu ağ için yeniden yapılandırıldı (strateji geçmiyor): %1$d/%2$d alan adı yanıt veriyor. Otomatik seçimi çalıştırın.</string>
+    <string name="health_banner_stale">Ağ profili eski (test %1$d/%2$d profil eşiğinin altında). Otomatik seçimi çalıştırın.</string>
+    <string name="health_check_result">Ağ kontrolü: %1$d/%2$d alan adı yanıt veriyor</string>
+    <string name="menu_check_health">Ağ sağlığını kontrol et</string>
 </resources>

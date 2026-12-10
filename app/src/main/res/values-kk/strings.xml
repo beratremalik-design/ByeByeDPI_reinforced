@@ -377,4 +377,35 @@
     <string name="diag_verdict_partial">кейбір домендерге тікелей кіру мүмкін емес</string>
     <string name="diag_progress_probe">Бейне басталуын тексеру…</string>
     <string name="diag_flaky">белгілі ауытқу, шу</string>
+    <!-- P15/P16: желі профильдері + денсаулық детекторы -->
+    <string name="network_profiles">Желі профильдері</string>
+    <string name="np_settings_summary_with">%1$s · %2$s профилі (%3$s)</string>
+    <string name="np_settings_summary_without">%1$s · профиль жоқ</string>
+    <string name="np_current_network">Ағымдағы желі: %1$s</string>
+    <string name="np_current_network_unknown">Желі анықталмады (геолокация рұқсаты жоқ немесе SSID қолжетімсіз). «Әдепкі» профиль қолданылады.</string>
+    <string name="np_default_profile">Әдепкі профиль (желі анықталмады)</string>
+    <string name="np_location_needed">Android 9+ Wi-Fi атын геолокация рұқсатымен ғана береді (координаттар оқылмайды және сақталмайды). Рұқсат болмаса — «әдепкі» профиль және қолмен таңдау.</string>
+    <string name="np_request_location">Геолокацияға рұқсат беру</string>
+    <string name="np_save_current">Ағымдағы параметрлерді профиль ретінде сақтау</string>
+    <string name="np_apply_now">Қолдану</string>
+    <string name="np_overwrite">Ағымдағыдан қайта жазу</string>
+    <string name="np_delete">Жою</string>
+    <string name="np_empty">Әзірге профиль жоқ — автопікірді іске қосыңыз, нәтиже ағымдағы желі профиліне сақталады.</string>
+    <string name="np_profile_meta">Стратегия %1$s · %2$s</string>
+    <string name="np_profile_avg">Орташа балл %1$.2f</string>
+    <string name="np_profile_youtubei">youtubei %1$s</string>
+    <string name="np_toggle_chaos">Рандомизация қосулы</string>
+    <string name="np_toggle_kernel">Ядро джиттері қосулы</string>
+    <string name="np_toggle_doh">DoH қосулы</string>
+    <string name="np_profile_settings_only">Автопікір деректерсіз параметрлер</string>
+    <string name="np_applied_toast">Профиль қолданылды: %1$s</string>
+    <string name="np_overwrite_confirm">«%1$s» желісінің профилін ағымдағы параметрлермен қайта жазу керек пе (стратегия, ауыстырғыштар)?</string>
+    <string name="np_delete_confirm">«%1$s» желісінің профилін жою керек пе? Келесі автопікір оны қайта жасайды.</string>
+    <string name="np_banner_applied">Желі профилі қолданылды: %1$s</string>
+    <string name="health_banner_title">Желі денсаулығы</string>
+    <string name="health_banner_probing">Желі денсаулығы тексерілуде…</string>
+    <string name="health_banner_blocked">Көрінеді, ТСПУ осы желі үшін қайта бапталды (стратегия өтпейді): %1$d/%2$d домен жауап береді. Автопікірді іске қосыңыз.</string>
+    <string name="health_banner_stale">Желі профилі ескірген (сынақ %1$d/%2$d профиль шегінен төмен). Автопікірді іске қосыңыз.</string>
+    <string name="health_check_result">Желі тексеруі: %1$d/%2$d домен жауап береді</string>
+    <string name="menu_check_health">Желі денсаулығын тексеру</string>
 </resources>

@@ -390,4 +390,35 @@
     <string name="diag_x2_fullpack_rules">Rules: each of the 30 strategies ×2 runs, each run lists results for all domains; the express set (environment/direct) is not applied; the engine restarts between runs.</string>
     <string name="diag_network_cellular">mobile</string>
     <!-- W8: strings of the D/v2/v3/U/W series missing in en -->
+    <!-- P15/P16: network profiles + health detector -->
+    <string name="network_profiles">Network profiles</string>
+    <string name="np_settings_summary_with">%1$s · profile %2$s (from %3$s)</string>
+    <string name="np_settings_summary_without">%1$s · no profile</string>
+    <string name="np_current_network">Current network: %1$s</string>
+    <string name="np_current_network_unknown">Network not detected (no location access or SSID unavailable). The default profile is used.</string>
+    <string name="np_default_profile">Default profile (network not detected)</string>
+    <string name="np_location_needed">Android 9+ reports the Wi-Fi name only with location access (coordinates are never read or stored). Without it, the default profile and manual selection are used.</string>
+    <string name="np_request_location">Allow location</string>
+    <string name="np_save_current">Save current settings as a profile</string>
+    <string name="np_apply_now">Apply</string>
+    <string name="np_overwrite">Overwrite from current</string>
+    <string name="np_delete">Delete</string>
+    <string name="np_empty">No profiles yet — run the autopilot and the result will be saved to the current network\'s profile.</string>
+    <string name="np_profile_meta">Strategy %1$s · %2$s</string>
+    <string name="np_profile_avg">Average score %1$.2f</string>
+    <string name="np_profile_youtubei">youtubei %1$s</string>
+    <string name="np_toggle_chaos">Randomization ON</string>
+    <string name="np_toggle_kernel">Kernel jitter ON</string>
+    <string name="np_toggle_doh">DoH ON</string>
+    <string name="np_profile_settings_only">Settings without autotune data</string>
+    <string name="np_applied_toast">Profile applied: %1$s</string>
+    <string name="np_overwrite_confirm">Overwrite the profile of network «%1$s» with the current settings (strategy, toggles)?</string>
+    <string name="np_delete_confirm">Delete the profile of network «%1$s»? The next autotune run will recreate it.</string>
+    <string name="np_banner_applied">Network profile applied: %1$s</string>
+    <string name="health_banner_title">Network health</string>
+    <string name="health_banner_probing">Checking network health…</string>
+    <string name="health_banner_blocked">The DPI rules seem to have changed for this network (the strategy does not pass): %1$d of %2$d domains respond. Run the autopilot.</string>
+    <string name="health_banner_stale">The network profile is stale (probe %1$d/%2$d below the profile threshold). Run the autopilot.</string>
+    <string name="health_check_result">Network check: %1$d of %2$d domains respond</string>
+    <string name="menu_check_health">Check network health</string>
 </resources>

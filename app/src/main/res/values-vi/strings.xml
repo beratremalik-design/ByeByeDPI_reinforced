@@ -378,4 +378,35 @@
     <string name="diag_verdict_partial">một số tên miền không truy cập được trực tiếp</string>
     <string name="diag_progress_probe">Kiểm tra khởi động video…</string>
     <string name="diag_flaky">lỗi flaky đã biết, nhiễu</string>
+    <!-- P15/P16: hồ sơ mạng + bộ phát hiện sức khỏe -->
+    <string name="network_profiles">Hồ sơ mạng</string>
+    <string name="np_settings_summary_with">%1$s · hồ sơ %2$s (từ %3$s)</string>
+    <string name="np_settings_summary_without">%1$s · chưa có hồ sơ</string>
+    <string name="np_current_network">Mạng hiện tại: %1$s</string>
+    <string name="np_current_network_unknown">Không xác định được mạng (không có quyền vị trí hoặc SSID không khả dụng). Dùng hồ sơ mặc định.</string>
+    <string name="np_default_profile">Hồ sơ mặc định (không xác định được mạng)</string>
+    <string name="np_location_needed">Android 9+ chỉ cung cấp tên Wi-Fi khi có quyền vị trí (tọa độ không được đọc hay lưu). Không có quyền thì dùng hồ sơ mặc định và chọn thủ công.</string>
+    <string name="np_request_location">Cho phép vị trí</string>
+    <string name="np_save_current">Lưu cài đặt hiện tại làm hồ sơ</string>
+    <string name="np_apply_now">Áp dụng</string>
+    <string name="np_overwrite">Ghi đè từ cài đặt hiện tại</string>
+    <string name="np_delete">Xóa</string>
+    <string name="np_empty">Chưa có hồ sơ nào — chạy tự động chọn, kết quả sẽ được lưu vào hồ sơ của mạng hiện tại.</string>
+    <string name="np_profile_meta">Chiến lược %1$s · %2$s</string>
+    <string name="np_profile_avg">Điểm trung bình %1$.2f</string>
+    <string name="np_profile_youtubei">youtubei %1$s</string>
+    <string name="np_toggle_chaos">Ngẫu nhiên hóa BẬT</string>
+    <string name="np_toggle_kernel">Jitter nhân BẬT</string>
+    <string name="np_toggle_doh">DoH BẬT</string>
+    <string name="np_profile_settings_only">Cài đặt không có dữ liệu tự động chọn</string>
+    <string name="np_applied_toast">Đã áp dụng hồ sơ: %1$s</string>
+    <string name="np_overwrite_confirm">Ghi đè hồ sơ của mạng «%1$s» bằng cài đặt hiện tại (chiến lược, công tắc)?</string>
+    <string name="np_delete_confirm">Xóa hồ sơ của mạng «%1$s»? Lần tự động chọn sau sẽ tạo lại nó.</string>
+    <string name="np_banner_applied">Đã áp dụng hồ sơ mạng: %1$s</string>
+    <string name="health_banner_title">Sức khỏe mạng</string>
+    <string name="health_banner_probing">Đang kiểm tra sức khỏe mạng…</string>
+    <string name="health_banner_blocked">Có vẻ TSPU đã cấu hình lại cho mạng này (chiến lược không vượt qua): %1$d/%2$d tên miền phản hồi. Chạy tự động chọn.</string>
+    <string name="health_banner_stale">Hồ sơ mạng đã cũ (kết quả thử %1$d/%2$d dưới ngưỡng hồ sơ). Chạy tự động chọn.</string>
+    <string name="health_check_result">Kiểm tra mạng: %1$d/%2$d tên miền phản hồi</string>
+    <string name="menu_check_health">Kiểm tra sức khỏe mạng</string>
 </resources>

@@ -390,4 +390,36 @@
     <string name="file_picker_unavailable">На устройстве отсутствует системный выбор файлов. Для продолжения предоставьте приложению доступ к файлам.</string>
     <string name="grant_access">Предоставить доступ</string>
     <string name="storage_access_not_granted">Доступ к файлам не предоставлен</string>
+    <!-- P15: профили сетей (план v7.1 §2.1) -->
+    <string name="network_profiles">Профили сетей</string>
+    <string name="np_settings_summary_with">%1$s · профиль %2$s (от %3$s)</string>
+    <string name="np_settings_summary_without">%1$s · профиля нет</string>
+    <string name="np_current_network">Текущая сеть: %1$s</string>
+    <string name="np_current_network_unknown">Сеть не определена (нет геолокации или SSID недоступен). Используется профиль «по умолчанию».</string>
+    <string name="np_default_profile">Профиль по умолчанию (сеть не определена)</string>
+    <string name="np_location_needed">Android 9+ отдаёт имя Wi-Fi только при доступе к геолокации (сами координаты не читаются и не сохраняются). Без него работает профиль «по умолчанию» и ручной выбор.</string>
+    <string name="np_request_location">Разрешить геолокацию</string>
+    <string name="np_save_current">Сохранить текущие настройки как профиль</string>
+    <string name="np_apply_now">Применить</string>
+    <string name="np_overwrite">Перезаписать из текущих</string>
+    <string name="np_delete">Удалить</string>
+    <string name="np_empty">Профилей пока нет — запустите автоподбор, и результат сохранится в профиль текущей сети.</string>
+    <string name="np_profile_meta">Стратегия %1$s · %2$s</string>
+    <string name="np_profile_avg">Средний балл %1$.2f</string>
+    <string name="np_profile_youtubei">youtubei %1$s</string>
+    <string name="np_toggle_chaos">Рандомизация ON</string>
+    <string name="np_toggle_kernel">Джиттер ядра ON</string>
+    <string name="np_toggle_doh">DoH ON</string>
+    <string name="np_profile_settings_only">Настройки без данных автоподбора</string>
+    <string name="np_applied_toast">Профиль применён: %1$s</string>
+    <string name="np_overwrite_confirm">Перезаписать профиль сети «%1$s» текущими настройками (стратегия, тумблеры)?</string>
+    <string name="np_delete_confirm">Удалить профиль сети «%1$s»? Автоподбор при следующем прогоне создаст его заново.</string>
+    <string name="np_banner_applied">Профиль сети применён: %1$s</string>
+    <!-- P16: детектор здоровья сети (план v7.1 §2.2) -->
+    <string name="health_banner_title">Здоровье сети</string>
+    <string name="health_banner_probing">Проверка здоровья сети…</string>
+    <string name="health_banner_blocked">Похоже, ТСПУ перенастроено для этой сети (стратегия не проходит): %1$d из %2$d доменов отвечают. Запустите автоподбор.</string>
+    <string name="health_banner_stale">Профиль сети устарел (проба %1$d/%2$d ниже порога профиля). Запустите автоподбор.</string>
+    <string name="health_check_result">Проверка сети: %1$d из %2$d доменов отвечают</string>
+    <string name="menu_check_health">Проверить здоровье сети</string>
 </resources>
