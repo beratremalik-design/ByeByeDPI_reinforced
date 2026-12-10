@@ -258,6 +258,27 @@ object AutopilotManager {
             scores = scores,
         ))
         apply(context, best)
+        // P15: результат автоподбора сохраняется в профиль текущей сети
+        // (plan v7.1 §2.1): повторный подбор перезаписывает. youtubei —
+        // суммарные проходы по прогону (для строки профиля и P16).
+        try {
+            var ytPasses = 0
+            var ytAttempts = 0
+            results.forEach { r ->
+                if (!r.isCompleted || r.totalRequests <= 0) return@forEach
+                r.siteResults.forEach { s ->
+                    if (s.site == "youtubei.googleapis.com") {
+                        ytPasses += s.successCount
+                        ytAttempts += s.totalCount
+                    }
+                }
+            }
+            NetworkProfiles.writeFromAutotune(
+                context, best, rotationPool(getState(prefs)), scores, ytPasses, ytAttempts,
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to save network profile", e)
+        }
         // W5 (п.4): прогон, запущенный кнопкой/настройкой, заканчивается
         // включением движка — полная автоматизация
         if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
@@ -348,11 +369,22 @@ object AutopilotManager {
      */
     fun beforeEngineStart(context: Context) {
         val prefs = context.getPreferences()
+        // P15 (план v7.1 §2.1): профиль сети — ДО ротации; при применённом
+        // профиле ротация пропускается (W-R7: профиль — единственный источник
+        // рабочего пака). «Своя» стратегия пользователя не заменяется
+        // ни профилем, ни ротацией (правило W4) — проверка внутри.
+        try {
+            if (NetworkProfiles.applyForEngineStart(context)) return
+        } catch (e: Exception) {
+            Log.w(TAG, "Network profile apply failed", e)
+        }
         if (!prefs.getBoolean(KEY_ROTATION_ENABLED, DEFAULT_ROTATION_ENABLED)) return
         if (!prefs.getCmdEnable()) return
         val current = prefs.getCmdArgs()
         val previousApplied = prefs.getStringNotNull(KEY_APPLIED, "")
-        val ownsCurrent = current == DEFAULT_CMD_ARGS || current == previousApplied
+        val profileApplied = prefs.getStringNotNull(NetworkProfiles.KEY_APPLIED, "")
+        val ownsCurrent = current == DEFAULT_CMD_ARGS || current == previousApplied ||
+            current == profileApplied
         if (!ownsCurrent) return
 
         val pool = rotationPool(getState(prefs))
