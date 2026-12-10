@@ -304,6 +304,11 @@ class MainActivity : BaseActivity() {
                 launch {
                     TestService.state.collect { updateTestBanner() }
                 }
+                launch {
+                    // P16: баннер здоровья сети — проба при старте движка
+                    // и по кнопке; молчание = здоровье (баннер скрыт)
+                    NetworkHealth.state.collect { updateHealthBanner() }
+                }
             }
         }
 
@@ -317,6 +322,9 @@ class MainActivity : BaseActivity() {
             if (appStatus.first != AppStatus.Running) this.start()
         }
 
+        // P15/P16: тап по баннеру здоровья — повторная проба сети
+        binding.healthBannerCard.setOnClickListener { runHealthProbe() }
+
         ShortcutUtils.update(this)
     }
 
@@ -326,6 +334,7 @@ class MainActivity : BaseActivity() {
         updateStatus()
         updateStrategyButton()
         updateTestBanner()
+        updateHealthBanner()
     }
 
     /**
@@ -364,6 +373,64 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    /** Кнопка/тап: проба здоровья сети прямо сейчас (P16). */
+    private fun runHealthProbe() {
+        if (TestService.isRunning || DiagnosticsService.isRunning) {
+            Toast.makeText(this, R.string.test_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                val result = NetworkHealth.run(this@MainActivity, allowTemporaryEngine = true)
+                if (result != null) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.health_check_result, result.passCount, result.total),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Health probe failed", e)
+            }
+        }
+    }
+
+    /**
+     * P15/P16: баннер здоровья сети. Приоритеты: (1) вердикт пробы
+     * (≥2 отказа — «ТСПУ перенастроено», ниже порога профиля — «профиль
+     * устарел»), (2) короткое уведомление P15 «профиль применён».
+     * Молчание (проба здорова и уведомления нет) — баннер скрыт.
+     */
+    private fun updateHealthBanner() {
+        val health = NetworkHealth.state.value
+        val engineRunning = appStatus.first == AppStatus.Running
+        val notice = NetworkProfiles.freshNotice(this)
+
+        when {
+            health.running && engineRunning -> {
+                binding.healthBannerCard.visibility = View.VISIBLE
+                binding.healthBannerText.text = getString(R.string.health_banner_probing)
+            }
+            engineRunning && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.BLOCKED -> {
+                binding.healthBannerCard.visibility = View.VISIBLE
+                binding.healthBannerText.text = getString(
+                    R.string.health_banner_blocked, health.passCount, health.total,
+                )
+            }
+            engineRunning && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.STALE_PROFILE -> {
+                binding.healthBannerCard.visibility = View.VISIBLE
+                binding.healthBannerText.text = getString(
+                    R.string.health_banner_stale, health.passCount, health.total,
+                )
+            }
+            notice != null -> {
+                binding.healthBannerCard.visibility = View.VISIBLE
+                binding.healthBannerText.text = getString(R.string.np_banner_applied, notice)
+            }
+            else -> binding.healthBannerCard.visibility = View.GONE
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         unregisterReceiver(receiver)
@@ -388,6 +455,11 @@ class MainActivity : BaseActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_check_health -> {
+                runHealthProbe()
+                true
+            }
+
             R.id.action_save_logs -> {
                 val intent = Intent(this, FileActivity::class.java)
                 intent.putExtra(FileActivity.EXTRA_MODE, FileActivity.MODE_CREATE)
@@ -472,6 +544,9 @@ class MainActivity : BaseActivity() {
             if (status == AppStatus.Running) R.string.status_connected
             else R.string.status_disconnected
         )
+
+        // P15: при старте движка профиль мог примениться — обновить баннер
+        updateHealthBanner()
     }
 
     /** Цвет из палитры панк-темы (см. values/colors.xml, блок W10). */
