@@ -63,7 +63,9 @@ class NetworkProfilesActivity : BaseActivity() {
         locationText = findViewById(R.id.npLocationText)
         locationButton = findViewById(R.id.npRequestLocation)
         findViewById<MaterialButton>(R.id.npSaveCurrent).setOnClickListener {
-            val ssid = NetworkProfiles.currentSsid(this) ?: NetworkProfiles.DEFAULT_SSID
+            // D-2: ключ текущей сети — SSID (13+) или отпечаток «net:…»;
+            // сеть не определена — профиль «по умолчанию».
+            val ssid = NetworkProfiles.currentNetworkKey(this)
             NetworkProfiles.overwriteFromCurrent(this, ssid)
             render()
         }

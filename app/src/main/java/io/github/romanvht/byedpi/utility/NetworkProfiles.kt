@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.util.AtomicFile
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -12,6 +13,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
+import io.github.romanvht.byedpi.data.PrivateDnsState
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.data.StrategyResult
 import java.io.File
@@ -27,29 +29,39 @@ import java.util.Locale
  * автоподбора обязана жить при сети.
  *
  * Хранение: filesDir/network_profiles.json — ключ профиля = SSID Wi-Fi
- * (или [DEFAULT_SSID] — профиль «по умолчанию» для сетей, где SSID
- * недоступен: нет геолокации/разрешения, скрытая сеть). Профиль =
- * стратегия (код A1..C10 или своя строка), пул ротации, тумблеры
- * (Рандомизация, Джиттер ядра, DoH + эндпоинт, DNS приложения),
- * дата/баллы последнего автоподбора, threshold_avg.
+ * (Android 13+, «Рядом с устройствами») или отпечаток сети «net:…»
+ * (Android 9–12), или [DEFAULT_SSID] — профиль «по умолчанию» для сетей,
+ * где идентификатор недоступен. Профиль = стратегия (код A1..C10 или своя
+ * строка), пул ротации, тумблеры (Рандомизация, Джиттер ядра, DoH +
+ * эндпоинт, DNS приложения), дата/баллы последнего автоподбора,
+ * threshold_avg + поля формата v2 (§3.2): id_method, net_name, dns_system,
+ * rtt_baseline.
  *
- * Запись: по завершении автоподбора пака ([AutopilotManager.onPackTestCompleted])
- * результат автоматически сохраняется в профиль текущей сети; повторный
- * подбор перезаписывает. Одиночный X2-эталон — контроль здоровья, НЕ
- * подбор: профиль не пишет (данные §4 плана — протокол эксперимента).
+ * Запись: по завершении автоподбора ([AutopilotManager.onTestRunCompleted] —
+ * D-2: любого полного прогона, пака или своего списка) результат
+ * автоматически сохраняется в профиль текущей сети; повторный подбор
+ * перезаписывает. Одиночный X2-эталон — контроль здоровья, НЕ подбор:
+ * профиль не пишет (данные §4 плана — протокол эксперимента).
  *
  * Чтение: на старте движка ([AutopilotManager.beforeEngineStart]) — профиль
- * текущего SSID (или дефолт, если SSID недоступен) подставляет сохранённую
- * стратегию и тумблеры. Приоритеты (правило W4/спека §2.1):
+ * текущего идентификатора (или дефолт) подставляет сохранённую стратегию и
+ * тумблеры. Приоритеты (правило W4/спека §2.1):
  * 1) «своя» стратегия пользователя — НЕ заменяется ни профилем, ни ротацией;
  * 2) профиль сети — приоритет над ротацией (W-R7: профиль — единственный
  *    источник рабочего пака); при применённом профиле ротация пропускается;
  * 3) ротация W4 — прежнее поведение (сетей без профиля это не касается).
  *
- * Android 9+ отдаёт SSID только при ACCESS_FINE_LOCATION и включённой
- * геолокации — permission добавлен в манифест, runtime-запрос живёт в
- * [io.github.romanvht.byedpi.activities.NetworkProfilesActivity]; без него
- * работает fallback: профиль «по умолчанию» + ручной выбор в UI.
+ * D-2 (план v7.2 §3): идентификация БЕЗ геолокации — ACCESS_FINE_LOCATION
+ * убран из манифеста и не запрашивается НИКОГДА.
+ * - Android 13+: настоящий SSID по разрешению «Рядом с устройствами»
+ *   (NEARBY_WIFI_DEVICES с neverForLocation);
+ * - Android 9–12 (или без Nearby): SSID недоступен принципиально — сеть
+ *   определяется отпечатком (шлюз/подсеть/DNS из DhcpInfo, без разрешений)
+ *   с ручным именем ([setNetworkName]); риск одинаковых роутеров
+ *   документируется в UI;
+ * - сеть не определена — профиль «по умолчанию».
+ * Идентификатор записывается при КАЖДОМ старте движка и при смене Wi-Fi
+ * ([recordCurrentNetwork]) — правило «никогда не ждать зря» (§3.2).
  *
  * Пак 30 / эталонный X2 / applicationId / версия не трогаются: профили
  * пишут и читают только обычные пользовательские prefs (byedpi_cmd_args
@@ -69,8 +81,29 @@ object NetworkProfiles {
     /** Сколько секунд показывать баннер «Профиль сети применён». */
     const val NOTICE_TTL_MS = 8_000L
 
-    /** Ключ профиля «по умолчанию» — SSID недоступен (нет геолокации). */
+    /** Ключ профиля «по умолчанию» — сеть не определена. */
     const val DEFAULT_SSID = ""
+
+    /** D-2: метод идентификации — настоящий SSID по «Рядом с устройствами» (13+). */
+    const val METHOD_NEARBY = "nearby"
+
+    /** D-2: метод идентификации — отпечаток сети (шлюз/подсеть/DNS), без разрешений. */
+    const val METHOD_FINGERPRINT = "fingerprint"
+
+    /** D-2: сеть не определена (нет Wi-Fi/отпечатка) — ключ «default». */
+    const val METHOD_DEFAULT = "default"
+
+    /** Префикс ключа-отпечатка сети. */
+    private const val FINGERPRINT_PREFIX = "net:"
+
+    // D-2 (§3.2): последний записанный идентификатор сети (каждый старт
+    // движка и смена Wi-Fi) — для смены Wi-Fi в UI и лога.
+    private const val KEY_LAST_NET_KEY = "byedpi_last_net_key"
+    private const val KEY_LAST_NET_METHOD = "byedpi_last_net_method"
+    private const val KEY_LAST_NET_AT = "byedpi_last_net_at"
+
+    // D-2 (§3.1): ручные имена сетей-отпечатков (JSON map ключ→имя).
+    private const val KEY_NET_NAMES = "byedpi_net_names"
 
     /**
      * Порог «профиль устарел» (P16): проба 4 доменов пересчитывается к
@@ -102,28 +135,68 @@ object NetworkProfiles {
         val threshold_avg: Double = 0.0,
         /** ISO-дата последней записи профиля (любой источник). */
         val saved_at: String = "",
+        /** D-2 формат v2 (§3.2): как сеть была идентифицирована (nearby/fingerprint/default). */
+        val id_method: String = "",
+        /** D-2 формат v2 (§3.2): отображаемое имя сети (SSID или ручное имя отпечатка). */
+        val net_name: String = "",
+        /** D-2 формат v2 (§5 лёгкая часть): системный Частный DNS + DNS приложения. */
+        val dns_system: String = "",
+        /** D-2 формат v2 (§4): RTT-база здоровья — заполняется в D-4. */
+        val rtt_baseline: Double = 0.0,
     )
 
     private val gson = Gson()
     private val mapType = object : TypeToken<MutableMap<String, Profile>>() {}.type
+    private val namesType = object : TypeToken<Map<String, String>>() {}.type
 
-    // ---------------- SSID ----------------
+    // ---------------- применение ----------------
 
-    fun hasLocationPermission(context: Context): Boolean =
+    /**
+     * D-2 (§3): идентификатор сети БЕЗ геолокации.
+     * [key] — ключ профиля (SSID или отпечаток «net:…»); [method] —
+     * nearby/fingerprint; [name] — отображаемое имя (SSID или ручное имя
+     * отпечатка, если задано).
+     */
+    data class NetworkId(val key: String, val method: String, val name: String?)
+
+    // ---------------- идентификация сети (D-2 §3) ----------------
+
+    /**
+     * Идентификатор текущей сети БЕЗ геолокации (план v7.2 §3):
+     * Android 13+ — настоящий SSID по разрешению «Рядом с устройствами»
+     * (NEARBY_WIFI_DEVICES, neverForLocation — геолокация не запрашивается
+     * и не читается НИКОГДА); Android 9–12 (или без Nearby) — отпечаток
+     * сети по DhcpInfo (шлюз/подсеть/DNS) без каких-либо разрешений.
+     * null — Wi-Fi нет (мобильный трафик) или отпечаток не определить:
+     * caller использует ключ «по умолчанию». Падений не бросает.
+     */
+    fun currentNetworkId(context: Context): NetworkId? {
+        val app = context.applicationContext
+        if (hasNearbyPermission(app)) {
+            ssidViaNearby(app)?.let { return NetworkId(it, METHOD_NEARBY, it) }
+        }
+        return fingerprint(app)?.let { NetworkId(it, METHOD_FINGERPRINT, networkName(app, it)) }
+    }
+
+    /** Разрешение «Рядом с устройствами» выдано (Android 13+). */
+    fun hasNearbyPermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION
+            context, Manifest.permission.NEARBY_WIFI_DEVICES
         ) == PackageManager.PERMISSION_GRANTED
 
     /**
-     * Текущий SSID (без кавычек) или null — недоступен (нет разрешения,
-     * выключена геолокация, сеть скрыта). Падений не бросает.
+     * SSID, если сеть определена по «Рядом с устройствами» (Android 13+);
+     * иначе null. Совместимость с P15-вызовами; новый код —
+     * [currentNetworkId]. Падений не бросает.
      */
-    fun currentSsid(context: Context): String? {
-        if (!hasLocationPermission(context)) return null
+    fun currentSsid(context: Context): String? =
+        currentNetworkId(context)?.takeIf { it.method == METHOD_NEARBY }?.key
+
+    private fun ssidViaNearby(context: Context): String? {
         return try {
             @Suppress("DEPRECATION")
-            val wifi = context.applicationContext
-                .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            val wifi = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             @Suppress("DEPRECATION")
             val raw = wifi?.connectionInfo?.ssid ?: return null
             val cleaned = raw.trim().removeSurrounding("\"")
@@ -131,8 +204,77 @@ object NetworkProfiles {
                 cleaned.startsWith("<") || cleaned == "0x"
             ) null else cleaned
         } catch (e: Exception) {
-            Log.w(TAG, "SSID unavailable", e)
+            Log.w(TAG, "SSID unavailable (nearby)", e)
             null
+        }
+    }
+
+    /**
+     * Отпечаток сети БЕЗ разрешений (Android 9–12 / fallback 13+):
+     * WifiManager.getDhcpInfo() — шлюз, префикс подсети, DNS-серверы.
+     * Ключ вида «net:<шлюз>/<префикс>:<dns1>:<dns2>». Известный риск
+     * (документируется в UI): два роутера с одинаковыми настройками дают
+     * одинаковый отпечаток — лечится ручным именем ([setNetworkName])
+     * и перезаписью профиля.
+     */
+    private fun fingerprint(context: Context): String? {
+        return try {
+            @Suppress("DEPRECATION")
+            val wifi = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            @Suppress("DEPRECATION")
+            val dhcp = wifi?.dhcpInfo ?: return null
+            if (dhcp.gateway == 0 && dhcp.ipAddress == 0) return null
+            val anchor = if (dhcp.gateway != 0) dhcp.gateway else dhcp.ipAddress
+            val prefix = if (dhcp.netmask != 0) Integer.bitCount(dhcp.netmask).toString() else "-"
+            val dns = listOf(dhcp.dns1, dhcp.dns2)
+                .filter { it != 0 }
+                .joinToString(":") { intToIp(it) }
+            if (dns.isEmpty()) null
+            else "$FINGERPRINT_PREFIX${intToIp(anchor)}/$prefix:$dns"
+        } catch (e: Exception) {
+            Log.w(TAG, "Network fingerprint failed", e)
+            null
+        }
+    }
+
+    /** DhcpInfo хранит адреса LSB-first: первый октет — младший байт. */
+    private fun intToIp(value: Int): String = String.format(
+        Locale.US, "%d.%d.%d.%d",
+        value and 0xFF, value shr 8 and 0xFF, value shr 16 and 0xFF, value shr 24 and 0xFF,
+    )
+
+    // ---------------- ручные имена сетей (D-2 §3.1) ----------------
+
+    private fun loadNames(prefs: android.content.SharedPreferences): Map<String, String> = try {
+        prefs.getString(KEY_NET_NAMES, null)
+            ?.let { gson.fromJson<Map<String, String>>(it, namesType) } ?: emptyMap()
+    } catch (_: Exception) {
+        emptyMap()
+    }
+
+    /** Ручное имя сети-отпечатка (null — не задано; SSID имена не требуют). */
+    fun networkName(context: Context, key: String): String? =
+        loadNames(context.getPreferences())[key]?.takeIf { it.isNotBlank() }
+
+    /**
+     * Сохранение/снятие ручного имени (пустая строка снимает). Если профиль
+     * ключа существует — синхронизирует поле net_name (формат v2, §3.2).
+     */
+    fun setNetworkName(context: Context, key: String, name: String) {
+        try {
+            val prefs = context.getPreferences()
+            val names = loadNames(prefs).toMutableMap()
+            if (name.isBlank()) names.remove(key) else names[key] = name
+            prefs.edit { putString(KEY_NET_NAMES, gson.toJson(names)) }
+            val profiles = loadAll(context)
+            val profile = profiles[key]
+            if (profile != null && profile.net_name != name) {
+                profiles[key] = profile.copy(net_name = name)
+                saveAll(context, profiles)
+            }
+            Log.i(TAG, "Network name set: key='${key.take(6)}…' -> ${name.ifBlank { "(снято)" }}")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to set network name", e)
         }
     }
 
@@ -164,21 +306,31 @@ object NetworkProfiles {
         }
     }
 
-    /** Имя профиля для UI: SSID или «профиль по умолчанию». */
-    fun displayName(context: Context, ssid: String): String =
-        if (ssid == DEFAULT_SSID) context.getString(R.string.np_default_profile) else ssid
+    /** Имя профиля для UI: ручное имя, имя из профиля, SSID или «по умолчанию». */
+    fun displayName(context: Context, ssid: String): String {
+        if (ssid == DEFAULT_SSID) return context.getString(R.string.np_default_profile)
+        // Отпечаток без имени показывается сырым ключом — рекомендуется
+        // назвать сеть (риск одинаковых роутеров, §3.1).
+        networkName(context, ssid)?.let { return it }
+        loadAll(context)[ssid]?.net_name?.takeIf { it.isNotBlank() }?.let { return it }
+        return ssid
+    }
 
     /**
      * Краткое описание текущего состояния для строки настроек
      * («Профили сетей»): сеть + профиль, если есть.
      */
     fun describeCurrent(context: Context): String {
-        val ssid = currentSsid(context)
+        val net = currentNetworkId(context)
         val profiles = loadAll(context)
-        val key = ssid ?: DEFAULT_SSID
+        val key = net?.key ?: DEFAULT_SSID
         val profile = profiles[key]
-        val network = ssid?.let { context.getString(R.string.np_current_network, it) }
-            ?: context.getString(R.string.np_current_network_unknown)
+        val network = when (net?.method) {
+            METHOD_NEARBY -> context.getString(R.string.np_current_network, net.key)
+            METHOD_FINGERPRINT -> context.getString(
+                R.string.np_current_network, displayName(context, key))
+            else -> context.getString(R.string.np_current_network_unknown)
+        }
         return if (profile != null && profile.strategy.isNotBlank()) {
             val whenSaved = profile.last_autotune.ifBlank { profile.saved_at }
             context.getString(
@@ -188,6 +340,55 @@ object NetworkProfiles {
         } else {
             context.getString(R.string.np_settings_summary_without, network)
         }
+    }
+
+    /**
+     * D-2 (§3.2): идентификатор сети определяется и записывается при
+     * КАЖДОМ старте движка ([AutopilotManager.beforeEngineStart], ДО
+     * подбора/профиля/ротации) и при смене Wi-Fi — правило «никогда не
+     * ждать зря»: пользователь не должен ждать скан, чтобы сеть
+     * «определилась». Результат — для главного окна, диагностики и лога.
+     */
+    fun recordCurrentNetwork(context: Context) {
+        try {
+            val net = currentNetworkId(context)
+            val prefs = context.getPreferences()
+            prefs.edit {
+                putString(KEY_LAST_NET_KEY, net?.key ?: DEFAULT_SSID)
+                putString(KEY_LAST_NET_METHOD, net?.method ?: METHOD_DEFAULT)
+                putLong(KEY_LAST_NET_AT, System.currentTimeMillis())
+            }
+            Log.i(TAG, "Network id recorded: method=${net?.method ?: METHOD_DEFAULT}, " +
+                "net='${displayName(context, net?.key ?: DEFAULT_SSID)}'")
+        } catch (e: Exception) {
+            Log.w(TAG, "Network id recording failed", e)
+        }
+    }
+
+    /** Ключ последней записи [recordCurrentNetwork] (для смены Wi-Fi в UI). */
+    fun lastRecordedKey(context: Context): String =
+        context.getPreferences().getString(KEY_LAST_NET_KEY, DEFAULT_SSID) ?: DEFAULT_SSID
+
+    /** Ключ текущей сети или «по умолчанию» (для ручных операций записи). */
+    fun currentNetworkKey(context: Context): String =
+        currentNetworkId(context)?.key ?: DEFAULT_SSID
+
+    /**
+     * D-2 (§5, лёгкая часть): DNS-метка профиля — системный Частный DNS
+     * (режим/хост) + DNS приложения. Полный объём DNS-меток — D-4.
+     */
+    private fun describeSystemDns(context: Context): String = try {
+        val prefs = context.getPreferences()
+        val app = prefs.getStringNotNull("dns_ip", "1.1.1.1")
+        val private = when (val state = PrivateDnsUtils.getState(context)) {
+            is PrivateDnsState.Configured -> "secure:${state.hostname}"
+            PrivateDnsState.Inactive -> "off"
+            PrivateDnsState.Unknown -> "unknown"
+            PrivateDnsState.Unsupported -> "unsupported"
+        }
+        "private=$private;app=$app"
+    } catch (e: Exception) {
+        ""
     }
 
     // ---------------- запись ----------------
@@ -207,6 +408,10 @@ object NetworkProfiles {
             cmd, prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru"),
         )
         val now = nowIso()
+        // D-2 (§3.2): поля формата v2. id_method описывает сеть ЭТОГО ключа:
+        // для текущей сети — текущий метод, для другой — прежний (если был).
+        val net = currentNetworkId(context)
+        val isCurrentKey = (net?.key ?: DEFAULT_SSID) == ssid
         val pool = keep?.pool ?: emptyList()
         val state = AutopilotManager.getState(prefs)
         val poolFromState = AutopilotManager.rotationPool(state)
@@ -226,17 +431,22 @@ object NetworkProfiles {
             scores_by_strategy = keep?.scores_by_strategy ?: emptyMap(),
             threshold_avg = keep?.threshold_avg ?: 0.0,
             saved_at = now,
+            id_method = if (isCurrentKey) net?.method ?: METHOD_DEFAULT
+                else keep?.id_method ?: "",
+            net_name = networkName(context, ssid) ?: keep?.net_name ?: "",
+            dns_system = describeSystemDns(context),
+            rtt_baseline = keep?.rtt_baseline ?: 0.0,
         )
         saveAll(context, profiles)
-        Log.i(TAG, "Profile overwritten from current settings: ssid='${displayName(context, ssid)}'")
+        Log.i(TAG, "Profile overwritten from current settings: net='${displayName(context, ssid)}'")
     }
 
     /**
      * Запись профиля по завершении автоподбора пака (результат
      * сохраняется при сети; повторный подбор перезаписывает).
      *
-     * @param bestIndex индекс лучшей стратегии пака (выбор сделан,
-     * unresolved-прогоны профиль не пишут — прежний профиль остаётся)
+     * @param bestIndex индекс лучшей стратегии пака (выбор сделан;
+     *   прогоны без кандидата пишут снимок — [writeSnapshotFromCurrent])
      * @param poolIndices пул ротации W4 (индексы пака)
      * @param scores баллы всех стратегий последнего прогона
      * @param youtubeiPasses/Attempts проходы youtubei суммарно по прогону
@@ -251,7 +461,8 @@ object NetworkProfiles {
     ) {
         if (bestIndex < 0 || bestIndex >= DefaultStrategyPack.PACK.size) return
         val prefs = context.getPreferences()
-        val ssid = currentSsid(context) ?: DEFAULT_SSID
+        val net = currentNetworkId(context)
+        val ssid = net?.key ?: DEFAULT_SSID
         val profiles = loadAll(context)
         val validScores = scores.filter { it >= 0 }
         val avg = if (validScores.isEmpty()) 0.0
@@ -275,9 +486,14 @@ object NetworkProfiles {
                 .associate { StrategyCodes.codeFor(it.index) to it.value },
             threshold_avg = if (avg > 0) Math.max(0.0, avg - 0.5) else 0.0,
             saved_at = now,
+            id_method = net?.method ?: METHOD_DEFAULT,
+            net_name = net?.name ?: "",
+            dns_system = describeSystemDns(context),
+            rtt_baseline = existing?.rtt_baseline ?: 0.0,
         )
         saveAll(context, profiles)
-        Log.i(TAG, "Autotune profile saved: ssid='${displayName(context, ssid)}', " +
+        Log.i(TAG, "Autotune profile saved: net='${displayName(context, ssid)}' " +
+            "(method=${net?.method ?: METHOD_DEFAULT}), " +
             "strategy=${StrategyCodes.codeFor(bestIndex)}, avg=$avg")
     }
 
@@ -312,13 +528,15 @@ object NetworkProfiles {
         val winningCommand = results.getOrNull(bestRow)?.command ?: return
         if (winningCommand.isBlank()) return
         val prefs = context.getPreferences()
-        val ssid = currentSsid(context) ?: DEFAULT_SSID
+        val net = currentNetworkId(context)
+        val ssid = net?.key ?: DEFAULT_SSID
         val profiles = loadAll(context)
         val validScores = scores.filter { it >= 0 }
         val avg = if (validScores.isEmpty()) 0.0
         else Math.round(validScores.average() * 100.0) / 100.0
         val now = nowIso()
         val poolThreshold = validScores.maxOrNull()?.minus(1)
+        val existing = profiles[ssid]
         profiles[ssid] = Profile(
             strategy = winningCommand,
             strategy_custom = true,
@@ -338,10 +556,14 @@ object NetworkProfiles {
                 .associate { "c${it.index + 1}" to it.value },
             threshold_avg = if (avg > 0) Math.max(0.0, avg - 0.5) else 0.0,
             saved_at = now,
+            id_method = net?.method ?: METHOD_DEFAULT,
+            net_name = net?.name ?: existing?.net_name ?: "",
+            dns_system = describeSystemDns(context),
+            rtt_baseline = existing?.rtt_baseline ?: 0.0,
         )
         saveAll(context, profiles)
-        Log.i(TAG, "User-run profile saved: ssid='${displayName(context, ssid)}', " +
-            "row=${bestRow + 1}, avg=$avg")
+        Log.i(TAG, "User-run profile saved: net='${displayName(context, ssid)}' " +
+            "(method=${net?.method ?: METHOD_DEFAULT}), row=${bestRow + 1}, avg=$avg")
     }
 
     /**
@@ -352,7 +574,7 @@ object NetworkProfiles {
      * не определена — под ключом «по умолчанию».
      */
     fun writeSnapshotFromCurrent(context: Context) {
-        overwriteFromCurrent(context, currentSsid(context) ?: DEFAULT_SSID)
+        overwriteFromCurrent(context, currentNetworkKey(context))
     }
 
     // ---------------- применение ----------------
@@ -403,9 +625,9 @@ object NetworkProfiles {
         // «Своя» стратегия пользователя имеет приоритет над профилем (§2.1)
         if (!ownsCurrent) return false
 
-        val ssid = currentSsid(context)
+        val net = currentNetworkId(context)
         val profiles = loadAll(context)
-        val key = ssid ?: DEFAULT_SSID
+        val key = net?.key ?: DEFAULT_SSID
         val profile = profiles[key] ?: return false
 
         val cmd = applyToPrefs(context, profile) ?: return false
@@ -415,7 +637,8 @@ object NetworkProfiles {
             putString(KEY_NOTICE_SSID, key)
         }
         Log.i(TAG, "Network profile applied on engine start: " +
-            "ssid='${displayName(context, key)}', strategy=${profile.strategy}")
+            "net='${displayName(context, key)}' (method=${net?.method ?: METHOD_DEFAULT}), " +
+            "strategy=${profile.strategy}")
         return true
     }
 

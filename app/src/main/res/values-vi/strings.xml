@@ -385,7 +385,7 @@
     <string name="np_settings_summary_with">%1$s · hồ sơ %2$s (từ %3$s)</string>
     <string name="np_settings_summary_without">%1$s · chưa có hồ sơ</string>
     <string name="np_current_network">Mạng hiện tại: %1$s</string>
-    <string name="np_current_network_unknown">Không xác định được mạng (không có quyền vị trí hoặc SSID không khả dụng). Dùng hồ sơ mặc định.</string>
+    <string name="np_current_network_unknown">Không xác định được mạng (Wi-Fi chưa kết nối hoặc không lấy được dấu vết mạng). Dùng hồ sơ mặc định.</string>
     <string name="np_default_profile">Hồ sơ mặc định (không xác định được mạng)</string>
     <string name="np_location_needed">Android 9+ chỉ cung cấp tên Wi-Fi khi có quyền vị trí (tọa độ không được đọc hay lưu). Không có quyền thì dùng hồ sơ mặc định và chọn thủ công.</string>
     <string name="np_request_location">Cho phép vị trí</string>

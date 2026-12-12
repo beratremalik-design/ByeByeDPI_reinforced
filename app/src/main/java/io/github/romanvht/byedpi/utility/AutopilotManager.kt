@@ -505,6 +505,15 @@ object AutopilotManager {
      */
     fun beforeEngineStart(context: Context) {
         val prefs = context.getPreferences()
+        // D-2 (план v7.2 §3.2): идентификатор сети определяется и
+        // записывается при КАЖДОМ старте движка, ДО профиля/ротации —
+        // правило «никогда не ждать зря»: даже если в этой сети никогда
+        // не сканировались стратегии, сеть уже определена.
+        try {
+            NetworkProfiles.recordCurrentNetwork(context)
+        } catch (e: Exception) {
+            Log.w(TAG, "Network id recording failed", e)
+        }
         // P15 (план v7.1 §2.1): профиль сети — ДО ротации; при применённом
         // профиле ротация пропускается (W-R7: профиль — единственный источник
         // рабочего пака). «Своя» стратегия пользователя не заменяется

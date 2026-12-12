@@ -397,7 +397,7 @@
     <string name="np_settings_summary_with">%1$s · профиль %2$s (от %3$s)</string>
     <string name="np_settings_summary_without">%1$s · профиля нет</string>
     <string name="np_current_network">Текущая сеть: %1$s</string>
-    <string name="np_current_network_unknown">Сеть не определена (нет геолокации или SSID недоступен). Используется профиль «по умолчанию».</string>
+    <string name="np_current_network_unknown">Сеть не определена (Wi-Fi не подключён или отпечаток недоступен). Используется профиль «по умолчанию».</string>
     <string name="np_default_profile">Профиль по умолчанию (сеть не определена)</string>
     <string name="np_location_needed">Android 9+ отдаёт имя Wi-Fi только при доступе к геолокации (сами координаты не читаются и не сохраняются). Без него работает профиль «по умолчанию» и ручной выбор.</string>
     <string name="np_request_location">Разрешить геолокацию</string>

@@ -397,7 +397,7 @@
     <string name="np_settings_summary_with">%1$s · profile %2$s (from %3$s)</string>
     <string name="np_settings_summary_without">%1$s · no profile</string>
     <string name="np_current_network">Current network: %1$s</string>
-    <string name="np_current_network_unknown">Network not detected (no location access or SSID unavailable). The default profile is used.</string>
+    <string name="np_current_network_unknown">Network not identified (Wi-Fi not connected or fingerprint unavailable). The default profile is used.</string>
     <string name="np_default_profile">Default profile (network not detected)</string>
     <string name="np_location_needed">Android 9+ reports the Wi-Fi name only with location access (coordinates are never read or stored). Without it, the default profile and manual selection are used.</string>
     <string name="np_request_location">Allow location</string>

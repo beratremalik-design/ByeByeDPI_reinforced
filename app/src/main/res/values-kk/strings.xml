@@ -384,7 +384,7 @@
     <string name="np_settings_summary_with">%1$s · %2$s профилі (%3$s)</string>
     <string name="np_settings_summary_without">%1$s · профиль жоқ</string>
     <string name="np_current_network">Ағымдағы желі: %1$s</string>
-    <string name="np_current_network_unknown">Желі анықталмады (геолокация рұқсаты жоқ немесе SSID қолжетімсіз). «Әдепкі» профиль қолданылады.</string>
+    <string name="np_current_network_unknown">Желі анықталмады (Wi-Fi қосылмаған немесе із алу мүмкін емес). Әдепкі профиль қолданылады.</string>
     <string name="np_default_profile">Әдепкі профиль (желі анықталмады)</string>
     <string name="np_location_needed">Android 9+ Wi-Fi атын геолокация рұқсатымен ғана береді (координаттар оқылмайды және сақталмайды). Рұқсат болмаса — «әдепкі» профиль және қолмен таңдау.</string>
     <string name="np_request_location">Геолокацияға рұқсат беру</string>
