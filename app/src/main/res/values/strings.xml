@@ -308,6 +308,8 @@
     <string name="autopilot_state_none">Ещё не запускался</string>
     <string name="autopilot_state_ok">Применена №%1$d (%2$s): %3$d/%4$d</string>
     <string name="autopilot_state_unresolved">Уверенный кандидат не найден; повтор через сутки</string>
+    <string name="autopilot_state_user">Свой список: строка c%1$d — %2$d/%3$d</string>
+    <string name="autopilot_user_list_empty">Список «свои стратегии» пуст: заполните его на экране подбора или выключите «свой список стратегий»</string>
     <string name="rotation_enabled">Ротация стратегий</string>
     <string name="rotation_enabled_summary">По очереди используется одна из лучших стратегий последнего подбора: пул — балл не ниже максимума на единицу. Своя стратегия не заменяется. Включается после первого подбора. Зачем: чтобы блокировка не успевала «привыкнуть».</string>
 

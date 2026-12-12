@@ -291,6 +291,8 @@
     <string name="diag_x2_fullpack_button">Толық пакеттің X2 тест-диагностикасы</string>
     <string name="diag_verdict_selective">бұғаттау таңдамалы — айналып өтудің мәні бар</string>
     <string name="autopilot_state_unresolved">Сенімді кандидат табылмады; тәулік ішінде қайталанады</string>
+    <string name="autopilot_state_user">Өз тізімі: c%1$d жолы — %2$d/%3$d</string>
+    <string name="autopilot_user_list_empty">«Өз стратегиялар» тізімі бос: оны таңдау экранында толтырыңыз немесе «өз стратегиялар тізімін» өшіріңіз</string>
     <string name="diag_open_failed">Қалтаны ашу мүмкін болмады. Жол: %1$s</string>
     <string name="diag_warning">ЕСКЕРТУ: есеп айналып өтудің техникалық деректерін қамтиды. Тек әзірлеушіге жіберіңіз.</string>
     <string name="autopilot_proposal_title">Авто таңдау стратегия тапты</string>

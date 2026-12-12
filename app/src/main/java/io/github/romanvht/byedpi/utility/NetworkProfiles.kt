@@ -13,6 +13,7 @@ import com.google.gson.reflect.TypeToken
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
 import io.github.romanvht.byedpi.data.StrategyCodes
+import io.github.romanvht.byedpi.data.StrategyResult
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -286,6 +287,72 @@ object NetworkProfiles {
             saveAll(context, profiles)
             Log.i(TAG, "Profile deleted: ssid='$ssid'")
         }
+    }
+
+    /**
+     * D-2 (план v7.2 §1.1): запись профиля по завершении прогона по СВОЕМУ
+     * списку стратегий. Победившая СТРОКА пользователя сохраняется дословно
+     * (strategy_custom = true), пул — временные ключи c1..cN строк (в D-3
+     * заменяются на U-коды), баллы — c1..cN. Повторный прогон перезаписывает.
+     *
+     * @param results результаты прогона (строки в [StrategyResult.command])
+     * @param scores баллы строк (−1 — не тестировалась)
+     * @param bestRow индекс лучшей строки (>0 — вызов только при найденном
+     *   кандидате; прогон без кандидата пишет снимок —
+     *   [writeSnapshotFromCurrent])
+     */
+    fun writeFromUserRun(
+        context: Context,
+        results: List<StrategyResult>,
+        scores: List<Int>,
+        bestRow: Int,
+        youtubeiPasses: Int,
+        youtubeiAttempts: Int,
+    ) {
+        val winningCommand = results.getOrNull(bestRow)?.command ?: return
+        if (winningCommand.isBlank()) return
+        val prefs = context.getPreferences()
+        val ssid = currentSsid(context) ?: DEFAULT_SSID
+        val profiles = loadAll(context)
+        val validScores = scores.filter { it >= 0 }
+        val avg = if (validScores.isEmpty()) 0.0
+        else Math.round(validScores.average() * 100.0) / 100.0
+        val now = nowIso()
+        val poolThreshold = validScores.maxOrNull()?.minus(1)
+        profiles[ssid] = Profile(
+            strategy = winningCommand,
+            strategy_custom = true,
+            pool = scores.indices
+                .filter { poolThreshold != null && scores[it] >= poolThreshold }
+                .map { "c${it + 1}" },
+            chaos = StrategyChaos.isEnabled(prefs),
+            kernel_jitter = StrategyChaos.isKernelEnabled(prefs),
+            doh = DnsOverHttps.isEnabled(prefs),
+            doh_endpoint = DnsOverHttps.endpoint(prefs),
+            dns = prefs.getStringNotNull("dns_ip", "1.1.1.1"),
+            last_autotune = now,
+            last_avg = avg,
+            last_youtubei = "$youtubeiPasses/$youtubeiAttempts",
+            scores_by_strategy = scores.withIndex()
+                .filter { it.value >= 0 }
+                .associate { "c${it.index + 1}" to it.value },
+            threshold_avg = if (avg > 0) Math.max(0.0, avg - 0.5) else 0.0,
+            saved_at = now,
+        )
+        saveAll(context, profiles)
+        Log.i(TAG, "User-run profile saved: ssid='${displayName(context, ssid)}', " +
+            "row=${bestRow + 1}, avg=$avg")
+    }
+
+    /**
+     * D-2 (план v7.2 §3.2): «молчаливых отказов нет» — прогон завершился
+     * БЕЗ уверенного кандидата: текущие настройки снимком пишутся в
+     * профиль текущей сети (метаданные автоподбора сохраняются прежние,
+     * если профиль уже был). Сеть определена — под своим ключом,
+     * не определена — под ключом «по умолчанию».
+     */
+    fun writeSnapshotFromCurrent(context: Context) {
+        overwriteFromCurrent(context, currentSsid(context) ?: DEFAULT_SSID)
     }
 
     // ---------------- применение ----------------

@@ -24,13 +24,20 @@ import io.github.romanvht.byedpi.services.TestService
  * источника "pack" (DefaultStrategyPack, 30 стратегий), после завершения
  * выбирает лучшую по числу пройденных доменов и молча применяет её.
  *
+ * D-2 (план v7.2 §1.1): единый контур завершения — при ЛЮБОМ источнике
+ * прогона (пак ИЛИ свой список пользователя). Раньше колбэк гейтировался
+ * источником, и при включённом тумблере «свой список стратегий» прогон
+ * кнопкой «Автоподбор» молча терял весь контур: профиль сети не писался,
+ * флаг автоподбора не обновлялся, VPN не включался.
+ *
  * Правила применения (spec patches_D1_D2_spec.md §2.5):
  * - молча заменяется ТОЛЬКО дефолтная стратегия (первая стратегия пака,
  *   A1 — см. DEFAULT_CMD_ARGS) или предыдущая строка автоподбора —
- *   пользователь ничего не теряет;
+ *   пользователь ничего не теряет; для своего списка — аналогично, по
+ *   строке ([applyCommand]);
  * - поверх собственной стратегии пользователя — только уведомление
  *   с кнопкой «Применить» (AutopilotReceiver);
- * - при равных баллах остаётся меньший индекс пака (стелс-порядок §4.6);
+ * - при равных баллах остаётся меньший индекс (стелс-порядок §4.6);
  * - порог уверенности: 24 из 27 доменов (DefaultStrategyPack.THRESHOLD);
  *   ниже — состояние unresolved и повтор не чаще раза в сутки;
  * - один прогон на кандидата — сознательное отклонение от §6.1 (два
@@ -93,6 +100,14 @@ object AutopilotManager {
          * (без баллов) — пул ротации тогда пуст до нового подбора.
          */
         val scores: List<Int>? = null,
+        /**
+         * D-2 (план v7.2 §1.1): источник последнего прогона — pack или
+         * user (TestService.SOURCE_*). Для user [bestIndex] — номер строки
+         * СВОЕГО списка (0-based), а не индекс пака; баллы — с временными
+         * ключами c1..cN в профиле (в D-3 заменяются на U-коды).
+         * Дефолт "pack" — совместимость со старым JSON (без поля).
+         */
+        val source: String = TestService.SOURCE_PACK,
     )
 
     fun isEnabled(prefs: android.content.SharedPreferences): Boolean =
@@ -113,6 +128,14 @@ object AutopilotManager {
         return when {
             state == null -> context.getString(R.string.autopilot_state_none)
             state.unresolved -> context.getString(R.string.autopilot_state_unresolved)
+            // D-2: прогон по своему списку — номер строки (c1..cN —
+            // временные ключи до D-3), а не код пака A1..C10.
+            state.source == TestService.SOURCE_USER -> context.getString(
+                R.string.autopilot_state_user,
+                state.bestIndex + 1,
+                state.bestScore,
+                state.bestTotal,
+            )
             else -> context.getString(
                 R.string.autopilot_state_ok,
                 state.bestIndex + 1,
@@ -196,6 +219,15 @@ object AutopilotManager {
             Toast.makeText(context, R.string.diag_stop_engine_first, Toast.LENGTH_LONG).show()
             return
         }
+        // D-2 (план v7.2 §1.1): при включённом «своём списке» прогон идёт
+        // по нему (intent-метка пака не форсирует пак) — пустой список
+        // означал бы прогон без стратегий и снова «зависший» контур.
+        if (prefs.getBoolean("byedpi_proxytest_usercommands", false) &&
+            prefs.getStringNotNull("byedpi_proxytest_commands", "").isBlank()
+        ) {
+            Toast.makeText(context, R.string.autopilot_user_list_empty, Toast.LENGTH_LONG).show()
+            return
+        }
         prefs.edit { putBoolean(KEY_CONNECT_AFTER, true) }
         Toast.makeText(context, R.string.autopilot_started, Toast.LENGTH_LONG).show()
         TestService.start(context, TestService.SOURCE_PACK)
@@ -222,8 +254,24 @@ object AutopilotManager {
         }
     }
 
+    /**
+     * D-2 (план v7.2 §1.1): единый контур завершения ПОЛНОГО прогона
+     * (TestService) — при ЛЮБОМ источнике (пак или свой список).
+     *
+     * Одиночный X2 и Проба идут мимо TestService (DiagnosticsService /
+     * QuickProbe) — профиль не пишут, как и прежде: контроль здоровья ≠
+     * подбор (W-R6/W-R8).
+     */
+    suspend fun onTestRunCompleted(context: Context, results: List<StrategyResult>, source: String) {
+        if (source == TestService.SOURCE_USER) {
+            onUserRunCompleted(context, results)
+        } else {
+            onPackRunCompleted(context, results)
+        }
+    }
+
     /** Завершение прогона пака: сохранить состояние и применить лучшую. */
-    suspend fun onPackTestCompleted(context: Context, results: List<StrategyResult>) {
+    private suspend fun onPackRunCompleted(context: Context, results: List<StrategyResult>) {
         val prefs = context.getPreferences()
         // W4 (п.2): баллы всех стратегий последнего прогона — источник
         // динамического пула ротации; не тестировавшиеся — с баллом −1.
@@ -241,6 +289,14 @@ object AutopilotManager {
                 unresolved = true,
                 scores = scores,
             ))
+            // D-2 (план v7.2 §3.2): «молчаливых отказов нет» — прогон без
+            // кандидата всё равно оставляет в сети профиль-снимок текущих
+            // настроек (метаданные автоподбора не затираются).
+            try {
+                NetworkProfiles.writeSnapshotFromCurrent(context)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to save network profile snapshot", e)
+            }
             // W5 (п.4): полный контур завершается даже без кандидата —
             // иначе флаг «подключить после прогона» зависнет до следующего запуска
             if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
@@ -262,17 +318,7 @@ object AutopilotManager {
         // (plan v7.1 §2.1): повторный подбор перезаписывает. youtubei —
         // суммарные проходы по прогону (для строки профиля и P16).
         try {
-            var ytPasses = 0
-            var ytAttempts = 0
-            results.forEach { r ->
-                if (!r.isCompleted || r.totalRequests <= 0) return@forEach
-                r.siteResults.forEach { s ->
-                    if (s.site == "youtubei.googleapis.com") {
-                        ytPasses += s.successCount
-                        ytAttempts += s.totalCount
-                    }
-                }
-            }
+            val (ytPasses, ytAttempts) = youtubeiTotals(results)
             NetworkProfiles.writeFromAutotune(
                 context, best, rotationPool(getState(prefs)), scores, ytPasses, ytAttempts,
             )
@@ -288,14 +334,94 @@ object AutopilotManager {
     }
 
     /**
+     * D-2 (план v7.2 §1.1): завершение прогона по СВОЕМУ списку.
+     * Полный контур как у пака: состояние с полем источника, применение
+     * лучшей СТРОКИ (не индекса пака), профиль сети со своей строкой
+     * (strategy_custom = true), автоподключение по [KEY_CONNECT_AFTER].
+     *
+     * До D-3 баллы своего списка хранятся с временными ключами c1..cN
+     * (в D-3 заменяются на U-коды). Ротация W4 на прогоне своего списка
+     * не обновляется — пул ротации остаётся паковым (переход S/U-пулов —
+     * D-3, план §2.5).
+     */
+    private suspend fun onUserRunCompleted(context: Context, results: List<StrategyResult>) {
+        val prefs = context.getPreferences()
+        val scores = List(results.size) { index ->
+            results[index].takeIf { it.isCompleted && it.totalRequests > 0 }?.successCount ?: -1
+        }
+        val best = pickBest(results)
+        if (best == null) {
+            Log.w(TAG, "Autopilot (user list): no strategy reached the threshold, keeping current")
+            saveState(prefs, State(
+                packVersion = DefaultStrategyPack.VERSION,
+                lastRunAt = System.currentTimeMillis(),
+                unresolved = true,
+                scores = scores,
+                source = TestService.SOURCE_USER,
+            ))
+            try {
+                NetworkProfiles.writeSnapshotFromCurrent(context)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to save network profile snapshot", e)
+            }
+            if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
+                prefs.edit { putBoolean(KEY_CONNECT_AFTER, false) }
+                connectAfterRun(context)
+            }
+            return
+        }
+        saveState(prefs, State(
+            packVersion = DefaultStrategyPack.VERSION,
+            lastRunAt = System.currentTimeMillis(),
+            bestIndex = best,
+            bestScore = results[best].successCount,
+            bestTotal = results[best].totalRequests,
+            scores = scores,
+            source = TestService.SOURCE_USER,
+        ))
+        applyCommand(context, results[best].command)
+        // P15/D-2: профиль сети — и для своей строки (strategy_custom = true)
+        try {
+            val (ytPasses, ytAttempts) = youtubeiTotals(results)
+            NetworkProfiles.writeFromUserRun(context, results, scores, best, ytPasses, ytAttempts)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to save network profile", e)
+        }
+        if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
+            prefs.edit { putBoolean(KEY_CONNECT_AFTER, false) }
+            connectAfterRun(context)
+        }
+    }
+
+    /** Суммарные проходы youtubei по прогону (для строки профиля и P16). */
+    private fun youtubeiTotals(results: List<StrategyResult>): Pair<Int, Int> {
+        var passes = 0
+        var attempts = 0
+        results.forEach { r ->
+            if (!r.isCompleted || r.totalRequests <= 0) return@forEach
+            r.siteResults.forEach { s ->
+                if (s.site == "youtubei.googleapis.com") {
+                    passes += s.successCount
+                    attempts += s.totalCount
+                }
+            }
+        }
+        return passes to attempts
+    }
+
+    /**
      * W4 (п.2): динамический пул ротации из результатов последнего
      * прогона пака — стратегии с баллом >= maxScore − [POOL_MARGIN],
      * В ПОРЯДКЕ ИНДЕКСА ПАКА (стелс-правило §4.6: короче полотно /
      * меньше фейков — раньше). Порог сам подстраивается под
      * пользовательские списки доменов. Пустой список — результатов
      * нет (подбор не запускался или состояние прежних версий).
+     *
+     * D-2: прогон по своему списку ротацию НЕ обновляет — пул остаётся
+     * паковым до D-3 (переход на S/U-пулы, план §2.5).
      */
     fun rotationPool(state: State?): List<Int> {
+        if (state?.source == TestService.SOURCE_USER) return emptyList()
         val scores = state?.scores ?: return emptyList()
         val valid = scores.filter { it >= 0 }
         if (valid.isEmpty()) return emptyList()
@@ -308,8 +434,18 @@ object AutopilotManager {
      * или прошлая строка автоподбора; иначе — уведомление с кнопкой.
      */
     fun apply(context: Context, index: Int) {
-        val prefs = context.getPreferences()
         val cmd = DefaultStrategyPack.PACK.getOrNull(index) ?: return
+        applyCommand(context, cmd, "strategy ${StrategyCodes.codeFor(index)}")
+    }
+
+    /**
+     * D-2: применение строки-победителя (пак или свой список) — те же
+     * правила молчи/уведомления, что и у пака. Строка помечается как
+     * автоподбор-строка ([KEY_APPLIED]) — ротация и профиль в дальнейшем
+     * признают её своей.
+     */
+    fun applyCommand(context: Context, cmd: String, label: String = "user strategy") {
+        val prefs = context.getPreferences()
         val current = prefs.getCmdArgs()
         val previousApplied = prefs.getStringNotNull(KEY_APPLIED, "")
         val canSilentlyApply = current == DEFAULT_CMD_ARGS || current == previousApplied
@@ -320,9 +456,9 @@ object AutopilotManager {
                 putString(KEY_APPLIED, cmd)
             }
             HistoryUtils(context).addCommand(cmd)
-            Log.i(TAG, "Autopilot applied strategy ${StrategyCodes.codeFor(index)}")
+            Log.i(TAG, "Autopilot applied $label")
         } else {
-            Log.i(TAG, "Autopilot proposes strategy ${StrategyCodes.codeFor(index)}: current args belong to user")
+            Log.i(TAG, "Autopilot proposes $label: current args belong to user")
             notifyProposal(context, cmd)
         }
     }

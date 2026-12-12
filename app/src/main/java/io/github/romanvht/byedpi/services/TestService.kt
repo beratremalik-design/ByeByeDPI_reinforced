@@ -265,7 +265,7 @@ class TestService : Service() {
                     testJob = null
                     // W-fix1 (смартфон-тест 30.11): сброс состояния делаем ДО
                     // автоподбора. Прежний порядок (сброс в самом конце)
-                    // приводил к тому, что onPackTestCompleted ->
+                    // приводил к тому, что колбэк автоподбора ->
                     // connectAfterRun -> ServiceManager.handleAction выходил
                     // по guard'у «TestService.isRunning» и включение VPN
                     // после автоподбора молча терялось: «тест, окончание —
@@ -276,14 +276,24 @@ class TestService : Service() {
                         strategies = snapshot(strategies),
                         failed = failed,
                     ) else previous.copy(failed = failed)
-                    // D2/W5: по завершении прогона из пака — автоподбор
-                    // лучшей стратегии; полный контур (кнопка «Автоподбор»)
-                    // заканчивается включением VPN/Proxy. Вызов идёт ДО
-                    // stopForeground: TestService ещё foreground — окно
-                    // FGS-старта для сервиса движка открыто (Android 12+).
-                    if (prepared && settings?.source == SOURCE_PACK) {
+                    // D2/W5: по завершении прогона — автоподбор лучшей
+                    // стратегии; полный контур (кнопка «Автоподбор»)
+                    // заканчивается включением VPN/Proxy.
+                    // D-2 (план v7.2 §1.1): колбэк завершения — при ЛЮБОМ
+                    // источнике прогона (пак или свой список). Раньше гейт
+                    // «source == SOURCE_PACK» при включённом тумблере «свой
+                    // список стратегий» молча глушил весь контур: профиль
+                    // сети не писался, флаг автоподбора не обновлялся, VPN
+                    // не включался. Вызов идёт ДО stopForeground:
+                    // TestService ещё foreground — окно FGS-старта для
+                    // сервиса движка открыто (Android 12+). Одиночный X2 и
+                    // Проба идут мимо TestService — профиль не пишут (как и
+                    // прежде, контроль здоровья ≠ подбор).
+                    if (prepared) {
                         try {
-                            AutopilotManager.onPackTestCompleted(this@TestService, snapshot(strategies))
+                            AutopilotManager.onTestRunCompleted(
+                                this@TestService, snapshot(strategies), settings?.source ?: SOURCE_PACK,
+                            )
                         } catch (e: Exception) {
                             Log.e(TAG, "Autopilot failed to apply results", e)
                         }
@@ -379,8 +389,14 @@ class TestService : Service() {
     private fun loadSettings(): TestSettings {
         val prefs = getPreferences()
         val userCommands = prefs.getBoolean("byedpi_proxytest_usercommands", false)
-        // U5: только пак 30 (intent-override автоподбора совместим) или свой
-        // список пользователя; asset-список старых стратегий удалён.
+        // U5: только пак 30 или свой список пользователя; asset-список
+        // старых стратегий удалён.
+        // D-2 (план v7.2 §1.1): при включённом тумблере «свой список»
+        // ЛЮБОЙ прогон (включая кнопку «Автоподбор», чья intent-метка
+        // SOURCE_PACK) идёт по своему списку — и это теперь штатный путь,
+        // а не тихий сбой: контур завершения (профиль / флаг автоподбора /
+        // автоподключение) работает при любом источнике — см. колбэк
+        // [AutopilotManager.onTestRunCompleted] в finally-блоке прогона.
         val source = if (userCommands) SOURCE_USER else (sourceOverride ?: SOURCE_PACK)
         val sniValue = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
         val content = when (source) {

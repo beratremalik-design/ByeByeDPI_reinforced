@@ -238,6 +238,8 @@
     <string name="autopilot_state_none">Never run yet</string>
     <string name="autopilot_state_ok">Applied #%1$d (%2$s): %3$d/%4$d</string>
     <string name="autopilot_state_unresolved">No confident candidate found; will retry in a day</string>
+    <string name="autopilot_state_user">Custom list: row c%1$d — %2$d/%3$d</string>
+    <string name="autopilot_user_list_empty">The custom strategy list is empty: fill it on the selection screen or turn off “custom strategy list”</string>
     <string name="rotation_enabled">Strategy rotation</string>
     <string name="rotation_enabled_summary">On each engine start the next best strategy from the last autopilot run is used: pool — score within one point of the maximum. Your own strategy is never replaced. Activates after the first autopilot run. Why: so the blocking never gets used to the same bypass pattern.</string>
 

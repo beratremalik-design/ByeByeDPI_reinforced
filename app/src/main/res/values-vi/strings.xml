@@ -292,6 +292,8 @@
     <string name="diag_x2_fullpack_button">Kiểm tra-chẩn đoán X2 toàn bộ gói chiến lược</string>
     <string name="diag_verdict_selective">chặn mang tính chọn lọc — nên dùng bypass</string>
     <string name="autopilot_state_unresolved">Không tìm thấy ứng viên đáng tin; sẽ thử lại sau một ngày</string>
+    <string name="autopilot_state_user">Danh sách riêng: dòng c%1$d — %2$d/%3$d</string>
+    <string name="autopilot_user_list_empty">Danh sách “chiến lược riêng” đang trống: hãy điền ở màn hình chọn hoặc tắt “danh sách chiến lược riêng”</string>
     <string name="diag_open_failed">Không thể mở thư mục. Đường dẫn: %1$s</string>
     <string name="diag_warning">CẢNH BÁO: báo cáo chứa dữ liệu kỹ thuật về cách qua kiểm duyệt. Chỉ gửi cho nhà phát triển.</string>
     <string name="autopilot_proposal_title">Tự động chọn đã tìm thấy chiến lược</string>
