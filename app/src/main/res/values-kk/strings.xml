@@ -386,8 +386,6 @@
     <string name="np_current_network">Ағымдағы желі: %1$s</string>
     <string name="np_current_network_unknown">Желі анықталмады (Wi-Fi қосылмаған немесе із алу мүмкін емес). Әдепкі профиль қолданылады.</string>
     <string name="np_default_profile">Әдепкі профиль (желі анықталмады)</string>
-    <string name="np_location_needed">Android 9+ Wi-Fi атын геолокация рұқсатымен ғана береді (координаттар оқылмайды және сақталмайды). Рұқсат болмаса — «әдепкі» профиль және қолмен таңдау.</string>
-    <string name="np_request_location">Геолокацияға рұқсат беру</string>
     <string name="np_save_current">Ағымдағы параметрлерді профиль ретінде сақтау</string>
     <string name="np_apply_now">Қолдану</string>
     <string name="np_overwrite">Ағымдағыдан қайта жазу</string>
@@ -401,6 +399,15 @@
     <string name="np_toggle_doh">DoH қосулы</string>
     <string name="np_profile_settings_only">Автопікір деректерсіз параметрлер</string>
     <string name="np_applied_toast">Профиль қолданылды: %1$s</string>
+    <string name="np_current_network_method">Ағымдағы желі: %1$s · %2$s</string>
+    <string name="np_nearby_needed">Android 13+: Wi-Fi атауы «Жақындағы құрылғылар» рұқсаты арқылы қолжетімді — геолокация мүлде қолданылмайды (координаталар оқылмайды). Android 9-12 желі із (отпечаток) бойынша анықталады (шлюз, подсеть, DNS) — рұқсаттарсыз.</string>
+    <string name="np_request_nearby">Желіні анықтауға рұқсат беру</string>
+    <string name="np_method_nearby">SSID (Жақындағы құрылғылар)</string>
+    <string name="np_method_fingerprint">Желі ізі</string>
+    <string name="np_method_default">желі анықталмады</string>
+    <string name="np_rename">Атауын өзгерту</string>
+    <string name="np_name_saved">Желі атауы сақталды: %1$s</string>
+    <string name="np_fingerprint_risk">Желі із (шлюз/DNS) бойынша анықталды (геолокациясыз). Бірдей параметрлі екі роутер бір із береді — мұндай желілерді «Атауын өзгерту» арқылы ажыратыңыз.</string>
     <string name="np_overwrite_confirm">«%1$s» желісінің профилін ағымдағы параметрлермен қайта жазу керек пе (стратегия, ауыстырғыштар)?</string>
     <string name="np_delete_confirm">«%1$s» желісінің профилін жою керек пе? Келесі автопікір оны қайта жасайды.</string>
     <string name="np_banner_applied">Желі профилі қолданылды: %1$s</string>

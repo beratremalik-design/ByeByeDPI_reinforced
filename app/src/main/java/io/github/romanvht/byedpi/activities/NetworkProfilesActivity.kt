@@ -1,14 +1,15 @@
 package io.github.romanvht.byedpi.activities
 
 import android.Manifest
-import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textview.MaterialTextView
@@ -17,20 +18,24 @@ import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.utility.NetworkProfiles
 
 /**
- * P15 (план развития v7.1 §2.1): экран «Профили сетей».
+ * P15/D-2 (план v7.2 §3): экран «Профили сетей».
  *
- * Список профилей per-SSID (+ профиль «по умолчанию» для сетей без
- * доступного SSID): дата/балл последнего автоподбора, стратегия и
- * тумблеры; действия «Применить сейчас» (радиокнопка-фоллбек спеки),
- * «Перезаписать из текущих настроек», «Удалить». Внизу — «Сохранить
- * текущие настройки как профиль» (текущая сеть, а при недоступном
- * SSID — профиль «по умолчанию»).
+ * Список профилей per-идентификатор сети (+ профиль «по умолчанию» для
+ * неопределённых сетей): дата/балл последнего автоподбора, стратегия и
+ * тумблеры; действия «Применить сейчас», «Переименовать» (ручное имя
+ * сети, §3.1), «Перезаписать из текущих настроек», «Удалить». Внизу —
+ * «Сохранить текущие настройки как профиль» (текущая сеть, а при
+ * неопределённой — профиль «по умолчанию»).
  *
- * Геолокация: Android 9+ отдаёт SSID только при ACCESS_FINE_LOCATION
- * и включённой геолокации — экран объясняет это и запрашивает
- * разрешение; без него работает fallback (профиль «по умолчанию» +
- * ручной выбор). Координаты не читаются и не сохраняются — только
- * имя Wi-Fi.
+ * Разрешения (D-2, решение грилинга Q1 «Nearby 13+»): геолокация убрана
+ * из приложения и не запрашивается НИКОГДА.
+ * - Android 13+: имя Wi-Fi доступно по разрешению «Рядом с
+ *   устройствами» (NEARBY_WIFI_DEVICES с neverForLocation) — запрос
+ *   живёт ТОЛЬКО здесь, с объяснением;
+ * - Android 9–12: SSID недоступен принципиально — сеть определяется
+ *   отпечатком (шлюз/подсеть/DNS) БЕЗ каких-либо разрешений, экран
+ *   ничего не запрашивает; для различения одинаково настроенных
+ *   роутеров — «Переименовать» (риск документируется подсказкой).
  *
  * Тематика — панк-оверлей BaseActivity (W11): экран наследует гамму
  * без собственных правок цветов.
@@ -39,10 +44,11 @@ class NetworkProfilesActivity : BaseActivity() {
 
     private lateinit var container: LinearLayout
     private lateinit var currentNetwork: MaterialTextView
-    private lateinit var locationText: MaterialTextView
-    private lateinit var locationButton: MaterialButton
+    private lateinit var fingerprintHint: MaterialTextView
+    private lateinit var nearbyText: MaterialTextView
+    private lateinit var nearbyButton: MaterialButton
 
-    private val locationPermissionLauncher =
+    private val nearbyPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
                 render()
@@ -60,23 +66,24 @@ class NetworkProfilesActivity : BaseActivity() {
 
         container = findViewById(R.id.npContainer)
         currentNetwork = findViewById(R.id.npCurrentNetwork)
-        locationText = findViewById(R.id.npLocationText)
-        locationButton = findViewById(R.id.npRequestLocation)
+        fingerprintHint = findViewById(R.id.npFingerprintHint)
+        nearbyText = findViewById(R.id.npNearbyText)
+        nearbyButton = findViewById(R.id.npRequestNearby)
         findViewById<MaterialButton>(R.id.npSaveCurrent).setOnClickListener {
             // D-2: ключ текущей сети — SSID (13+) или отпечаток «net:…»;
             // сеть не определена — профиль «по умолчанию».
-            val ssid = NetworkProfiles.currentNetworkKey(this)
-            NetworkProfiles.overwriteFromCurrent(this, ssid)
+            val key = NetworkProfiles.currentNetworkKey(this)
+            NetworkProfiles.overwriteFromCurrent(this, key)
             render()
         }
-        locationButton.setOnClickListener {
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        nearbyButton.setOnClickListener {
+            nearbyPermissionLauncher.launch(Manifest.permission.NEARBY_WIFI_DEVICES)
         }
     }
 
     override fun onResume() {
         super.onResume()
-        maybeRequestLocation()
+        maybeRequestNearby()
         render()
     }
 
@@ -85,24 +92,38 @@ class NetworkProfilesActivity : BaseActivity() {
         return true
     }
 
-    /** Правило п.8 смоука: запрос геолокации — один раз, осознанно, из этого экрана. */
-    private fun maybeRequestLocation() {
-        val granted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        locationText.isVisible = !granted
-        locationButton.isVisible = !granted
+    /**
+     * Правило п.8 смоука + D-2 §3: запрос «Рядом с устройствами» — один
+     * раз, осознанно, из этого экрана. На Android 9–12 запроса нет
+     * вовсе: сеть определяется отпечатком без разрешений.
+     */
+    private fun maybeRequestNearby() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            nearbyText.isVisible = false
+            nearbyButton.isVisible = false
+            return
+        }
+        val granted = NetworkProfiles.hasNearbyPermission(this)
+        nearbyText.isVisible = !granted
+        nearbyButton.isVisible = !granted
     }
 
     private fun render() {
-        val ssid = NetworkProfiles.currentSsid(this)
+        val net = NetworkProfiles.currentNetworkId(this)
         val profiles = NetworkProfiles.loadAll(this).toSortedMap()
 
-        currentNetwork.text = if (ssid != null) {
-            getString(R.string.np_current_network, ssid)
-        } else {
-            getString(R.string.np_current_network_unknown)
+        currentNetwork.text = when (net?.method) {
+            NetworkProfiles.METHOD_NEARBY ->
+                getString(R.string.np_current_network, net.key)
+            NetworkProfiles.METHOD_FINGERPRINT -> getString(
+                R.string.np_current_network_method,
+                net.name ?: net.key,
+                getString(R.string.np_method_fingerprint),
+            )
+            else -> getString(R.string.np_current_network_unknown)
         }
+        // Риск одинаковых роутеров документируется только там, где он есть.
+        fingerprintHint.isVisible = net?.method == NetworkProfiles.METHOD_FINGERPRINT
 
         container.removeAllViews()
         val inflater = LayoutInflater.from(this)
@@ -125,15 +146,34 @@ class NetworkProfilesActivity : BaseActivity() {
         }
     }
 
+    private fun methodLabel(method: String): String = when (method) {
+        NetworkProfiles.METHOD_NEARBY -> getString(R.string.np_method_nearby)
+        NetworkProfiles.METHOD_FINGERPRINT -> getString(R.string.np_method_fingerprint)
+        else -> getString(R.string.np_method_default)
+    }
+
     private fun makeProfileRow(
         inflater: LayoutInflater,
-        ssid: String,
+        key: String,
         profile: NetworkProfiles.Profile,
     ): View {
         val view = inflater.inflate(R.layout.item_network_profile, container, false)
 
         view.findViewById<MaterialTextView>(R.id.npSsid).text =
-            NetworkProfiles.displayName(this, ssid)
+            NetworkProfiles.displayName(this, key)
+
+        // D-2: метод идентификации + DNS-метка профиля (§5 лёгкая часть);
+        // для профилей прежних версий (без v2-полей) строка скрыта.
+        val methodView = view.findViewById<MaterialTextView>(R.id.npMethod)
+        val methodLine = buildString {
+            if (profile.id_method.isNotBlank()) append(methodLabel(profile.id_method))
+            if (profile.dns_system.isNotBlank()) {
+                if (isNotEmpty()) append(" · ")
+                append(profile.dns_system)
+            }
+        }
+        methodView.text = methodLine
+        methodView.isVisible = methodLine.isNotBlank()
 
         val strategyText = if (profile.strategy_custom) profile.strategy
         else StrategyCodes.indexOrNull(profile.strategy)
@@ -164,19 +204,23 @@ class NetworkProfilesActivity : BaseActivity() {
         }
 
         view.findViewById<MaterialButton>(R.id.npApply).setOnClickListener {
-            if (NetworkProfiles.applyNow(this, ssid)) {
-                toast(getString(R.string.np_applied_toast, NetworkProfiles.displayName(this, ssid)))
+            if (NetworkProfiles.applyNow(this, key)) {
+                toast(getString(R.string.np_applied_toast, NetworkProfiles.displayName(this, key)))
                 render()
             }
+        }
+
+        view.findViewById<MaterialButton>(R.id.npRename).setOnClickListener {
+            showRenameDialog(key, profile)
         }
 
         view.findViewById<MaterialButton>(R.id.npOverwrite).setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle(R.string.np_overwrite)
                 .setMessage(getString(R.string.np_overwrite_confirm,
-                    NetworkProfiles.displayName(this, ssid)))
+                    NetworkProfiles.displayName(this, key)))
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    NetworkProfiles.overwriteFromCurrent(this, ssid)
+                    NetworkProfiles.overwriteFromCurrent(this, key)
                     render()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -187,9 +231,9 @@ class NetworkProfilesActivity : BaseActivity() {
             AlertDialog.Builder(this)
                 .setTitle(R.string.np_delete)
                 .setMessage(getString(R.string.np_delete_confirm,
-                    NetworkProfiles.displayName(this, ssid)))
+                    NetworkProfiles.displayName(this, key)))
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    NetworkProfiles.delete(this, ssid)
+                    NetworkProfiles.delete(this, key)
                     render()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -197,6 +241,49 @@ class NetworkProfilesActivity : BaseActivity() {
         }
 
         return view
+    }
+
+    /**
+     * D-2 (§3.1): ручное имя сети — главный способ различать одинаково
+     * настроенные роутеры на Android 9–12; имя отображается везде
+     * (главное окно, список профилей, логи). Пустой ввод снимает имя.
+     */
+    private fun showRenameDialog(key: String, profile: NetworkProfiles.Profile) {
+        val prefill = NetworkProfiles.networkName(this, key)
+            ?: profile.net_name.takeIf { it.isNotBlank() }
+            ?: key.takeIf { !it.startsWith("net:") }
+            ?: ""
+        val input = EditText(this).apply {
+            hint = getString(R.string.np_name_hint)
+            setSingleLine()
+            setText(prefill)
+        }
+        val density = resources.displayMetrics.density
+        val wrap = FrameLayout(this).apply {
+            setPadding(
+                (24 * density).toInt(),
+                (8 * density).toInt(),
+                (24 * density).toInt(),
+                0,
+            )
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.np_name_dialog_title)
+            .setView(wrap)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val name = input.text.toString().trim()
+                NetworkProfiles.setNetworkName(this, key, name)
+                toast(
+                    getString(
+                        R.string.np_name_saved,
+                        NetworkProfiles.displayName(this, key),
+                    )
+                )
+                render()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun toast(text: String) {

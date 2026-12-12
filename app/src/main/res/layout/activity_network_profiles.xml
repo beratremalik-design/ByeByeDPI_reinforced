@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- P15: экран «Профили сетей» — список профилей per-SSID, статус
-     текущей сети/геолокации, ручной fallback (спека плана v7.1 §2.1). -->
+<!-- P15/D-2: экран «Профили сетей» — список профилей per-идентификатор
+     сети (SSID по Nearby 13+ / отпечаток без разрешений 9-12), статус
+     текущей сети, запрос «Рядом с устройствами» (вместо геолокации),
+     ручной fallback (план v7.2 §3). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -19,6 +21,20 @@
         android:textSize="13sp"
         android:textColor="?android:textColorSecondary" />
 
+    <!-- D-2 §3.1: риск одинаковых роутеров для отпечатков — документируется
+         в UI; виден только когда текущая сеть определена отпечатком. -->
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/npFingerprintHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="4dp"
+        android:visibility="gone"
+        android:textSize="12sp"
+        android:textColor="?android:textColorSecondary"
+        android:text="@string/np_fingerprint_risk" />
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -36,24 +52,24 @@
             android:paddingBottom="8dp">
 
             <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/npLocationText"
+                android:id="@+id/npNearbyText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:padding="12dp"
                 android:textSize="13sp"
-                android:text="@string/np_location_needed"
+                android:text="@string/np_nearby_needed"
                 android:textColor="?android:textColorSecondary"
                 android:background="?attr/colorSurface" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/npRequestLocation"
+                android:id="@+id/npRequestNearby"
                 style="@style/Widget.MaterialComponents.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
                 android:layout_marginBottom="8dp"
-                android:text="@string/np_request_location" />
+                android:text="@string/np_request_nearby" />
 
         </LinearLayout>
 

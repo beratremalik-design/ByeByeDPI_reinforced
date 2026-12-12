@@ -399,8 +399,6 @@
     <string name="np_current_network">Текущая сеть: %1$s</string>
     <string name="np_current_network_unknown">Сеть не определена (Wi-Fi не подключён или отпечаток недоступен). Используется профиль «по умолчанию».</string>
     <string name="np_default_profile">Профиль по умолчанию (сеть не определена)</string>
-    <string name="np_location_needed">Android 9+ отдаёт имя Wi-Fi только при доступе к геолокации (сами координаты не читаются и не сохраняются). Без него работает профиль «по умолчанию» и ручной выбор.</string>
-    <string name="np_request_location">Разрешить геолокацию</string>
     <string name="np_save_current">Сохранить текущие настройки как профиль</string>
     <string name="np_apply_now">Применить</string>
     <string name="np_overwrite">Перезаписать из текущих</string>
@@ -414,6 +412,15 @@
     <string name="np_toggle_doh">DoH ON</string>
     <string name="np_profile_settings_only">Настройки без данных автоподбора</string>
     <string name="np_applied_toast">Профиль применён: %1$s</string>
+    <string name="np_current_network_method">Текущая сеть: %1$s · %2$s</string>
+    <string name="np_nearby_needed">Android 13+: имя Wi-Fi доступно по разрешению «Рядом с устройствами» — геолокация не используется вовсе (координаты не читаются). На Android 9–12 сеть определяется по отпечатку (шлюз, подсеть, DNS) без каких-либо разрешений.</string>
+    <string name="np_request_nearby">Разрешить определить сеть</string>
+    <string name="np_method_nearby">SSID (Рядом с устройствами)</string>
+    <string name="np_method_fingerprint">Отпечаток сети</string>
+    <string name="np_method_default">сеть не определена</string>
+    <string name="np_rename">Переименовать</string>
+    <string name="np_name_saved">Имя сети сохранено: %1$s</string>
+    <string name="np_fingerprint_risk">Сеть определена по отпечатку (шлюз/DNS) без геолокации. Два роутера с одинаковыми настройками дают один отпечаток — различайте такие сети кнопкой «Переименовать».</string>
     <string name="np_overwrite_confirm">Перезаписать профиль сети «%1$s» текущими настройками (стратегия, тумблеры)?</string>
     <string name="np_delete_confirm">Удалить профиль сети «%1$s»? Автоподбор при следующем прогоне создаст его заново.</string>
     <string name="np_banner_applied">Профиль сети применён: %1$s</string>

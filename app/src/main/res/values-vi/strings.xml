@@ -387,8 +387,6 @@
     <string name="np_current_network">Mạng hiện tại: %1$s</string>
     <string name="np_current_network_unknown">Không xác định được mạng (Wi-Fi chưa kết nối hoặc không lấy được dấu vết mạng). Dùng hồ sơ mặc định.</string>
     <string name="np_default_profile">Hồ sơ mặc định (không xác định được mạng)</string>
-    <string name="np_location_needed">Android 9+ chỉ cung cấp tên Wi-Fi khi có quyền vị trí (tọa độ không được đọc hay lưu). Không có quyền thì dùng hồ sơ mặc định và chọn thủ công.</string>
-    <string name="np_request_location">Cho phép vị trí</string>
     <string name="np_save_current">Lưu cài đặt hiện tại làm hồ sơ</string>
     <string name="np_apply_now">Áp dụng</string>
     <string name="np_overwrite">Ghi đè từ cài đặt hiện tại</string>
@@ -402,6 +400,15 @@
     <string name="np_toggle_doh">DoH BẬT</string>
     <string name="np_profile_settings_only">Cài đặt không có dữ liệu tự động chọn</string>
     <string name="np_applied_toast">Đã áp dụng hồ sơ: %1$s</string>
+    <string name="np_current_network_method">Mạng hiện tại: %1$s · %2$s</string>
+    <string name="np_nearby_needed">Android 13+: tên Wi-Fi có được qua quyền “Thiết bị lân cận” — hoàn toàn không dùng vị trí (không đọc tọa độ). Trên Android 9-12, mạng được nhận diện bằng dấu vết (cổng, dải mạng, DNS) không cần quyền nào.</string>
+    <string name="np_request_nearby">Cho phép nhận diện mạng</string>
+    <string name="np_method_nearby">SSID (Thiết bị lân cận)</string>
+    <string name="np_method_fingerprint">Dấu vết mạng</string>
+    <string name="np_method_default">chưa xác định được mạng</string>
+    <string name="np_rename">Đổi tên</string>
+    <string name="np_name_saved">Đã lưu tên mạng: %1$s</string>
+    <string name="np_fingerprint_risk">Mạng được nhận diện bằng dấu vết (cổng/DNS) không dùng vị trí. Hai bộ định tuyến cấu hình giống nhau sẽ cho cùng một dấu vết — hãy phân biệt bằng “Đổi tên”.</string>
     <string name="np_overwrite_confirm">Ghi đè hồ sơ của mạng «%1$s» bằng cài đặt hiện tại (chiến lược, công tắc)?</string>
     <string name="np_delete_confirm">Xóa hồ sơ của mạng «%1$s»? Lần tự động chọn sau sẽ tạo lại nó.</string>
     <string name="np_banner_applied">Đã áp dụng hồ sơ mạng: %1$s</string>

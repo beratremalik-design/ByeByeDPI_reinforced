@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- P15: карточка одного профиля сети (SSID + мета автоподбора +
-     действия «Применить / Перезаписать / Удалить»). Дети наполняются
-     из NetworkProfilesActivity. -->
+<!-- P15/D-2: карточка одного профиля сети (имя/отпечаток + метод
+     идентификации + DNS-метка + мета автоподбора + действия
+     «Применить / Переименовать / Перезаписать / Удалить»).
+     Дети наполняются из NetworkProfilesActivity. -->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -27,6 +28,15 @@
             android:textStyle="bold"
             android:textColor="?android:textColorPrimary"
             tools:text="MyWiFi" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/npMethod"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textSize="12sp"
+            android:textColor="?android:textColorSecondary"
+            tools:text="SSID (Рядом с устройствами) · private=off;app=1.1.1.1" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/npMeta"
@@ -58,6 +68,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/np_apply_now" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/npRename"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/np_rename" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/npOverwrite"

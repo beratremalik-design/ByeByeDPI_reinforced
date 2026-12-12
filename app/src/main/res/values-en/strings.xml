@@ -399,8 +399,6 @@
     <string name="np_current_network">Current network: %1$s</string>
     <string name="np_current_network_unknown">Network not identified (Wi-Fi not connected or fingerprint unavailable). The default profile is used.</string>
     <string name="np_default_profile">Default profile (network not detected)</string>
-    <string name="np_location_needed">Android 9+ reports the Wi-Fi name only with location access (coordinates are never read or stored). Without it, the default profile and manual selection are used.</string>
-    <string name="np_request_location">Allow location</string>
     <string name="np_save_current">Save current settings as a profile</string>
     <string name="np_apply_now">Apply</string>
     <string name="np_overwrite">Overwrite from current</string>
@@ -414,6 +412,15 @@
     <string name="np_toggle_doh">DoH ON</string>
     <string name="np_profile_settings_only">Settings without autotune data</string>
     <string name="np_applied_toast">Profile applied: %1$s</string>
+    <string name="np_current_network_method">Current network: %1$s · %2$s</string>
+    <string name="np_nearby_needed">Android 13+: the Wi-Fi name is available via the “Nearby devices” permission — no geolocation is used at all (no coordinates are read). On Android 9-12 the network is identified by a fingerprint (gateway, subnet, DNS) without any permissions.</string>
+    <string name="np_request_nearby">Allow network identification</string>
+    <string name="np_method_nearby">SSID (Nearby devices)</string>
+    <string name="np_method_fingerprint">Network fingerprint</string>
+    <string name="np_method_default">network not identified</string>
+    <string name="np_rename">Rename</string>
+    <string name="np_name_saved">Network name saved: %1$s</string>
+    <string name="np_fingerprint_risk">The network is identified by fingerprint (gateway/DNS) without geolocation. Two routers with identical settings produce the same fingerprint — tell such networks apart with “Rename”.</string>
     <string name="np_overwrite_confirm">Overwrite the profile of network «%1$s» with the current settings (strategy, toggles)?</string>
     <string name="np_delete_confirm">Delete the profile of network «%1$s»? The next autotune run will recreate it.</string>
     <string name="np_banner_applied">Network profile applied: %1$s</string>
