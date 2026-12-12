@@ -404,6 +404,17 @@
     <string name="np_overwrite_confirm">«%1$s» желісінің профилін ағымдағы параметрлермен қайта жазу керек пе (стратегия, ауыстырғыштар)?</string>
     <string name="np_delete_confirm">«%1$s» желісінің профилін жою керек пе? Келесі автопікір оны қайта жасайды.</string>
     <string name="np_banner_applied">Желі профилі қолданылды: %1$s</string>
+    <string name="main_status_profile_applied">Қосылды - профиль %1$s</string>
+    <string name="main_status_profile_none">Қосылды - профиль жасалмады</string>
+    <string name="np_default_short">әдепкі</string>
+    <string name="main_filesdir_check_failed">Қолданбаның ішкі жадына жазу мүмкін емес (%1$s) — желі профилдері мен тест нәтижелері сақталмайды.</string>
+    <string name="diag_network_method">Желі (анықтау)</string>
+    <string name="diag_filesdir_check">filesDir жазу тексеруі</string>
+    <string name="np_name_offer_title">Бұл желіге атау беру керек пе?</string>
+    <string name="np_name_offer_message">Желі із (отпечаток) бойынша анықталды (геолокациясыз). Оған түсінікті атау беріңіз — мысалы, Asus_55 — ол желі профилдерінде көрінеді.</string>
+    <string name="np_name_dialog_title">Желі атауы</string>
+    <string name="np_name_hint">Мысалы, Asus_55</string>
+    <string name="np_later">Қазір емес</string>
     <string name="health_banner_title">Желі денсаулығы</string>
     <string name="health_banner_probing">Желі денсаулығы тексерілуде…</string>
     <string name="health_banner_blocked">Көрінеді, ТСПУ осы желі үшін қайта бапталды (стратегия өтпейді): %1$d/%2$d домен жауап береді. Автопікірді іске қосыңыз.</string>

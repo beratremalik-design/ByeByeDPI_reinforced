@@ -417,6 +417,17 @@
     <string name="np_overwrite_confirm">Перезаписать профиль сети «%1$s» текущими настройками (стратегия, тумблеры)?</string>
     <string name="np_delete_confirm">Удалить профиль сети «%1$s»? Автоподбор при следующем прогоне создаст его заново.</string>
     <string name="np_banner_applied">Профиль сети применён: %1$s</string>
+    <string name="main_status_profile_applied">Подключено - профиль %1$s</string>
+    <string name="main_status_profile_none">Подключено - профиль не создан</string>
+    <string name="np_default_short">по умолчанию</string>
+    <string name="main_filesdir_check_failed">Внутренняя память приложения недоступна для записи (%1$s) — профили сетей и результаты тестов не сохранятся.</string>
+    <string name="diag_network_method">Сеть (идентификация)</string>
+    <string name="diag_filesdir_check">Запись filesDir</string>
+    <string name="np_name_offer_title">Назвать эту сеть?</string>
+    <string name="np_name_offer_message">Сеть определена по отпечатку (без геолокации). Дайте ей понятное имя — например, Asus_55 — оно будет видно в профилях сетей.</string>
+    <string name="np_name_dialog_title">Название сети</string>
+    <string name="np_name_hint">Например, Asus_55</string>
+    <string name="np_later">Не сейчас</string>
     <!-- P16: детектор здоровья сети (план v7.1 §2.2) -->
     <string name="health_banner_title">Здоровье сети</string>
     <string name="health_banner_probing">Проверка здоровья сети…</string>

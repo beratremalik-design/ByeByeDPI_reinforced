@@ -404,6 +404,17 @@
     <string name="np_overwrite_confirm">«%1$s» ağının profili geçerli ayarlarla üzerine yazılsın mı (strateji, anahtarlar)?</string>
     <string name="np_delete_confirm">«%1$s» ağının profili silinsin mi? Sonraki otomatik seçim onu yeniden oluşturur.</string>
     <string name="np_banner_applied">Ağ profili uygulandı: %1$s</string>
+    <string name="main_status_profile_applied">Bağlandı - profil %1$s</string>
+    <string name="main_status_profile_none">Bağlandı - profil oluşturulmadı</string>
+    <string name="np_default_short">varsayılan</string>
+    <string name="main_filesdir_check_failed">Uygulamanın dahili depolamasına yazılamıyor (%1$s) — ağ profilleri ve test sonuçları kaydedilmeyecek.</string>
+    <string name="diag_network_method">Ağ (kimlik belirleme)</string>
+    <string name="diag_filesdir_check">filesDir yazma kontrolü</string>
+    <string name="np_name_offer_title">Bu ağa isim verilsin mi?</string>
+    <string name="np_name_offer_message">Ağ parmak iziyle tanımlandı (coğrafi konum olmadan). Anlaşılır bir isim verin — örn. Asus_55 — ağ profillerinde görünecek.</string>
+    <string name="np_name_dialog_title">Ağ adı</string>
+    <string name="np_name_hint">örn. Asus_55</string>
+    <string name="np_later">Şimdi değil</string>
     <string name="health_banner_title">Ağ sağlığı</string>
     <string name="health_banner_probing">Ağ sağlığı kontrol ediliyor…</string>
     <string name="health_banner_blocked">Görünüşe göre TSPU bu ağ için yeniden yapılandırıldı (strateji geçmiyor): %1$d/%2$d alan adı yanıt veriyor. Otomatik seçimi çalıştırın.</string>

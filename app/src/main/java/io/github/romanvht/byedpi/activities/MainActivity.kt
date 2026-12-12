@@ -5,6 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +20,8 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
@@ -66,6 +72,9 @@ class MainActivity : BaseActivity() {
     companion object {
         private val TAG: String = MainActivity::class.java.simpleName
         private const val BATTERY_OPTIMIZATION_REQUESTED = "battery_optimization_requested"
+
+        /** D-2 §3.1: сети, которым уже предлагали ручное имя (один раз на сеть). */
+        private const val NET_NAMING_OFFERED = "byedpi_net_naming_offered"
 
         private fun collectLogs(): String? {
             return try {
@@ -325,7 +334,85 @@ class MainActivity : BaseActivity() {
         // P15/P16: тап по баннеру здоровья — повторная проба сети
         binding.healthBannerCard.setOnClickListener { runHealthProbe() }
 
+        // D-2 (§3.3): тап по строке статуса/профиля — экран «Профили сетей»
+        binding.statusText.setOnClickListener {
+            startActivity(Intent(this, NetworkProfilesActivity::class.java))
+        }
+
+        // D-2 (§3.4): самопроверка записи в filesDir при старте приложения
+        // (mkdir + write + delete); при неудаче — тост с причиной,
+        // результат печатается строкой окружения в X2-отчёте.
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ok = StorageSelfCheck.run(this@MainActivity)
+            if (!ok) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.main_filesdir_check_failed, StorageSelfCheck.lastError(this@MainActivity)),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
+
         ShortcutUtils.update(this)
+    }
+
+    /** D-2 (§3.2): колбэки Wi-Fi для обновления идентификатора/строки профиля. */
+    private val wifiCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            onWifiChanged()
+        }
+
+        override fun onLost(network: Network) {
+            onWifiChanged()
+        }
+
+        private fun onWifiChanged() {
+            runOnUiThread {
+                try {
+                    val currentKey = NetworkProfiles.currentNetworkId(this@MainActivity)?.key
+                        ?: NetworkProfiles.DEFAULT_SSID
+                    if (currentKey != NetworkProfiles.lastRecordedKey(this@MainActivity)) {
+                        NetworkProfiles.recordCurrentNetwork(this@MainActivity)
+                    }
+                    updateStatus()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Wi-Fi change handling failed", e)
+                }
+            }
+        }
+    }
+
+    private fun registerWifiNetworkCallback() {
+        try {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val request = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .build()
+            manager.registerNetworkCallback(request, wifiCallback)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to register Wi-Fi network callback", e)
+        }
+    }
+
+    private fun unregisterWifiNetworkCallback() {
+        try {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            manager.unregisterNetworkCallback(wifiCallback)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to unregister Wi-Fi network callback", e)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        registerWifiNetworkCallback()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        unregisterWifiNetworkCallback()
     }
 
     override fun onResume() {
@@ -335,6 +422,56 @@ class MainActivity : BaseActivity() {
         updateStrategyButton()
         updateTestBanner()
         updateHealthBanner()
+        maybeOfferNetworkNaming()
+    }
+
+    /**
+     * D-2 (§3.1): раз на сеть — предложение назвать сеть-отпечаток.
+     * Сеть определена без геолокации, профиля ещё нет и имя не задано:
+     * одно диалоговое окно (сетям, которым отказали/отложили — больше не
+     * предлагаем; имя можно задать позже на экране «Профили сетей»).
+     */
+    private fun maybeOfferNetworkNaming() {
+        try {
+            val net = NetworkProfiles.currentNetworkId(this) ?: return
+            if (net.method != NetworkProfiles.METHOD_FINGERPRINT) return
+            if (NetworkProfiles.hasProfile(this, net.key)) return
+            if (!NetworkProfiles.networkName(this, net.key).isNullOrBlank()) return
+            val prefs = getPreferences()
+            val offered = prefs.getStringSet(NET_NAMING_OFFERED, emptySet()) ?: emptySet()
+            if (net.key in offered) return
+            prefs.edit { putStringSet(NET_NAMING_OFFERED, offered + net.key) }
+
+            val input = EditText(this).apply {
+                hint = getString(R.string.np_name_hint)
+                setSingleLine()
+            }
+            val density = resources.displayMetrics.density
+            val wrap = FrameLayout(this).apply {
+                setPadding(
+                    (24 * density).toInt(),
+                    (8 * density).toInt(),
+                    (24 * density).toInt(),
+                    0,
+                )
+                addView(input)
+            }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.np_name_offer_title)
+                .setMessage(R.string.np_name_offer_message)
+                .setView(wrap)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    val name = input.text.toString().trim()
+                    if (name.isNotBlank()) {
+                        NetworkProfiles.setNetworkName(this@MainActivity, net.key, name)
+                        updateStatus()
+                    }
+                }
+                .setNegativeButton(R.string.np_later, null)
+                .show()
+        } catch (e: Exception) {
+            Log.w(TAG, "Network naming offer failed", e)
+        }
     }
 
     /**
@@ -539,11 +676,13 @@ class MainActivity : BaseActivity() {
         // панк-артов) переключается кроссфейдом с вспышкой и пульсом
         applyPunkState(status == AppStatus.Running)
 
-        // W12: единая подпись без уточнения режима — «Подключено»/«Отключено»
-        binding.statusText.setText(
-            if (status == AppStatus.Running) R.string.status_connected
-            else R.string.status_disconnected
-        )
+        // W12: единая подпись без уточнения режима; D-2 (§3.3): при
+        // запущенном движке — «Подключено - профиль X» / «Подключено -
+        // профиль не создан»; тап по строке — «Профили сетей».
+        binding.statusText.text = when (status) {
+            AppStatus.Running -> NetworkProfiles.mainWindowLine(this)
+            else -> getString(R.string.status_disconnected)
+        }
 
         // P15: при старте движка профиль мог примениться — обновить баннер
         updateHealthBanner()

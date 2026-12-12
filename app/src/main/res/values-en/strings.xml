@@ -417,6 +417,17 @@
     <string name="np_overwrite_confirm">Overwrite the profile of network «%1$s» with the current settings (strategy, toggles)?</string>
     <string name="np_delete_confirm">Delete the profile of network «%1$s»? The next autotune run will recreate it.</string>
     <string name="np_banner_applied">Network profile applied: %1$s</string>
+    <string name="main_status_profile_applied">Connected - profile %1$s</string>
+    <string name="main_status_profile_none">Connected - no profile yet</string>
+    <string name="np_default_short">default</string>
+    <string name="main_filesdir_check_failed">App internal storage is not writable (%1$s) — network profiles and test results will not be saved.</string>
+    <string name="diag_network_method">Network (identification)</string>
+    <string name="diag_filesdir_check">filesDir write check</string>
+    <string name="np_name_offer_title">Name this network?</string>
+    <string name="np_name_offer_message">The network was identified by fingerprint (no geolocation). Give it a clear name — e.g. Asus_55 — it will be shown in network profiles.</string>
+    <string name="np_name_dialog_title">Network name</string>
+    <string name="np_name_hint">e.g. Asus_55</string>
+    <string name="np_later">Not now</string>
     <string name="health_banner_title">Network health</string>
     <string name="health_banner_probing">Checking network health…</string>
     <string name="health_banner_blocked">The DPI rules seem to have changed for this network (the strategy does not pass): %1$d of %2$d domains respond. Run the autopilot.</string>

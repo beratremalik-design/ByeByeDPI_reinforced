@@ -373,6 +373,43 @@ object NetworkProfiles {
     fun currentNetworkKey(context: Context): String =
         currentNetworkId(context)?.key ?: DEFAULT_SSID
 
+    /** Профиль ключа существует и содержит стратегию (для UI-логики). */
+    fun hasProfile(context: Context, key: String): Boolean =
+        loadAll(context)[key]?.strategy?.isNotBlank() == true
+
+    /**
+     * D-2 (§3.3): строка главного окна при запущенном движке —
+     * «Подключено - профиль X» (профиль сети есть) или
+     * «Подключено - профиль не создан». X — имя сети (SSID по Nearby или
+     * ручное имя отпечатка; для сети без идентификатора — «по умолчанию»).
+     * Тап по строке открывает «Профили сетей» (см. MainActivity).
+     */
+    fun mainWindowLine(context: Context): String {
+        val net = currentNetworkId(context)
+        val key = net?.key ?: DEFAULT_SSID
+        val profile = loadAll(context)[key]
+        return if (profile != null && profile.strategy.isNotBlank()) {
+            val name = if (key == DEFAULT_SSID) context.getString(R.string.np_default_short)
+            else displayName(context, key)
+            context.getString(R.string.main_status_profile_applied, name)
+        } else {
+            context.getString(R.string.main_status_profile_none)
+        }
+    }
+
+    /**
+     * Строка окружения X2-отчёта («Диагностика»): метод идентификации сети
+     * + наличие профиля. SSID и значение отпечатка НЕ печатаются —
+     * приватность отчётов (решение пользователя 2026-11-27, U7).
+     */
+    fun describeNetworkForDiagnostics(context: Context): String {
+        val net = currentNetworkId(context)
+        val key = net?.key ?: DEFAULT_SSID
+        val profilePresent = loadAll(context)[key]?.strategy?.isNotBlank() == true
+        val method = net?.method ?: METHOD_DEFAULT
+        return "$method, профиль: ${if (profilePresent) "есть" else "нет"}"
+    }
+
     /**
      * D-2 (§5, лёгкая часть): DNS-метка профиля — системный Частный DNS
      * (режим/хост) + DNS приложения. Полный объём DNS-меток — D-4.

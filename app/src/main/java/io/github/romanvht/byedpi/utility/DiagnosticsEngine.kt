@@ -147,6 +147,18 @@ object DiagnosticsEngine {
         // Модель устройства НЕ печатается (решение пользователя 2026-11-27)
         sb.appendLine("${app.getString(R.string.diag_android)}: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         sb.appendLine("${app.getString(R.string.diag_network)}: $network")
+        // D-2 (план v7.2 §3.2/§3.4): метод идентификации сети и результат
+        // самопроверки записи filesDir — строка окружения. SSID/отпечаток
+        // НЕ печатаются (приватность отчётов, решение 2026-11-27): только
+        // метод и наличие профиля.
+        sb.appendLine(
+            "${app.getString(R.string.diag_network_method)}: " +
+                NetworkProfiles.describeNetworkForDiagnostics(app)
+        )
+        sb.appendLine(
+            "${app.getString(R.string.diag_filesdir_check)}: " +
+                StorageSelfCheck.describe(app)
+        )
         val provider = prefs.getStringNotNull("diagnostic_provider", "").trim()
         if (provider.isNotEmpty()) {
             sb.appendLine("${app.getString(R.string.diag_provider)}: $provider (${app.getString(R.string.diag_provider_manual)})")

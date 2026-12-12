@@ -384,6 +384,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:textSize="16sp"
+                android:clickable="true"
+                android:focusable="true"
                 tools:text="@string/vpn_disconnected" />
 
             <com.google.android.material.textview.MaterialTextView

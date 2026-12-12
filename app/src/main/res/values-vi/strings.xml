@@ -405,6 +405,17 @@
     <string name="np_overwrite_confirm">Ghi đè hồ sơ của mạng «%1$s» bằng cài đặt hiện tại (chiến lược, công tắc)?</string>
     <string name="np_delete_confirm">Xóa hồ sơ của mạng «%1$s»? Lần tự động chọn sau sẽ tạo lại nó.</string>
     <string name="np_banner_applied">Đã áp dụng hồ sơ mạng: %1$s</string>
+    <string name="main_status_profile_applied">Đã kết nối - hồ sơ %1$s</string>
+    <string name="main_status_profile_none">Đã kết nối - chưa có hồ sơ</string>
+    <string name="np_default_short">mặc định</string>
+    <string name="main_filesdir_check_failed">Bộ nhớ trong của ứng dụng không ghi được (%1$s) — hồ sơ mạng và kết quả kiểm thử sẽ không được lưu.</string>
+    <string name="diag_network_method">Mạng (nhận diện)</string>
+    <string name="diag_filesdir_check">Kiểm tra ghi filesDir</string>
+    <string name="np_name_offer_title">Đặt tên cho mạng này?</string>
+    <string name="np_name_offer_message">Mạng được nhận diện bằng dấu vết (không dùng vị trí). Hãy đặt tên dễ nhớ — ví dụ Asus_55 — tên sẽ hiển thị trong hồ sơ mạng.</string>
+    <string name="np_name_dialog_title">Tên mạng</string>
+    <string name="np_name_hint">Ví dụ Asus_55</string>
+    <string name="np_later">Để sau</string>
     <string name="health_banner_title">Sức khỏe mạng</string>
     <string name="health_banner_probing">Đang kiểm tra sức khỏe mạng…</string>
     <string name="health_banner_blocked">Có vẻ TSPU đã cấu hình lại cho mạng này (chiến lược không vượt qua): %1$d/%2$d tên miền phản hồi. Chạy tự động chọn.</string>
