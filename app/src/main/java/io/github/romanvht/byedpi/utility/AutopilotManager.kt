@@ -448,7 +448,19 @@ object AutopilotManager {
         val prefs = context.getPreferences()
         val current = prefs.getCmdArgs()
         val previousApplied = prefs.getStringNotNull(KEY_APPLIED, "")
-        val canSilentlyApply = current == DEFAULT_CMD_ARGS || current == previousApplied
+        val profileApplied = prefs.getStringNotNull(NetworkProfiles.KEY_APPLIED, "")
+        // D2-fix1: строка, применённая ПРОФИЛЕМ сети на старте движка, —
+        // машинная (как дефолт и прошлая строка автоподбора), а не «своя»
+        // стратегия пользователя — она молча заменяется строкой-победителем
+        // нового прогона. Проверка синхронна с beforeEngineStart (дефолт /
+        // автоподбор / профиль — те же три источника). Раньше профиль-
+        // применённая строка (например, A2 из старого подбора пака) считалась
+        // «ничейной»: победитель нового прогона уходил только в уведомление-
+        // предложение, а движок автоподключался с устаревшей строкой профиля —
+        // симптом «по завершении автоподбора включилась стратегия из старого
+        // тестирования».
+        val canSilentlyApply = current == DEFAULT_CMD_ARGS || current == previousApplied ||
+            current == profileApplied
 
         if (prefs.getCmdEnable() && canSilentlyApply) {
             prefs.edit {
