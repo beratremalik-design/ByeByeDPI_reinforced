@@ -251,11 +251,11 @@
     <string name="diag_dns_system">жүйелік DNS, бағдарлама қатыспайды</string>
     <string name="autopilot_channel">Авто таңдау</string>
     <string name="diag_progress_engine">Дайындық…</string>
-    <string name="rotation_enabled_summary">Қозғалтқыштың әр іске қосылуында соңғы таңдаудың ең жақсы стратегияларының бірі ретімен қолданылады: пул — балысы максимумнан бір нүктеге төмен емес. Пайдаланушының өз стратегиясы ауыстырылмайды. Алғашқы таңдаудан кейін қосылады. Неге: блокировка «үйреніп қалмауы» үшін.</string>
+    <string name="rotation_enabled_summary">Қозғалтқыштың әр іске қосылуында соңғы сканерлеудің — стандартты пакттың немесе сканерлеген өз тізіміңіздің — ең жақсы стратегияларының бірі ретімен қолданылады: пул — балысы максимумнан бір нүктеге төмен емес. Қолмен енгізілген стратегия ауыстырылмайды. Алғашқы таңдаудан кейін қосылады. Неге: блокировка «үйреніп қалмауы» үшін.</string>
 
     <!-- P9: стратегияны сессиялық рандомизациялау (chaos) -->
     <string name="chaos_toggle_title">Стратегияны рандомизациялау</string>
-    <string name="chaos_toggle_summary">Әр бөлу нүктесінің джиттері (±3 байт), баспалдақтың 10–13 бөлінуі, фейк өлшемінің шектері (±10%), ақ пулдан кездейсоқ SNI, фейк TTL (±2). Стратегия коды A1..C10 өзгеріссіз қалады. Неге: қол алысу әр жолы өзге болады — оған «үйренуге» ештеңе жоқ.</string>
+    <string name="chaos_toggle_summary">Әр бөлу нүктесінің джиттері (±3 байт), баспалдақтың 10–13 бөлінуі, фейк өлшемінің шектері (±10%), ақ пулдан кездейсоқ SNI, фейк TTL (±2). Стратегия коды (№N / A1..C10) өзгеріссіз қалады. Неге: қол алысу әр жолы өзге болады — оған «үйренуге» ештеңе жоқ.</string>
     <string name="chaos_kernel_toggle_title">Ядро джиттері (эксперименттік)</string>
     <string name="chaos_kernel_toggle_summary">Стратегияға ядро жалаушаларын қосады: әр қосылымда бөлулердің және фейк TTL-дің кездейсоқ ығысуы, TLS-жазбалардың кездейсоқ шектері. Келесі іске қосылуда қолданылады; ядро қолдамаса — бір рет онсыз қосылады, тумблер өзі өшеді.</string>
     <string name="chaos_kernel_unsupported">Ядрода джиттер қолдауы жоқ — сессиялық джиттер қолданылды</string>
@@ -266,7 +266,7 @@
     <string name="diag_private_dns_off">өшірулі</string>
     <string name="diag_storage_failed">Таңдалған қалтаны сақтау мүмкін болмады</string>
     <string name="diag_progress_checker">Домендер тексергіші (айналып өту арқылы)…</string>
-    <string name="diag_pack_version">пак</string>
+    <string name="diag_pack_versions">авто таңдау пакы: v%1$d (%2$d дана); диагностика пакы: v%3$d (%4$d дана)</string>
     <string name="autopilot_run_now">Қазір авто таңдауды іске қосу</string>
     <string name="diag_device">Құрылғы</string>
     <string name="autopilot_enabled">Іске қосылғанда авто таңдау</string>
@@ -291,15 +291,21 @@
     <string name="diag_x2_fullpack_button">Толық пакеттің X2 тест-диагностикасы</string>
     <string name="diag_verdict_selective">бұғаттау таңдамалы — айналып өтудің мәні бар</string>
     <string name="autopilot_state_unresolved">Сенімді кандидат табылмады; тәулік ішінде қайталанады</string>
-    <string name="autopilot_state_user">Өз тізімі: c%1$d жолы — %2$d/%3$d</string>
+    <string name="autopilot_state_user">Өз тізімі: %1$d-жолы — %2$d/%3$d</string>
     <string name="autopilot_user_list_empty">«Өз стратегиялар» тізімі бос: оны таңдау экранында толтырыңыз немесе «өз стратегиялар тізімін» өшіріңіз</string>
+    <string name="autopilot_pick_title">Қай стратегияларды сканерлеу керек?</string>
+    <string name="autopilot_pick_message">«Өз стратегиялар» тізімінде стратегиялар бар. Кірістірілген стандартты стратегиялар бойынша (бағдарламамен келген пакт) сканерлеу әлде өз тізіміңіз бойынша ма?</string>
+    <string name="autopilot_pick_standard">Стандартты стратегиялар</string>
+    <string name="autopilot_pick_own">Өз стратегиялар</string>
+    <string name="strategy_label_standard">Стандартты тізім: №%1$d</string>
+    <string name="strategy_label_own">Өз тізімі: %1$s</string>
     <string name="diag_open_failed">Қалтаны ашу мүмкін болмады. Жол: %1$s</string>
     <string name="diag_warning">ЕСКЕРТУ: есеп айналып өтудің техникалық деректерін қамтиды. Тек әзірлеушіге жіберіңіз.</string>
     <string name="autopilot_proposal_title">Авто таңдау стратегия тапты</string>
     <string name="diag_seconds_short">с</string>
     <string name="diag_source_custom">өзіндік (пайдаланушы)</string>
-    <string name="autopilot_enabled_summary">Кірістірілген 30 стратегиялық пакты тыныш тексеріп, ең жақсысын қолдану. Әдепкі бойынша өшірулі — бағдарламаның әр іске қосылғанда стратегияны өзі таңдауын қаласаңыз, қосыңыз. Тыныш тек әдепкі стратегия немесе өткен авто таңдау ауыстырылады; өз стратегияңызға автопилот тиіспейді</string>
-    <string name="autopilot_state_ok">№%1$d қолданылды (%2$s): %3$d/%4$d</string>
+    <string name="autopilot_enabled_summary">Кірістірілген стандартты пактты (S пакы, 22 стратегия) тыныш тексеріп, ең жақсысын қолдану. Әдепкі бойынша өшірулі — бағдарламаның әр іске қосылғанда стратегияны өзі таңдауын қаласаңыз, қосыңыз. Тыныш тек әдепкі стратегия немесе өткен авто таңдау ауыстырылады; өз стратегияңызға автопилот тиіспейді</string>
+    <string name="autopilot_state_ok">Стандартты тізім: №%1$d — %2$d/%3$d</string>
     <string name="diag_progress_dns">DNS өлшеу…</string>
     <string name="diag_progress_direct">«Тікелей» салыстырмалы тест…</string>
     <string name="diag_storage_pick">Қалта таңдау</string>

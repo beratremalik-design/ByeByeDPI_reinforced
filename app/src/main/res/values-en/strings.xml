@@ -227,7 +227,7 @@
     <string name="autopilot_channel">Autopilot</string>
     <string name="autopilot_category">Strategy autopilot</string>
     <string name="autopilot_enabled">Autopilot on startup</string>
-    <string name="autopilot_enabled_summary">Silently test the built-in pack of 30 strategies and apply the best one. Off by default — enable it if you want the app to pick a strategy at every start. Only the default strategy or a previous autopilot pick is replaced silently; your own strategy is never overwritten</string>
+    <string name="autopilot_enabled_summary">Silently test the built-in standard pack (pack S, 22 strategies) and apply the best one. Off by default — enable it if you want the app to pick a strategy at every start. Only the default strategy or a previous autopilot pick is replaced silently; your own strategy is never overwritten</string>
     <string name="autopilot_run_now">Run autopilot now</string>
     <string name="autopilot_started">Strategy autopilot is running (~5–10 minutes)</string>
     <string name="autopilot_needs_cmd_mode">Autopilot works in command-line mode — enable “Command line settings” in Settings</string>
@@ -236,16 +236,24 @@
     <string name="autopilot_apply">Apply</string>
     <string name="autopilot_decline">Later</string>
     <string name="autopilot_state_none">Never run yet</string>
-    <string name="autopilot_state_ok">Applied #%1$d (%2$s): %3$d/%4$d</string>
+    <string name="autopilot_state_ok">Standard list: #%1$d — %2$d/%3$d</string>
     <string name="autopilot_state_unresolved">No confident candidate found; will retry in a day</string>
-    <string name="autopilot_state_user">Custom list: row c%1$d — %2$d/%3$d</string>
+    <string name="autopilot_state_user">Custom list: row %1$d — %2$d/%3$d</string>
     <string name="autopilot_user_list_empty">The custom strategy list is empty: fill it on the selection screen or turn off “custom strategy list”</string>
+    <!-- D-3: scan source dialog -->
+    <string name="autopilot_pick_title">Which strategies should be scanned?</string>
+    <string name="autopilot_pick_message">Your “Custom strategies” list is not empty. Scan the built-in standard strategies (the pack that ships with the app), or scan your own list?</string>
+    <string name="autopilot_pick_standard">Standard strategies</string>
+    <string name="autopilot_pick_own">Custom strategies</string>
+    <!-- D-3: unified label of the active strategy (StrategyDisplay) -->
+    <string name="strategy_label_standard">Standard list: #%1$d</string>
+    <string name="strategy_label_own">Custom list: %1$s</string>
     <string name="rotation_enabled">Strategy rotation</string>
-    <string name="rotation_enabled_summary">On each engine start the next best strategy from the last autopilot run is used: pool — score within one point of the maximum. Your own strategy is never replaced. Activates after the first autopilot run. Why: so the blocking never gets used to the same bypass pattern.</string>
+    <string name="rotation_enabled_summary">On each engine start the next best strategy from the last scan is used — the standard pack or the custom list that was scanned: pool — score within one point of the maximum. A manually entered strategy is never replaced. Activates after the first autopilot run. Why: so the blocking never gets used to the same bypass pattern.</string>
 
     <!-- P9: session strategy randomization (chaos) -->
     <string name="chaos_toggle_title">Strategy randomization</string>
-    <string name="chaos_toggle_summary">Jitter of every split point (±3 bytes), 10–13 ladder splits, fake-size borders (±10%), random white-pool SNI, fake TTL (±2). The strategy code A1..C10 stays the same. Why: the handshake looks different every time — nothing to learn from.</string>
+    <string name="chaos_toggle_summary">Jitter of every split point (±3 bytes), 10–13 ladder splits, fake-size borders (±10%), random white-pool SNI, fake TTL (±2). The strategy code (№N / A1..C10) stays the same. Why: the handshake looks different every time — nothing to learn from.</string>
     <string name="chaos_kernel_toggle_title">Kernel jitter (experimental)</string>
     <string name="chaos_kernel_toggle_summary">Adds kernel flags to the strategy: random split shift and fake TTL per connection, random TLS-record borders. Applied on the next start; if the kernel does not support them — one start without them and the toggle turns itself off.</string>
     <string name="chaos_kernel_unsupported">Kernel without jitter support — session jitter applied</string>
@@ -368,7 +376,7 @@
     <string name="diag_x2_title_single">X2 diagnostics of the selected strategy</string>
     <string name="diag_dns_median">median resolution</string>
     <string name="diag_direct_via_tunnel">WARNING: the app is in the VPN whitelist — the “direct” test goes through the tunnel</string>
-    <string name="diag_pack_version">pack</string>
+    <string name="diag_pack_versions">scan pack: v%1$d (%2$d entries); diagnostics pack: v%3$d (%4$d entries)</string>
     <string name="diag_custom_display">Own strategy</string>
     <string name="diag_quic">QUIC blocking</string>
     <string name="diag_verdict_no_block">no direct blocking detected</string>

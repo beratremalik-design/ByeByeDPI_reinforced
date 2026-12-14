@@ -172,14 +172,16 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
         findPreferenceNotNull<Preference>("network_profiles").summary =
             NetworkProfiles.describeCurrent(requireContext())
 
-        // U2: в строке редактора команд показываем код стратегии пака
-        // (A1..C10); своя строка пользователя отображается как есть.
+        // D-3: единая метка активной стратегии (StrategyDisplay) — та же,
+        // что в главном окне и профиле сети: «Стандартный список: №N» /
+        // код A1..C10 старого пака / «Свой список: …».
         // P9: при включённой рандомизации — суффикс «+chaos» (seed — в
         // заголовке отчёта X2 и в byedpi_chaos_last_seed).
         val chaosSuffix = if (requireContext().getPreferences()
                 .getBoolean(StrategyChaos.KEY_ENABLED, false)
         ) "+chaos" else ""
-        cmdSettings.summary = StrategyCodes.displayFor(
+        cmdSettings.summary = StrategyDisplay.labelFor(
+            requireContext(),
             requireContext().getPreferences().getCmdArgs(),
             requireContext().getPreferences().getStringNotNull("byedpi_proxytest_sni", "ya.ru")
         ) + chaosSuffix

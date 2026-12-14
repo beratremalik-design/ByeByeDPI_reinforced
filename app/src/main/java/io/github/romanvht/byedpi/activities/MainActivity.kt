@@ -855,10 +855,11 @@ class MainActivity : BaseActivity() {
             binding.strategyButtonText.maxLines = 2
         }
 
-        // U2: стратегия пака — только код (A1..C10); своя строка
-        // пользователя показывается как есть (осознанный ввод).
-        binding.strategyButtonText.text = StrategyCodes
-            .displayFor(currentCmdArgs, testSni())
+        // D-3: единая метка активной стратегии (StrategyDisplay) —
+        // «Стандартный список: №N» / код A1..C10 старого пака / «Свой
+        // список: …». Та же метка, что в настройках и профиле сети.
+        binding.strategyButtonText.text = StrategyDisplay
+            .labelFor(this, currentCmdArgs, testSni())
             .ifBlank { getString(R.string.main_strategy_picker) }
         binding.strategyButton.visibility = View.VISIBLE
     }

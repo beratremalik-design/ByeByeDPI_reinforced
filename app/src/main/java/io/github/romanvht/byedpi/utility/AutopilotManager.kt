@@ -1,9 +1,11 @@
 package io.github.romanvht.byedpi.utility
 
+import android.app.Activity
 import android.content.Context
 import android.net.VpnService
 import android.util.Log
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import com.google.gson.Gson
 import io.github.romanvht.byedpi.R
@@ -21,8 +23,18 @@ import io.github.romanvht.byedpi.services.TestService
  * D2: автоподбор стратегии при запуске приложения.
  *
  * Поверх существующего движка автотеста (TestService): запускает прогон
- * источника "pack" (DefaultStrategyPack, 30 стратегий), после завершения
- * выбирает лучшую по числу пройденных доменов и молча применяет её.
+ * источника (СТАНДАРТНЫЙ ПАК S — DefaultStrategyPack, 22 стратегии, или
+ * «свои стратегии» пользователя), после завершения выбирает лучшую по
+ * числу пройденных доменов и молча применяет её.
+ *
+ * D-3 (решение пользователя 2026-12-15): кнопка «Автоподбор» и настройка
+ * «Запустить автоподбор сейчас» ЯВНО спрашивают источник сканирования,
+ * если список «свои стратегии» не пуст:
+ *  - «Стандартные стратегии» — прогон пака S (№1..№22);
+ *  - «Свои стратегии» — прогон пользовательского списка.
+ * Выбор АКТИВИРУЕТ список (тумблер «свой список стратегий» в подборе
+ * стратегий) — единый источник правды для прогона, отображения и профиля.
+ * Пустой список своих — вопрос не задаётся, идёт прогон пака S.
  *
  * D-2 (план v7.2 §1.1): единый контур завершения — при ЛЮБОМ источнике
  * прогона (пак ИЛИ свой список пользователя). Раньше колбэк гейтировался
@@ -30,9 +42,14 @@ import io.github.romanvht.byedpi.services.TestService
  * кнопкой «Автоподбор» молча терял весь контур: профиль сети не писался,
  * флаг автоподбора не обновлялся, VPN не включался.
  *
+ * Ротация (D-3, решение пользователя): пул строится из ТОГО СПИСКА, которым
+ * сканировали — прогон пака даёт пул строк пака, прогон своего списка —
+ * пул своих строк (State.pool — строки, а не индексы: свой список может
+ * меняться между прогонами).
+ *
  * Правила применения (spec patches_D1_D2_spec.md §2.5):
  * - молча заменяется ТОЛЬКО дефолтная стратегия (первая стратегия пака,
- *   A1 — см. DEFAULT_CMD_ARGS) или предыдущая строка автоподбора —
+ *   см. DEFAULT_CMD_ARGS) или предыдущая строка автоподбора/профиля —
  *   пользователь ничего не теряет; для своего списка — аналогично, по
  *   строке ([applyCommand]);
  * - поверх собственной стратегии пользователя — только уведомление
@@ -53,10 +70,14 @@ object AutopilotManager {
     const val KEY_ROTATION_ENABLED = "byedpi_rotation_enabled"
     private const val KEY_ROTATION_INDEX = "byedpi_rotation_index"
 
+    /** Тумблер «свой список стратегий» (источник прогона подбора стратегий). */
+    const val KEY_USER_COMMANDS = "byedpi_proxytest_usercommands"
+    const val KEY_USER_COMMANDS_LIST = "byedpi_proxytest_commands"
+
     /**
      * W5 (п.4): признак «прогон запущен кнопкой/настройкой — полный
      * контур»: после завершения прогона движок включается
-     * автоматически (прогон пака → лучшая → VPN/Proxy).
+     * автоматически (прогон → лучшая → VPN/Proxy).
      */
     const val KEY_CONNECT_AFTER = "byedpi_autopilot_connect_after"
 
@@ -95,16 +116,22 @@ object AutopilotManager {
         val bestTotal: Int = 0,
         val unresolved: Boolean = false,
         /**
-         * W4 (п.2): баллы ВСЕХ стратегий последнего прогона пака
-         * (−1 — не тестировалась); null — состояние прежних версий
-         * (без баллов) — пул ротации тогда пуст до нового подбора.
+         * W4 (п.2): баллы ВСЕХ стратегий последнего прогона (−1 — не
+         * тестировалась); null — состояние прежних версий (без баллов).
          */
         val scores: List<Int>? = null,
         /**
+         * D-3: пул ротации последнего прогона — СТРОКИ аргументов
+         * (не индексы): прогон пака даёт строки пака, прогон своего
+         * списка — строки пользователя; свой список может меняться
+         * между прогонами, индексы протухают, строки — нет.
+         * null — состояние прежних версий (до D-3).
+         */
+        val pool: List<String>? = null,
+        /**
          * D-2 (план v7.2 §1.1): источник последнего прогона — pack или
          * user (TestService.SOURCE_*). Для user [bestIndex] — номер строки
-         * СВОЕГО списка (0-based), а не индекс пака; баллы — с временными
-         * ключами c1..cN в профиле (в D-3 заменяются на U-коды).
+         * СВОЕГО списка (0-based), а не индекс пака.
          * Дефолт "pack" — совместимость со старым JSON (без поля).
          */
         val source: String = TestService.SOURCE_PACK,
@@ -128,8 +155,7 @@ object AutopilotManager {
         return when {
             state == null -> context.getString(R.string.autopilot_state_none)
             state.unresolved -> context.getString(R.string.autopilot_state_unresolved)
-            // D-2: прогон по своему списку — номер строки (c1..cN —
-            // временные ключи до D-3), а не код пака A1..C10.
+            // D-2: прогон по своему списку — номер строки своего списка.
             state.source == TestService.SOURCE_USER -> context.getString(
                 R.string.autopilot_state_user,
                 state.bestIndex + 1,
@@ -139,7 +165,6 @@ object AutopilotManager {
             else -> context.getString(
                 R.string.autopilot_state_ok,
                 state.bestIndex + 1,
-                StrategyCodes.codeFor(state.bestIndex),
                 state.bestScore,
                 state.bestTotal,
             )
@@ -150,6 +175,9 @@ object AutopilotManager {
      * Условия тихого запуска автоподбора при старте приложения:
      * включён, командный режим, движок и тест остановлены, пак
      * обновился либо прошлый прогон не нашёл кандидата (с cooldown).
+     * Источник фонового прогона — тумблер «свой список» (диалог показать
+     * неоткуда); пустой свой список при включённом тумблере — прогон
+     * не запускается (иначе — прогон нуля стратегий).
      */
     fun maybeRunStartup(context: Context) {
         val prefs = context.getPreferences()
@@ -162,6 +190,12 @@ object AutopilotManager {
         // Синхронная проверка живого движка (статус мог не успеть восстановиться
         // после рестарта процесса): TestService остановит VPN через waitStop().
         if (NativeEngine.running(context) != null) return
+        if (prefs.getBoolean(KEY_USER_COMMANDS, false) &&
+            prefs.getStringNotNull(KEY_USER_COMMANDS_LIST, "").isBlank()
+        ) {
+            Log.i(TAG, "Startup autopilot skipped: own list empty (toggle on)")
+            return
+        }
 
         val state = getState(prefs)
         val stale = state == null || state.packVersion != DefaultStrategyPack.VERSION
@@ -199,12 +233,15 @@ object AutopilotManager {
     }
 
     /**
-     * W5 (п.4): единый механизм автоподбора для обоих входов — кнопка
+     * W5/D-3: единый механизм автоподбора для обоих входов — кнопка
      * «Автоподбор» на главном экране и «Запустить автоподбор сейчас»
-     * в настройках. Полный контур: прогон пака 30 → применение лучшей →
-     * включение VPN/Proxy ([KEY_CONNECT_AFTER]). Ручной режим (свой
-     * список, выбор конкретной стратегии) остаётся отдельным экраном
-     * подбора как второй путь — этот метод его не трогает.
+     * в настройках. Полный контур: прогон выбранного списка → применение
+     * лучшей → включение VPN/Proxy ([KEY_CONNECT_AFTER]).
+     *
+     * D-3: если список «свои стратегии» не пуст — диалог выбора источника
+     * (две кнопки, неверный ввод невозможен): «Стандартные стратегии» /
+     * «Свои стратегии». Выбор активирует список (тумблер) и запускает
+     * прогон. Пустой список своих — прогон пака S без вопроса.
      */
     fun runFullCycle(context: Context) {
         val prefs = context.getPreferences()
@@ -219,19 +256,54 @@ object AutopilotManager {
             Toast.makeText(context, R.string.diag_stop_engine_first, Toast.LENGTH_LONG).show()
             return
         }
-        // D-2 (план v7.2 §1.1): при включённом «своём списке» прогон идёт
-        // по нему (intent-метка пака не форсирует пак) — пустой список
-        // означал бы прогон без стратегий и снова «зависший» контур.
-        if (prefs.getBoolean("byedpi_proxytest_usercommands", false) &&
-            prefs.getStringNotNull("byedpi_proxytest_commands", "").isBlank()
-        ) {
-            Toast.makeText(context, R.string.autopilot_user_list_empty, Toast.LENGTH_LONG).show()
-            return
+        val ownList = prefs.getStringNotNull(KEY_USER_COMMANDS_LIST, "")
+            .lines().filter { it.isNotBlank() }
+        if (ownList.isNotEmpty()) {
+            val activity = context as? Activity
+            if (activity != null && !activity.isFinishing) {
+                showSourceDialog(activity)
+                return
+            }
+            // Не Activity-контекст (редкий программный путь): диалог показать
+            // неоткуда — идём по тумблеру, как в D-2.
+            Log.i(TAG, "Autopilot: no activity context — following the own-list toggle")
         }
-        prefs.edit { putBoolean(KEY_CONNECT_AFTER, true) }
+        startScan(context, user = prefs.getBoolean(KEY_USER_COMMANDS, false))
+    }
+
+    /** D-3: диалог выбора источника сканирования (две кнопки + отмена). */
+    private fun showSourceDialog(activity: Activity) {
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.autopilot_pick_title)
+            .setMessage(R.string.autopilot_pick_message)
+            .setPositiveButton(R.string.autopilot_pick_standard) { _, _ ->
+                startScan(activity, user = false)
+            }
+            .setNegativeButton(R.string.autopilot_pick_own) { _, _ ->
+                startScan(activity, user = true)
+            }
+            .setNeutralButton(android.R.string.cancel, null)
+            .show()
+        Log.i(TAG, "Autopilot: source dialog shown (own list is not empty)")
+    }
+
+    /**
+     * D-3: запуск сканирования выбранным списком. Выбор АКТИВИРУЕТ список
+     * (тумблер «свой список стратегий» — единый источник правды для прогона,
+     * экрана подбора и отображения) и включает полный контур завершения.
+     */
+    private fun startScan(context: Context, user: Boolean) {
+        val prefs = context.getPreferences()
+        prefs.edit {
+            putBoolean(KEY_USER_COMMANDS, user)
+            putBoolean(KEY_CONNECT_AFTER, true)
+        }
         Toast.makeText(context, R.string.autopilot_started, Toast.LENGTH_LONG).show()
-        TestService.start(context, TestService.SOURCE_PACK)
-        Log.i(TAG, "Autopilot full cycle started (connect after run)")
+        TestService.start(
+            context,
+            if (user) TestService.SOURCE_USER else TestService.SOURCE_PACK,
+        )
+        Log.i(TAG, "Autopilot full cycle started (source=${if (user) "user" else "pack"}, connect after run)")
     }
 
     /**
@@ -280,6 +352,7 @@ object AutopilotManager {
                 ?.takeIf { it.isCompleted && it.totalRequests > 0 }
                 ?.successCount ?: -1
         }
+        val poolIndices = poolIndicesFromScores(scores)
         val best = pickBest(results)
         if (best == null) {
             Log.w(TAG, "Autopilot: no strategy reached the threshold, keeping current")
@@ -288,6 +361,7 @@ object AutopilotManager {
                 lastRunAt = System.currentTimeMillis(),
                 unresolved = true,
                 scores = scores,
+                pool = poolIndices.mapNotNull { DefaultStrategyPack.PACK.getOrNull(it) },
             ))
             // D-2 (план v7.2 §3.2): «молчаливых отказов нет» — прогон без
             // кандидата всё равно оставляет в сети профиль-снимок текущих
@@ -312,6 +386,7 @@ object AutopilotManager {
             bestScore = results[best].successCount,
             bestTotal = results[best].totalRequests,
             scores = scores,
+            pool = poolIndices.mapNotNull { DefaultStrategyPack.PACK.getOrNull(it) },
         ))
         apply(context, best)
         // P15: результат автоподбора сохраняется в профиль текущей сети
@@ -320,7 +395,7 @@ object AutopilotManager {
         try {
             val (ytPasses, ytAttempts) = youtubeiTotals(results)
             NetworkProfiles.writeFromAutotune(
-                context, best, rotationPool(getState(prefs)), scores, ytPasses, ytAttempts,
+                context, best, poolIndices, scores, ytPasses, ytAttempts,
             )
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save network profile", e)
@@ -334,21 +409,22 @@ object AutopilotManager {
     }
 
     /**
-     * D-2 (план v7.2 §1.1): завершение прогона по СВОЕМУ списку.
-     * Полный контур как у пака: состояние с полем источника, применение
-     * лучшей СТРОКИ (не индекса пака), профиль сети со своей строкой
-     * (strategy_custom = true), автоподключение по [KEY_CONNECT_AFTER].
-     *
-     * До D-3 баллы своего списка хранятся с временными ключами c1..cN
-     * (в D-3 заменяются на U-коды). Ротация W4 на прогоне своего списка
-     * не обновляется — пул ротации остаётся паковым (переход S/U-пулов —
-     * D-3, план §2.5).
+     * D-3: завершение прогона по СВОЕМУ списку. Полный контур как у пака:
+     * состояние с полем источника, применение лучшей СТРОКИ (не индекса
+     * пака), профиль сети со своей строкой (strategy_custom = true),
+     * автоподключение по [KEY_CONNECT_AFTER]. Пул ротации — СТРОКИ своего
+     * списка (решение пользователя: ротация из того списка, которым
+     * сканировали).
      */
     private suspend fun onUserRunCompleted(context: Context, results: List<StrategyResult>) {
         val prefs = context.getPreferences()
         val scores = List(results.size) { index ->
             results[index].takeIf { it.isCompleted && it.totalRequests > 0 }?.successCount ?: -1
         }
+        val poolCommands = poolCommandsFromScores(
+            scores,
+            results.map { it.command },
+        )
         val best = pickBest(results)
         if (best == null) {
             Log.w(TAG, "Autopilot (user list): no strategy reached the threshold, keeping current")
@@ -357,6 +433,7 @@ object AutopilotManager {
                 lastRunAt = System.currentTimeMillis(),
                 unresolved = true,
                 scores = scores,
+                pool = poolCommands,
                 source = TestService.SOURCE_USER,
             ))
             try {
@@ -377,6 +454,7 @@ object AutopilotManager {
             bestScore = results[best].successCount,
             bestTotal = results[best].totalRequests,
             scores = scores,
+            pool = poolCommands,
             source = TestService.SOURCE_USER,
         ))
         applyCommand(context, results[best].command)
@@ -410,32 +488,54 @@ object AutopilotManager {
     }
 
     /**
-     * W4 (п.2): динамический пул ротации из результатов последнего
-     * прогона пака — стратегии с баллом >= maxScore − [POOL_MARGIN],
-     * В ПОРЯДКЕ ИНДЕКСА ПАКА (стелс-правило §4.6: короче полотно /
-     * меньше фейков — раньше). Порог сам подстраивается под
-     * пользовательские списки доменов. Пустой список — результатов
-     * нет (подбор не запускался или состояние прежних версий).
-     *
-     * D-2: прогон по своему списку ротацию НЕ обновляет — пул остаётся
-     * паковым до D-3 (переход на S/U-пулы, план §2.5).
+     * W4 (п.2): индексы пула ротации по баллам прогона — стратегии с
+     * баллом >= maxScore − [POOL_MARGIN], В ПОРЯДКЕ ИНДЕКСОВ (стелс-
+     * правило §4.6: короче полотно / меньше фейков — раньше).
      */
-    fun rotationPool(state: State?): List<Int> {
-        if (state?.source == TestService.SOURCE_USER) return emptyList()
-        val scores = state?.scores ?: return emptyList()
+    private fun poolIndicesFromScores(scores: List<Int>): List<Int> {
         val valid = scores.filter { it >= 0 }
         if (valid.isEmpty()) return emptyList()
         val threshold = valid.max() - POOL_MARGIN
         return scores.indices.filter { scores[it] >= threshold }
     }
 
+    /** D-3: строки пула ротации по баллам и списку команд прогона. */
+    private fun poolCommandsFromScores(scores: List<Int>, commands: List<String>): List<String> =
+        poolIndicesFromScores(scores).mapNotNull { commands.getOrNull(it) }
+
+    /**
+     * D-3: пул ротации ИНДЕКСАМИ пака (для кодов «№N» в профиле сети) —
+     * только для прогонов пака; прогон своего списка ротацию паковыми
+     * индексами не описывает (его пул — строки в [State.pool]).
+     *
+     * Состояние прежней версии пака (packVersion != VERSION) — пустой пул:
+     * индексы протухли вместе с паком, ждём свежего сканирования.
+     */
+    fun rotationPool(state: State?): List<Int> {
+        if (state == null || state.packVersion != DefaultStrategyPack.VERSION) return emptyList()
+        if (state.source == TestService.SOURCE_USER) return emptyList()
+        return poolIndicesFromScores(state.scores ?: return emptyList())
+    }
+
+    /**
+     * D-3: пул ротации СТРОКАМИ для движка — из [State.pool] (строки
+     * последнего прогона: пака или своего списка). Состояние прежней
+     * версии пака или без поля pool — вывод индексов из баллов пака,
+     * иначе пусто (ротация до свежего сканирования пропускается).
+     */
+    fun rotationPoolCommands(state: State?): List<String> {
+        if (state == null || state.packVersion != DefaultStrategyPack.VERSION) return emptyList()
+        state.pool?.let { return it.filter { cmd -> cmd.isNotBlank() } }
+        return rotationPool(state).mapNotNull { DefaultStrategyPack.PACK.getOrNull(it) }
+    }
+
     /**
      * Применение стратегии пака: молча — только если сейчас стоит дефолт
-     * или прошлая строка автоподбора; иначе — уведомление с кнопкой.
+     * или прошлая строка автоподбора/профиля; иначе — уведомление с кнопкой.
      */
     fun apply(context: Context, index: Int) {
         val cmd = DefaultStrategyPack.PACK.getOrNull(index) ?: return
-        applyCommand(context, cmd, "strategy ${StrategyCodes.codeFor(index)}")
+        applyCommand(context, cmd, "standard strategy ${StrategyCodes.codeFor(index)}")
     }
 
     /**
@@ -449,18 +549,18 @@ object AutopilotManager {
         val current = prefs.getCmdArgs()
         val previousApplied = prefs.getStringNotNull(KEY_APPLIED, "")
         val profileApplied = prefs.getStringNotNull(NetworkProfiles.KEY_APPLIED, "")
-        // D2-fix1: строка, применённая ПРОФИЛЕМ сети на старте движка, —
-        // машинная (как дефолт и прошлая строка автоподбора), а не «своя»
-        // стратегия пользователя — она молча заменяется строкой-победителем
-        // нового прогона. Проверка синхронна с beforeEngineStart (дефолт /
-        // автоподбор / профиль — те же три источника). Раньше профиль-
-        // применённая строка (например, A2 из старого подбора пака) считалась
-        // «ничейной»: победитель нового прогона уходил только в уведомление-
-        // предложение, а движок автоподключался с устаревшей строкой профиля —
-        // симптом «по завершении автоподбора включилась стратегия из старого
-        // тестирования».
-        val canSilentlyApply = current == DEFAULT_CMD_ARGS || current == previousApplied ||
-            current == profileApplied
+        // D2-fix1 + D-3: «машинные» строки — дефолт (пак S), прежний дефолт
+        // (пак 30, A1 — тихая миграция обновившихся установок), прошлая
+        // строка автоподбора и строка, применённая ПРОФИЛЕМ сети на старте
+        // движка, — они молча заменяются строкой-победителем нового прогона.
+        // Проверка синхронна с beforeEngineStart (те же источники). Раньше
+        // профиль-применённая строка (например, A2 из старого подбора пака)
+        // считалась «ничейной»: победитель нового прогона уходил только в
+        // уведомление-предложение, а движок автоподключался с устаревшей
+        // строкой профиля — симптом «по завершении автоподбора включилась
+        // стратегия из старого тестирования».
+        val canSilentlyApply = current == DEFAULT_CMD_ARGS || current == LEGACY_DEFAULT_CMD_ARGS ||
+            current == previousApplied || current == profileApplied
 
         if (prefs.getCmdEnable() && canSilentlyApply) {
             prefs.edit {
@@ -468,6 +568,10 @@ object AutopilotManager {
                 putString(KEY_APPLIED, cmd)
             }
             HistoryUtils(context).addCommand(cmd)
+            // D-3: строка активной стратегии сменилась — устаревшая проба
+            // «Здоровья сети» (от прежней стратегии) сбрасывается, баннер
+            // показывается только по свежей пробе.
+            NetworkHealth.invalidate()
             Log.i(TAG, "Autopilot applied $label")
         } else {
             Log.i(TAG, "Autopilot proposes $label: current args belong to user")
@@ -478,7 +582,8 @@ object AutopilotManager {
     private fun notifyProposal(context: Context, cmd: String) {
         try {
             // Top-level функция из utility/NotificationUtils.kt (тот же пакет).
-            // В тексте уведомления — только код (A1..C10), U2.
+            // В тексте уведомления — код («№N» пака S, A1..C10 старого пака)
+            // или сырая строка своего списка.
             io.github.romanvht.byedpi.utility.showAutopilotProposal(
                 context,
                 StrategyCodes.displayFor(cmd),
@@ -501,15 +606,18 @@ object AutopilotManager {
             putString(KEY_APPLIED, cmd)
         }
         HistoryUtils(context).addCommand(cmd)
+        NetworkHealth.invalidate()
         val mode = prefs.mode()
         ServiceManager.handleAction(context, RESTART_ACTION, mode)
     }
 
     /**
-     * W4 (п.2): ротация по ДИНАМИЧЕСКОМУ пулу вместо фиксированного
-     * ядра A1..A4: на каждом старте движка берётся следующая стратегия
-     * из пула лучших последнего подбора (балл >= max−1, порядок по
-     * индексу пака). Тумблер по умолчанию ВКЛЮЧЁН
+     * W4/D-3: ротация по ДИНАМИЧЕСКОМУ пулу СТРОК последнего сканирования
+     * ([rotationPoolCommands]): на каждом старте движка берётся следующая
+     * строка пула лучших (балл >= max−1, порядок по индексу списка).
+     * Пул строится из ТОГО списка, которым сканировали: прогон пака —
+     * строки пака, прогон своего списка — свои строки (решение
+     * пользователя). Тумблер по умолчанию ВКЛЮЧЁН
      * ([DEFAULT_ROTATION_ENABLED]); если подбор ещё не запускался —
      * ротация пропускается (сначала запустите подбор — пояснение в
      * описании тумблера). Меняется только автоподбор-строка или дефолт
@@ -540,24 +648,24 @@ object AutopilotManager {
         val current = prefs.getCmdArgs()
         val previousApplied = prefs.getStringNotNull(KEY_APPLIED, "")
         val profileApplied = prefs.getStringNotNull(NetworkProfiles.KEY_APPLIED, "")
-        val ownsCurrent = current == DEFAULT_CMD_ARGS || current == previousApplied ||
-            current == profileApplied
+        val ownsCurrent = current == DEFAULT_CMD_ARGS || current == LEGACY_DEFAULT_CMD_ARGS ||
+            current == previousApplied || current == profileApplied
         if (!ownsCurrent) return
 
-        val pool = rotationPool(getState(prefs))
+        val pool = rotationPoolCommands(getState(prefs))
         if (pool.isEmpty()) {
-            Log.i(TAG, "Rotation: no pack results yet — skipped (run the autopilot first)")
+            Log.i(TAG, "Rotation: no scan results yet — skipped (run the autopilot first)")
             return
         }
 
         val index = prefs.getInt(KEY_ROTATION_INDEX, 0)
-        val packIndex = pool[index % pool.size]
-        val cmd = DefaultStrategyPack.PACK[packIndex]
+        val cmd = pool[index % pool.size]
         prefs.edit {
             putString("byedpi_cmd_args", cmd)
             putString(KEY_APPLIED, cmd)
             putInt(KEY_ROTATION_INDEX, index + 1)
         }
-        Log.i(TAG, "Rotation: applied strategy ${StrategyCodes.codeFor(packIndex)} (pool ${pool.size}, step $index)")
+        val sni = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
+        Log.i(TAG, "Rotation: applied ${StrategyCodes.displayFor(cmd, sni)} (pool ${pool.size}, step $index)")
     }
 }

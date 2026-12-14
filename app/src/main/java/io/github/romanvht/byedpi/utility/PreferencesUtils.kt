@@ -6,6 +6,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
+import io.github.romanvht.byedpi.data.LegacyStrategyPack
 import io.github.romanvht.byedpi.data.Mode
 
 /**
@@ -13,8 +14,16 @@ import io.github.romanvht.byedpi.data.Mode
  * (-o1 -a1 -r-5+se) заменён первой стратегией пака (A1) — на главном
  * окне свежей установки больше не показывается «старая» строка.
  * Публична для AutopilotManager (D2).
+ *
+ * D-3: дефолт — первая стратегия СТАНДАРТНОГО пака S; прежний дефолт
+ * (первая строка пака 30, A1) — [LEGACY_DEFAULT_CMD_ARGS] — признаётся
+ * «машинной» строкой в проверках владения (тихая миграция установок,
+ * обновившихся с пака 30: победитель нового прогона заменяет её молча).
  */
 val DEFAULT_CMD_ARGS: String = DefaultStrategyPack.PACK.first()
+
+/** D-3: прежняя стратегия по умолчанию (первая строка пака 30, A1). */
+val LEGACY_DEFAULT_CMD_ARGS: String = LegacyStrategyPack.PACK.first()
 
 val PreferenceFragmentCompat.sharedPreferences
     get() = preferenceScreen.sharedPreferences

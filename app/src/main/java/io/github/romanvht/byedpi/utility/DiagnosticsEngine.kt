@@ -10,10 +10,12 @@ import androidx.core.content.edit
 import io.github.romanvht.byedpi.BuildConfig
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
+import io.github.romanvht.byedpi.data.LegacyStrategyPack
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.PrivateDnsState
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.services.NativeEngine
+import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -143,7 +145,12 @@ object DiagnosticsEngine {
         sb.appendLine("== $REPORT_BRAND :: ${app.getString(R.string.diag_x2_title_single)} ==")
         sb.appendLine(app.getString(R.string.diag_warning))
         sb.appendLine("${app.getString(R.string.diag_time)}: ${timeFmt.format(Date())}")
-        sb.appendLine("${app.getString(R.string.diag_app)}: ${BuildConfig.VERSION_NAME}, ${app.getString(R.string.diag_pack_version)}: ${DefaultStrategyPack.VERSION}")
+        sb.appendLine("${app.getString(R.string.diag_app)}: ${BuildConfig.VERSION_NAME}, " +
+            app.getString(
+                R.string.diag_pack_versions,
+                DefaultStrategyPack.VERSION, DefaultStrategyPack.PACK.size,
+                LegacyStrategyPack.VERSION, LegacyStrategyPack.PACK.size,
+            ))
         // Модель устройства НЕ печатается (решение пользователя 2026-11-27)
         sb.appendLine("${app.getString(R.string.diag_android)}: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         sb.appendLine("${app.getString(R.string.diag_network)}: $network")
@@ -290,7 +297,12 @@ object DiagnosticsEngine {
         sb.appendLine("== $REPORT_BRAND :: ${app.getString(R.string.diag_x2_title_fullpack)} ==")
         sb.appendLine(app.getString(R.string.diag_warning))
         sb.appendLine("${app.getString(R.string.diag_time)}: ${timeFmt.format(Date())}")
-        sb.appendLine("${app.getString(R.string.diag_app)}: ${BuildConfig.VERSION_NAME}, ${app.getString(R.string.diag_pack_version)}: ${DefaultStrategyPack.VERSION}")
+        sb.appendLine("${app.getString(R.string.diag_app)}: ${BuildConfig.VERSION_NAME}, " +
+            app.getString(
+                R.string.diag_pack_versions,
+                DefaultStrategyPack.VERSION, DefaultStrategyPack.PACK.size,
+                LegacyStrategyPack.VERSION, LegacyStrategyPack.PACK.size,
+            ))
         sb.appendLine("${app.getString(R.string.diag_android)}: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         sb.appendLine("${app.getString(R.string.diag_network)}: ${describeNetwork(app)}")
         val provider = prefs.getStringNotNull("diagnostic_provider", "").trim()
@@ -311,11 +323,14 @@ object DiagnosticsEngine {
         sb.appendLine(app.getString(R.string.diag_x2_fullpack_rules))
         sb.appendLine()
 
-        DefaultStrategyPack.PACK.forEachIndexed { index, rawCmd ->
-            val code = StrategyCodes.codeFor(index)
+        // D-3: полный прогон — ПРЕЖНИЙ пак 30 (LegacyStrategyPack): решение
+        // пользователя — зашифрованные 30 стратегий остались только для
+        // режима «Диагностика»; стандартный автоподбор идёт по паку S.
+        LegacyStrategyPack.PACK.forEachIndexed { index, rawCmd ->
+            val code = StrategyCodes.legacyCodeFor(index)
             val command = rawCmd.replace("{sni}", "\"$sni\"")
             for (run in 1..2) {
-                onRunEvent?.invoke(index + 1, DefaultStrategyPack.PACK.size, run, 2)
+                onRunEvent?.invoke(index + 1, LegacyStrategyPack.PACK.size, run, 2)
                 val label = app.getString(R.string.diag_run_label, code, run)
                 onProgress.invoke(label)
                 sb.appendLine("— $label —")
@@ -442,6 +457,10 @@ object DiagnosticsEngine {
         return when {
             state == null -> "не запускался"
             state.unresolved -> "кандидат не найден (порог не достигнут)"
+            // D-3: прогон своего списка — номер строки своего списка,
+            // прогон пака — код «№N» стандартного пака.
+            state.source == TestService.SOURCE_USER ->
+                "строка ${state.bestIndex + 1} своего списка, балл ${state.bestScore}/${state.bestTotal}"
             else -> "стратегия ${StrategyCodes.codeFor(state.bestIndex)}, балл ${state.bestScore}/${state.bestTotal}"
         }
     }

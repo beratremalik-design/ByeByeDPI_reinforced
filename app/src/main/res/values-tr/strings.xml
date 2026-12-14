@@ -251,11 +251,11 @@
     <string name="diag_dns_system">sistem DNS\'i, uygulama dahil değil</string>
     <string name="autopilot_channel">Otomatik seçim</string>
     <string name="diag_progress_engine">Hazırlanıyor…</string>
-    <string name="rotation_enabled_summary">Motorun her başlangıcında son otomatik seçimin en iyi stratejilerinden biri sırayla kullanılır: havuz — puanı en yüksekten bir puan düşük olmayan. Kendi stratejiniz değiştirilmez. İlk otomatik seçimden sonra etkinleşir. Neden: engellemenin alışmaması için.</string>
+    <string name="rotation_enabled_summary">Motorun her başlangıcında son taramanın — standart paketin veya taradığınız kendi listenizin — en iyi stratejilerinden biri sırayla kullanılır: havuz — puanı en yüksekten bir puan düşük olmayan. Elle girilen strateji değiştirilmez. İlk otomatik seçimden sonra etkinleşir. Neden: engellemenin alışmaması için.</string>
 
     <!-- P9: oturum stratejisi rastgeleleştirme (chaos) -->
     <string name="chaos_toggle_title">Strateji rastgeleleştirme</string>
-    <string name="chaos_toggle_summary">Her bölme noktasının jitter’i (±3 bayt), merdivenin 10–13 bölünmesi, sahte boyut sınırları (±10%), beyaz havuzdan rastgele SNI, sahte TTL (±2). Strateji kodu A1..C10 değişmez. Neden: el sıkışma her seferinde farklı olur — öğrenilecek bir şey kalmaz.</string>
+    <string name="chaos_toggle_summary">Her bölme noktasının jitter’i (±3 bayt), merdivenin 10–13 bölünmesi, sahte boyut sınırları (±10%), beyaz havuzdan rastgele SNI, sahte TTL (±2). Strateji kodu (№N / A1..C10) değişmez. Neden: el sıkışma her seferinde farklı olur — öğrenilecek bir şey kalmaz.</string>
     <string name="chaos_kernel_toggle_title">Çekirdek jitter’i (deneysel)</string>
     <string name="chaos_kernel_toggle_summary">Stratejiye çekirdek bayrakları ekler: her bağlantıda rastgele bölme kayması ve sahte TTL, rastgele TLS-kayıt sınırları. Sonraki başlatmada uygulanır; çekirdek desteklemiyorsa bir kez onsuz başlatılır ve anahtar kendiliğinden kapanır.</string>
     <string name="chaos_kernel_unsupported">Çekirdekte jitter desteği yok — oturum jitter’i uygulandı</string>
@@ -266,7 +266,7 @@
     <string name="diag_private_dns_off">kapalı</string>
     <string name="diag_storage_failed">Seçilen klasör hatırlanamadı</string>
     <string name="diag_progress_checker">Alan adı denetleyicisi (baypas ile)…</string>
-    <string name="diag_pack_version">paket</string>
+    <string name="diag_pack_versions">otomatik seçim paketi: v%1$d (%2$d adet); tanılama paketi: v%3$d (%4$d adet)</string>
     <string name="autopilot_run_now">Otomatik seçimi şimdi başlat</string>
     <string name="diag_device">Cihaz</string>
     <string name="autopilot_enabled">Başlangıçta otomatik seçim</string>
@@ -291,15 +291,21 @@
     <string name="diag_x2_fullpack_button">Tam paketin X2 test teşhisi</string>
     <string name="diag_verdict_selective">engelleme seçici — baypas anlamlı</string>
     <string name="autopilot_state_unresolved">Güvenilir aday bulunamadı; bir gün içinde tekrarlanacak</string>
-    <string name="autopilot_state_user">Kendi liste: c%1$d satırı — %2$d/%3$d</string>
+    <string name="autopilot_state_user">Kendi liste: %1$d. satır — %2$d/%3$d</string>
     <string name="autopilot_user_list_empty">“Kendi stratejiler” listesi boş: seçim ekranında doldurun veya “kendi strateji listesi”ni kapatın</string>
+    <string name="autopilot_pick_title">Hangi stratejiler taranacak?</string>
+    <string name="autopilot_pick_message">“Kendi stratejiler” listeniz boş değil. Yerleşik standart stratejilerle (uygulamayla gelen paket) mi, yoksa kendi listenizle mi tarama yapılır?</string>
+    <string name="autopilot_pick_standard">Standart stratejiler</string>
+    <string name="autopilot_pick_own">Kendi stratejiler</string>
+    <string name="strategy_label_standard">Standart liste: №%1$d</string>
+    <string name="strategy_label_own">Kendi liste: %1$s</string>
     <string name="diag_open_failed">Klasör açılamadı. Yol: %1$s</string>
     <string name="diag_warning">DİKKAT: rapor teknik baypas verileri içerir. Yalnızca geliştiriciye gönderin.</string>
     <string name="autopilot_proposal_title">Otomatik seçim bir strateji buldu</string>
     <string name="diag_seconds_short">sn</string>
     <string name="diag_source_custom">kendi (kullanıcı tanımlı)</string>
-    <string name="autopilot_enabled_summary">Yerleşik 30 stratejilik paketi sessizce test edip en iyisini uygulamak. Varsayılan olarak kapalı — uygulamanın her başlangıçta stratejiyi kendisi seçmesini isterseniz açın. Sessizce yalnızca varsayılan strateji veya önceki otomatik seçim değiştirilir; kendi stratejinize dokunulmaz</string>
-    <string name="autopilot_state_ok">Uygulanan №%1$d (%2$s): %3$d/%4$d</string>
+    <string name="autopilot_enabled_summary">Yerleşik standart paketi (S paketi, 22 strateji) sessizce test edip en iyisini uygulamak. Varsayılan olarak kapalı — uygulamanın her başlangıçta stratejiyi kendisi seçmesini isterseniz açın. Sessizce yalnızca varsayılan strateji veya önceki otomatik seçim değiştirilir; kendi stratejinize dokunulmaz</string>
+    <string name="autopilot_state_ok">Standart liste: №%1$d — %2$d/%3$d</string>
     <string name="diag_progress_dns">DNS ölçümü…</string>
     <string name="diag_progress_direct">Doğrudan karşılaştırma testi…</string>
     <string name="diag_storage_pick">Klasör seç</string>

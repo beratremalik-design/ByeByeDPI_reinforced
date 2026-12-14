@@ -635,12 +635,16 @@ object NetworkProfiles {
         return cmd
     }
 
-    /** Код → строка пака; своя строка — как есть. */
+    /**
+     * Код → строка пака; своя строка — как есть. D-3: коды «№N» разрешаются
+     * стандартным паком S, коды A1..C10 — прежним паком 30 (старые профили
+     * сетей продолжают применяться как есть; новое сканирование перезаписывает
+     * профиль — решение пользователя 2026-12-15).
+     */
     private fun Profile.resolveCommand(): String? {
         if (strategy.isBlank()) return null
         if (strategy_custom) return strategy
-        val index = StrategyCodes.indexOrNull(strategy) ?: return null
-        return DefaultStrategyPack.PACK.getOrNull(index)
+        return StrategyCodes.resolvePackCommand(strategy)
     }
 
     /**
@@ -657,7 +661,7 @@ object NetworkProfiles {
         val current = prefs.getCmdArgs()
         val autopilotApplied = prefs.getStringNotNull(AutopilotManager.KEY_APPLIED, "")
         val profileApplied = prefs.getStringNotNull(KEY_APPLIED, "")
-        val ownsCurrent = current == DEFAULT_CMD_ARGS ||
+        val ownsCurrent = current == DEFAULT_CMD_ARGS || current == LEGACY_DEFAULT_CMD_ARGS ||
             current == autopilotApplied || current == profileApplied
         // «Своя» стратегия пользователя имеет приоритет над профилем (§2.1)
         if (!ownsCurrent) return false

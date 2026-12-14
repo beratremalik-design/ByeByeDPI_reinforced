@@ -22,7 +22,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.textview.MaterialTextView
 import io.github.romanvht.byedpi.R
-import io.github.romanvht.byedpi.data.DefaultStrategyPack
+import io.github.romanvht.byedpi.data.LegacyStrategyPack
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.services.DiagnosticsService
 import io.github.romanvht.byedpi.services.NativeEngine
@@ -87,7 +87,10 @@ class DiagnosticsActivity : BaseActivity() {
     private var renderedFinishHandled = false
 
     private val pickerItems: List<String> by lazy {
-        (0 until DefaultStrategyPack.PACK.size).map { StrategyCodes.codeFor(it) } +
+        // D-3: «Диагностика» работает с ПРЕЖНИМ паком 30 (коды A1..C10):
+        // зашифрованные 30 стратегий остались только здесь; стандартный
+        // автоподбор идёт по паку S (см. DefaultStrategyPack).
+        (0 until LegacyStrategyPack.PACK.size).map { StrategyCodes.legacyCodeFor(it) } +
             getString(R.string.diag_custom_strategy_item)
     }
 
@@ -136,8 +139,8 @@ class DiagnosticsActivity : BaseActivity() {
         val current = prefs.getCmdArgs()
         lastPackChoice = when {
             savedChoice.isNotBlank() && savedChoice != CHOICE_CUSTOM &&
-                StrategyCodes.indexOrNull(savedChoice) != null -> savedChoice
-            StrategyCodes.indexOrNull(StrategyCodes.displayFor(current, sni)) != null ->
+                StrategyCodes.legacyIndexOrNull(savedChoice) != null -> savedChoice
+            StrategyCodes.legacyIndexOrNull(StrategyCodes.displayFor(current, sni)) != null ->
                 StrategyCodes.displayFor(current, sni)
             else -> "A1"
         }
@@ -326,12 +329,12 @@ class DiagnosticsActivity : BaseActivity() {
             sourceLabel = getString(R.string.diag_source_custom)
         } else {
             val code = strategyPicker.text?.toString()?.trim().orEmpty()
-            val index = StrategyCodes.indexOrNull(code)
+            val index = StrategyCodes.legacyIndexOrNull(code)
             if (index == null) {
                 Toast.makeText(this, R.string.diag_custom_empty, Toast.LENGTH_SHORT).show()
                 return
             }
-            command = DefaultStrategyPack.PACK[index].replace("{sni}", "\"$sni\"")
+            command = LegacyStrategyPack.PACK[index].replace("{sni}", "\"$sni\"")
             displayCode = code
             sourceLabel = getString(R.string.diag_source_selected)
         }

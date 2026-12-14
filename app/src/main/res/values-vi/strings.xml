@@ -252,11 +252,11 @@
     <string name="diag_dns_system">DNS hệ thống, ứng dụng không tham gia</string>
     <string name="autopilot_channel">Tự động chọn</string>
     <string name="diag_progress_engine">Đang chuẩn bị…</string>
-    <string name="rotation_enabled_summary">Mỗi lần khởi động engine sẽ lần lượt dùng một trong các chiến lược tốt nhất của lần chọn tự động gần nhất: nhóm — điểm không thấp hơn điểm cao nhất quá một điểm. Chiến lược của bạn không bị thay thế. Bật sau lần chọn tự động đầu tiên. Lý do: để hệ thống chặn không kịp “quen”.</string>
+    <string name="rotation_enabled_summary">Mỗi lần khởi động engine sẽ lần lượt dùng một trong các chiến lược tốt nhất của lần quét gần nhất — gói chuẩn hoặc danh sách riêng đã quét: nhóm — điểm không thấp hơn điểm cao nhất quá một điểm. Chiến lược nhập thủ công không bị thay thế. Bật sau lần chọn tự động đầu tiên. Lý do: để hệ thống chặn không kịp “quen”.</string>
 
     <!-- P9: ngẫu nhiên hóa chiến lược theo phiên (chaos) -->
     <string name="chaos_toggle_title">Ngẫu nhiên hóa chiến lược</string>
-    <string name="chaos_toggle_summary">Jitter mỗi điểm chia (±3 byte), 10–13 lần chia của bậc thang, biên kích thước giả (±10%), SNI ngẫu nhiên từ nhóm trắng, TTL giả (±2). Mã chiến lược A1..C10 không đổi. Lý do: phần bắt tay mỗi lần một khác — không có gì để “học”.</string>
+    <string name="chaos_toggle_summary">Jitter mỗi điểm chia (±3 byte), 10–13 lần chia của bậc thang, biên kích thước giả (±10%), SNI ngẫu nhiên từ nhóm trắng, TTL giả (±2). Mã chiến lược (№N / A1..C10) không đổi. Lý do: phần bắt tay mỗi lần một khác — không có gì để “học”.</string>
     <string name="chaos_kernel_toggle_title">Jitter nhân (thử nghiệm)</string>
     <string name="chaos_kernel_toggle_summary">Thêm cờ nhân vào chiến lược: dịch chuyển chia và TTL giả ngẫu nhiên trên mỗi kết nối, biên bản ghi TLS ngẫu nhiên. Áp dụng ở lần khởi động kế; nếu nhân không hỗ trợ — khởi động một lần không cờ và công tắc tự tắt.</string>
     <string name="chaos_kernel_unsupported">Nhân không hỗ trợ jitter — đã dùng jitter theo phiên</string>
@@ -267,7 +267,7 @@
     <string name="diag_private_dns_off">tắt</string>
     <string name="diag_storage_failed">Không thể ghi nhớ thư mục đã chọn</string>
     <string name="diag_progress_checker">Bộ kiểm tra tên miền (qua bypass)…</string>
-    <string name="diag_pack_version">gói</string>
+    <string name="diag_pack_versions">gói quét tự động: v%1$d (%2$d mục); gói chẩn đoán: v%3$d (%4$d mục)</string>
     <string name="autopilot_run_now">Chạy tự động chọn ngay</string>
     <string name="diag_device">Thiết bị</string>
     <string name="autopilot_enabled">Tự động chọn khi khởi động</string>
@@ -292,15 +292,21 @@
     <string name="diag_x2_fullpack_button">Kiểm tra-chẩn đoán X2 toàn bộ gói chiến lược</string>
     <string name="diag_verdict_selective">chặn mang tính chọn lọc — nên dùng bypass</string>
     <string name="autopilot_state_unresolved">Không tìm thấy ứng viên đáng tin; sẽ thử lại sau một ngày</string>
-    <string name="autopilot_state_user">Danh sách riêng: dòng c%1$d — %2$d/%3$d</string>
+    <string name="autopilot_state_user">Danh sách riêng: dòng %1$d — %2$d/%3$d</string>
     <string name="autopilot_user_list_empty">Danh sách “chiến lược riêng” đang trống: hãy điền ở màn hình chọn hoặc tắt “danh sách chiến lược riêng”</string>
+    <string name="autopilot_pick_title">Quét những chiến lược nào?</string>
+    <string name="autopilot_pick_message">Danh sách “chiến lược riêng” của bạn không trống. Quét theo chiến lược chuẩn tích hợp (gói đi kèm ứng dụng) hay theo danh sách riêng của bạn?</string>
+    <string name="autopilot_pick_standard">Chiến lược chuẩn</string>
+    <string name="autopilot_pick_own">Chiến lược riêng</string>
+    <string name="strategy_label_standard">Danh sách chuẩn: №%1$d</string>
+    <string name="strategy_label_own">Danh sách riêng: %1$s</string>
     <string name="diag_open_failed">Không thể mở thư mục. Đường dẫn: %1$s</string>
     <string name="diag_warning">CẢNH BÁO: báo cáo chứa dữ liệu kỹ thuật về cách qua kiểm duyệt. Chỉ gửi cho nhà phát triển.</string>
     <string name="autopilot_proposal_title">Tự động chọn đã tìm thấy chiến lược</string>
     <string name="diag_seconds_short">giây</string>
     <string name="diag_source_custom">của riêng bạn (người dùng)</string>
-    <string name="autopilot_enabled_summary">Âm thầm kiểm tra gói 30 chiến lược tích hợp và áp dụng chiến lược tốt nhất. Mặc định tắt — bật nếu bạn muốn ứng dụng tự chọn chiến lược mỗi lần khởi động. Chỉ chiến lược mặc định hoặc lần tự chọn trước đó bị thay thế âm thầm; chiến lược của bạn không bị đụng tới</string>
-    <string name="autopilot_state_ok">Đã áp dụng №%1$d (%2$s): %3$d/%4$d</string>
+    <string name="autopilot_enabled_summary">Âm thầm kiểm tra gói chuẩn tích hợp (gói S, 22 chiến lược) và áp dụng chiến lược tốt nhất. Mặc định tắt — bật nếu bạn muốn ứng dụng tự chọn chiến lược mỗi lần khởi động. Chỉ chiến lược mặc định hoặc lần tự chọn trước đó bị thay thế âm thầm; chiến lược của bạn không bị đụng tới</string>
+    <string name="autopilot_state_ok">Danh sách chuẩn: №%1$d — %2$d/%3$d</string>
     <string name="diag_progress_dns">Đo DNS…</string>
     <string name="diag_progress_direct">Kiểm tra đối chiếu trực tiếp…</string>
     <string name="diag_storage_pick">Chọn thư mục</string>
