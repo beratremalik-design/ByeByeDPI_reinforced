@@ -439,4 +439,16 @@
     <string name="diag_health_baseline">базасы</string>
     <string name="health_check_result">Желі тексеруі: %1$d/%2$d домен жауап береді</string>
     <string name="menu_check_health">Желі денсаулығын тексеру</string>
+
+    <!-- D-4/2: скан гигиенасы (жоспар v7.2 §6) -->
+    <string name="scan_pauses_title">Скан стратегиялары арасындағы кідірістер</string>
+    <string name="scan_pauses_summary">Автопікірд стратегиялары арасында кездейсоқ 3–10 с; әдепкі бойынша қосулы (скан-банға қарсы)</string>
+    <string name="diag_pauses_title">Эталонды диагностикаға арналған кідірістер</string>
+    <string name="diag_pauses_summary">Толық пак прогондары арасында 3–10 с; әдепкі бойынша өшірулі — эталон тайминги өзгеріссіз</string>
+    <string name="budget_dialog_title">Скан-бюджет</string>
+    <string name="budget_dialog_message">Соңғы сағатта %1$d диагностика қосылымы жасалды (шек %2$d). Прогонды жалғастыру ме?</string>
+    <string name="budget_continue">Жалғастыру</string>
+    <string name="budget_stop">Тоқтату</string>
+    <string name="budget_notif_text">Сағаттың ішінде %1$d қосылым (шек %2$d) — жалғастыруды растаңыз</string>
+    <string name="budget_channel">Скан гигиенасы</string>
 </resources>

@@ -159,6 +159,12 @@
             android:name=".receiver.AutopilotReceiver"
             android:exported="false" />
 
+        <!-- D-4/2 (план §6): кнопки подтверждения скан-бюджета в
+             уведомлении (путь подтверждения без открытых активностей) -->
+        <receiver
+            android:name=".receiver.ScanBudgetReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".receiver.BootReceiver"
             android:enabled="true"

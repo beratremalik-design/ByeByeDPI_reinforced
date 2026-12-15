@@ -31,6 +31,7 @@ import io.github.romanvht.byedpi.services.appStatus
 import io.github.romanvht.byedpi.utility.ClipboardUtils
 import io.github.romanvht.byedpi.utility.DiagnosticStorage
 import io.github.romanvht.byedpi.utility.DiagnosticsEngine
+import io.github.romanvht.byedpi.utility.ScanBudget
 import io.github.romanvht.byedpi.utility.getCmdArgs
 import io.github.romanvht.byedpi.utility.getStringNotNull
 import io.github.romanvht.byedpi.utility.getPreferences
@@ -247,6 +248,10 @@ class DiagnosticsActivity : BaseActivity() {
                 DiagnosticsService.state.collect { renderState(it) }
             }
         }
+
+        // D-4/2 (план §6): диалог подтверждения скан-бюджета (порог
+        // 1500 соединений/час) — экран Диагностики тоже участвует
+        ScanBudget.observeDialog(this)
     }
 
     override fun onSupportNavigateUp(): Boolean {

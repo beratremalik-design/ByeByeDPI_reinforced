@@ -30,6 +30,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import kotlin.random.Random
 
 class TestService : Service() {
 
@@ -223,6 +224,11 @@ class TestService : Service() {
 
                 for ((index, strategy) in strategies.withIndex()) {
                     ensureActive()
+                    // D-4/2 (план §6): скан-бюджет — порог 1500 соединений
+                    // диагностики за час требует подтверждения продолжения;
+                    // «Остановить» завершает прогон корректно — результаты
+                    // сохраняются, pickBest по отсканированному (§1.1)
+                    if (!ScanBudget.gate(applicationContext)) break
                     currentStrategy = strategy
                     strategy.totalRequests = options.sites.size * options.requestsCount
                     publish(strategies, index + 1)
@@ -236,6 +242,15 @@ class TestService : Service() {
                     stopEngine()
                     currentStrategy = null
                     delay(options.delaySec * 500L)
+                    // D-4/2 (план §6): паузы 3–10 с случайно между стратегиями
+                    // скана — default ON (тумблер «Паузы между стратегиями
+                    // скана»); живой кейс скан-бана 40-стратегийного теста
+                    // (план §1.4). Эталонная диагностика идёт мимо (см. ниже)
+                    if (index < strategies.lastIndex &&
+                        getPreferences().getBoolean(ScanBudget.KEY_SCAN_PAUSES, true)
+                    ) {
+                        delay(Random.nextLong(ScanBudget.PAUSE_MIN_MS, ScanBudget.PAUSE_MAX_EXCLUSIVE_MS))
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -331,6 +346,10 @@ class TestService : Service() {
                         concurrentRequests = settings.requestLimit,
                         fullLog = true,
                         onSiteChecked = { site, successCount, countRequests ->
+                            // D-4/2 (план §6): учёт соединений диагностики —
+                            // скан-бюджет 1500/час распространяется на все
+                            // прогоны диагностики (W-R4)
+                            ScanBudget.add(this@TestService, countRequests)
                             withContext(Dispatchers.Main.immediate) {
                                 strategy.currentProgress += countRequests
                                 strategy.successCount += successCount

@@ -139,6 +139,17 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
 
+        <!-- D-4/2 (план §6): паузы 3–10 с между стратегиями скана —
+             анти-скан-бан (живой кейс 40-стратегийного теста, §1.4);
+             default ON. Эталонная диагностика — отдельный тумблер,
+             default OFF (тайминг эталона прежний) -->
+        <SwitchPreference
+            android:key="byedpi_scan_pauses"
+            android:title="@string/scan_pauses_title"
+            android:summary="@string/scan_pauses_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+
         <!-- P9: сессионная рандомизация стратегии (chaos);
              тумблер ядра — задел под серию P10, активен только при chaos -->
         <SwitchPreference

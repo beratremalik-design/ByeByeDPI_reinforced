@@ -440,4 +440,16 @@
     <string name="diag_health_baseline">cơ sở</string>
     <string name="health_check_result">Kiểm tra mạng: %1$d/%2$d tên miền phản hồi</string>
     <string name="menu_check_health">Kiểm tra sức khỏe mạng</string>
+
+    <!-- D-4/2: vệ sinh quét (kế hoạch v7.2 §6) -->
+    <string name="scan_pauses_title">Tạm nghỉ giữa các chiến lược quét</string>
+    <string name="scan_pauses_summary">Ngẫu nhiên 3–10 giây giữa các chiến lược tự động chọn; bật theo mặc định (chống cấm quét)</string>
+    <string name="diag_pauses_title">Tạm nghỉ trong chẩn đoán chuẩn</string>
+    <string name="diag_pauses_summary">3–10 giây giữa các lần chạy trọn gói; tắt theo mặc định — thời gian chuẩn không đổi</string>
+    <string name="budget_dialog_title">Ngân sách quét</string>
+    <string name="budget_dialog_message">Đã thực hiện %1$d kết nối chẩn đoán trong giờ qua (ngưỡng %2$d). Tiếp tục lần chạy?</string>
+    <string name="budget_continue">Tiếp tục</string>
+    <string name="budget_stop">Dừng</string>
+    <string name="budget_notif_text">%1$d kết nối trong giờ (ngưỡng %2$d) — xác nhận để tiếp tục</string>
+    <string name="budget_channel">Vệ sinh quét</string>
 </resources>

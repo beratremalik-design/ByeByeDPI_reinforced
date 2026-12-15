@@ -454,4 +454,16 @@
     <string name="diag_health_baseline">baseline</string>
     <string name="health_check_result">Network check: %1$d of %2$d domains respond</string>
     <string name="menu_check_health">Check network health</string>
+
+    <!-- D-4/2: scan hygiene (plan v7.2 §6) -->
+    <string name="scan_pauses_title">Pauses between scan strategies</string>
+    <string name="scan_pauses_summary">3–10 s randomly between autopilot strategies; on by default (anti scan-ban)</string>
+    <string name="diag_pauses_title">Pauses in reference diagnostics</string>
+    <string name="diag_pauses_summary">3–10 s between full-pack runs; off by default — the reference timing stays the same</string>
+    <string name="budget_dialog_title">Scan budget</string>
+    <string name="budget_dialog_message">%1$d diagnostic connections made in the last hour (threshold %2$d). Continue the run?</string>
+    <string name="budget_continue">Continue</string>
+    <string name="budget_stop">Stop</string>
+    <string name="budget_notif_text">%1$d connections this hour (threshold %2$d) — confirm to continue</string>
+    <string name="budget_channel">Scan hygiene</string>
 </resources>

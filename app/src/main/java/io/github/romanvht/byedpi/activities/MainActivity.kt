@@ -322,6 +322,10 @@ class MainActivity : BaseActivity() {
             }
         }
 
+        // D-4/2 (план §6): диалог подтверждения скан-бюджета (порог 1500
+        // соединений/час) — показывается и в главном окне (баннер теста)
+        ScanBudget.observeDialog(this)
+
         if (!TestService.isRunning && getPreferences().getBoolean("auto_connect", false) &&
             appStatus.first != AppStatus.Running) {
             this.start()

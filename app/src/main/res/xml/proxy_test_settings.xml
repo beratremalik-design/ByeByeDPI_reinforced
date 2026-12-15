@@ -49,6 +49,15 @@
         app:fragment="io.github.romanvht.byedpi.fragments.DomainListsFragment"
         app:iconSpaceReserved="false" />
 
+    <!-- D-4/2 (план §6): паузы эталонной диагностики — default OFF:
+         тайминг эталонного X2 пака 30 байт-в-байт прежний -->
+    <SwitchPreference
+        android:key="byedpi_diag_pauses"
+        android:title="@string/diag_pauses_title"
+        android:summary="@string/diag_pauses_summary"
+        android:defaultValue="false"
+        app:iconSpaceReserved="false" />
+
     <SwitchPreference
         android:key="byedpi_proxytest_usercommands"
         android:title="@string/test_settings_usercommands"

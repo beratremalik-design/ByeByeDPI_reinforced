@@ -439,4 +439,16 @@
     <string name="diag_health_baseline">taban</string>
     <string name="health_check_result">Ağ kontrolü: %1$d/%2$d alan adı yanıt veriyor</string>
     <string name="menu_check_health">Ağ sağlığını kontrol et</string>
+
+    <!-- D-4/2: tarama hijyeni (plan v7.2 §6) -->
+    <string name="scan_pauses_title">Tarama stratejileri arası duraklamalar</string>
+    <string name="scan_pauses_summary">Otomatik seçim stratejileri arasında rastgele 3–10 sn; varsayılan olarak açık (tarama yasağına karşı)</string>
+    <string name="diag_pauses_title">Referans tanılama duraklamaları</string>
+    <string name="diag_pauses_summary">Tam paket koşuları arasında 3–10 sn; varsayılan olarak kapalı — referans zamanlaması değişmez</string>
+    <string name="budget_dialog_title">Tarama bütçesi</string>
+    <string name="budget_dialog_message">Son bir saatte %1$d tanılama bağlantısı yapıldı (eşik %2$d). Koşuya devam edilsin mi?</string>
+    <string name="budget_continue">Devam et</string>
+    <string name="budget_stop">Durdur</string>
+    <string name="budget_notif_text">Saat başına %1$d bağlantı (eşik %2$d) — devamı onaylayın</string>
+    <string name="budget_channel">Tarama hijyeni</string>
 </resources>

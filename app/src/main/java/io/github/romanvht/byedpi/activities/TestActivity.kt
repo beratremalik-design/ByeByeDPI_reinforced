@@ -29,6 +29,7 @@ import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
 import io.github.romanvht.byedpi.utility.HistoryUtils
+import io.github.romanvht.byedpi.utility.ScanBudget
 import io.github.romanvht.byedpi.utility.getStringNotNull
 import io.github.romanvht.byedpi.utility.getPreferences
 import io.github.romanvht.byedpi.utility.mode
@@ -79,6 +80,10 @@ class TestActivity : BaseActivity() {
                 }
             }
         }
+
+        // D-4/2 (план §6): диалог подтверждения скан-бюджета (порог
+        // 1500 соединений/час) — экран Подбора участвует
+        ScanBudget.observeDialog(this)
 
         startStopButton.setOnClickListener {
             startStopButton.isClickable = false

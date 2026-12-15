@@ -455,4 +455,16 @@
     <string name="diag_health_baseline">база</string>
     <string name="health_check_result">Проверка сети: %1$d из %2$d доменов отвечают</string>
     <string name="menu_check_health">Проверить здоровье сети</string>
+
+    <!-- D-4/2: гигиена скана (план v7.2 §6) -->
+    <string name="scan_pauses_title">Паузы между стратегиями скана</string>
+    <string name="scan_pauses_summary">3–10 с случайно между стратегиями автоподбора; по умолчанию включено (анти-скан-бан)</string>
+    <string name="diag_pauses_title">Паузы в эталонной диагностике</string>
+    <string name="diag_pauses_summary">3–10 с между прогонами полного пака; по умолчанию выключено — тайминг эталона прежний</string>
+    <string name="budget_dialog_title">Скан-бюджет</string>
+    <string name="budget_dialog_message">Выполнено %1$d соединений диагностики за последний час (порог %2$d). Продолжить прогон?</string>
+    <string name="budget_continue">Продолжить</string>
+    <string name="budget_stop">Остановить</string>
+    <string name="budget_notif_text">%1$d соединений за час (порог %2$d) — подтвердите продолжение</string>
+    <string name="budget_channel">Гигиена скана</string>
 </resources>

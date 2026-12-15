@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -31,6 +32,7 @@ import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.random.Random
 
 /**
  * U7: движок «Тест-диагностика-X2».
@@ -228,6 +230,10 @@ object DiagnosticsEngine {
         val scores = mutableListOf<Int>()
         val total = sites.size
         for (run in 1..2) {
+            // D-4/2 (план §6): скан-бюджет — распространяется на все прогоны
+            // диагностики (W-R4); «Остановить» = прекращение как по кнопке
+            // «Стоп» (данные не сохраняются)
+            if (!ScanBudget.gate(app)) throw CancellationException("scan budget: stopped")
             onProgress.invoke(runLabel(app, displayLabel, isCustom, run))
             sb.appendLine()
             sb.appendLine("— ${runLabel(app, displayLabel, isCustom, run)} —")
@@ -339,6 +345,12 @@ object DiagnosticsEngine {
             val code = StrategyCodes.legacyCodeFor(index)
             val command = rawCmd.replace("{sni}", "\"$sni\"")
             for (run in 1..2) {
+                // D-4/2 (план §6): скан-бюджет — на все прогоны диагностики
+                // (W-R4); при отказе продолжения эталонный прогон прекращается
+                // как по кнопке «Стоп» (данные не сохраняются). При набранном
+                // пороге БЕЗ подтверждения прогон не меняет таймингов:
+                // врата стоят только МЕЖДУ прогонами
+                if (!ScanBudget.gate(app)) throw CancellationException("scan budget: stopped")
                 onRunEvent?.invoke(index + 1, LegacyStrategyPack.PACK.size, run, 2)
                 val label = app.getString(R.string.diag_run_label, code, run)
                 onProgress.invoke(label)
@@ -357,6 +369,8 @@ object DiagnosticsEngine {
                             concurrentRequests = 12,
                         )
                     val score = results.sumOf { it.successCount }
+                    // D-4/2 (план §6): учёт соединений диагностики (W-R4)
+                    ScanBudget.add(app, sites.size)
                     val seconds = (System.currentTimeMillis() - started) / 1000.0
                     sb.appendLine("${app.getString(R.string.diag_score)}: $score/${sites.size}; ${app.getString(R.string.diag_median)}: ${median(results.map { it.latencyMs })} ${app.getString(R.string.diag_ms)}; ${app.getString(R.string.diag_total_time)}: ${"%.1f".format(seconds)} ${app.getString(R.string.diag_seconds_short)}")
                     // полный список по доменам — «как в одиночном тесте»
@@ -376,6 +390,12 @@ object DiagnosticsEngine {
                 }
                 sb.appendLine()
                 delay(1500) // пауза между кандидатами (§6)
+                // D-4/2 (план §6): паузы 3–10 с в эталонной диагностике —
+                // ТОЛЬКО по тумблеру, default OFF: тайминг эталонного X2
+                // пака 30 байт-в-байт прежний (приёмка P12 сохраняется)
+                if (prefs.getBoolean(ScanBudget.KEY_DIAG_PAUSES, false)) {
+                    delay(Random.nextLong(ScanBudget.PAUSE_MIN_MS, ScanBudget.PAUSE_MAX_EXCLUSIVE_MS))
+                }
             }
         }
         sb.toString()
@@ -409,6 +429,8 @@ object DiagnosticsEngine {
             )
         val checkerSeconds = (System.currentTimeMillis() - checkerStarted) / 1000.0
         val score = checker.sumOf { it.successCount }
+        // D-4/2 (план §6): учёт соединений — чекер + проба старта видео (W-R4)
+        ScanBudget.add(app, sites.size + QuickProbe.SITES.size)
         sb.appendLine("— ${app.getString(R.string.diag_checker_title, sites.size)} —")
         sb.appendLine("${app.getString(R.string.diag_score)}: $score/${sites.size}; ${app.getString(R.string.diag_median)}: ${median(checker.map { it.latencyMs })} ${app.getString(R.string.diag_ms)}; ${app.getString(R.string.diag_total_time)}: ${"%.1f".format(checkerSeconds)} ${app.getString(R.string.diag_seconds_short)}")
         val failures = checker.filter { it.successCount < it.totalCount }
