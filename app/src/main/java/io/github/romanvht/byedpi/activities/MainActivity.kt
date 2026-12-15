@@ -48,6 +48,7 @@ import io.github.romanvht.byedpi.utility.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
 class MainActivity : BaseActivity() {
@@ -556,9 +557,19 @@ class MainActivity : BaseActivity() {
             }
             engineRunning && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.STALE_PROFILE -> {
                 binding.healthBannerCard.visibility = View.VISIBLE
-                binding.healthBannerText.text = getString(
-                    R.string.health_banner_stale, health.passCount, health.total,
-                )
+                // D-4 (§4.2): у STALE две причины — разные тексты баннера:
+                // (а) отказ критичного узла пробы, (б) RTT >= 3× базы профиля
+                binding.healthBannerText.text = if (health.staleCause == NetworkHealth.StaleCause.RTT) {
+                    getString(
+                        R.string.health_banner_stale_rtt,
+                        health.medianRtt, health.baseline.roundToInt(),
+                    )
+                } else {
+                    getString(
+                        R.string.health_banner_stale_critical,
+                        health.passCount, health.total,
+                    )
+                }
             }
             notice != null -> {
                 binding.healthBannerCard.visibility = View.VISIBLE

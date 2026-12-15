@@ -432,7 +432,12 @@
     <string name="health_banner_title">Sức khỏe mạng</string>
     <string name="health_banner_probing">Đang kiểm tra sức khỏe mạng…</string>
     <string name="health_banner_blocked">Có vẻ TSPU đã cấu hình lại cho mạng này (chiến lược không vượt qua): %1$d/%2$d tên miền phản hồi. Chạy tự động chọn.</string>
-    <string name="health_banner_stale">Hồ sơ mạng đã cũ (kết quả thử %1$d/%2$d dưới ngưỡng hồ sơ). Chạy tự động chọn.</string>
+    <string name="health_banner_stale_rtt">Hồ sơ mạng đã cũ: thời gian phản hồi đã tăng so với cơ sở (%1$d ms so với %2$d ms). Chạy tự động chọn.</string>
+    <string name="health_banner_stale_critical">Hồ sơ mạng đã cũ (kết quả thử %1$d/%2$d: nút quan trọng không phản hồi). Chạy tự động chọn.</string>
+    <string name="diag_health_last">Sức khỏe (lần thử gần nhất %1$s)</string>
+    <string name="diag_health_failweight">trọng số lỗi</string>
+    <string name="diag_health_median">trung vị RTT</string>
+    <string name="diag_health_baseline">cơ sở</string>
     <string name="health_check_result">Kiểm tra mạng: %1$d/%2$d tên miền phản hồi</string>
     <string name="menu_check_health">Kiểm tra sức khỏe mạng</string>
 </resources>

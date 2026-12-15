@@ -431,7 +431,12 @@
     <string name="health_banner_title">Желі денсаулығы</string>
     <string name="health_banner_probing">Желі денсаулығы тексерілуде…</string>
     <string name="health_banner_blocked">Көрінеді, ТСПУ осы желі үшін қайта бапталды (стратегия өтпейді): %1$d/%2$d домен жауап береді. Автопікірді іске қосыңыз.</string>
-    <string name="health_banner_stale">Желі профилі ескірген (сынақ %1$d/%2$d профиль шегінен төмен). Автопікірді іске қосыңыз.</string>
+    <string name="health_banner_stale_rtt">Желі профилі ескірген: жауап уақыты базаға қарағанда өсті (%1$d мс, база %2$d мс). Автопікірді іске қосыңыз.</string>
+    <string name="health_banner_stale_critical">Желі профилі ескірген (сынақ %1$d/%2$d: маңызды түйін жауап бермейді). Автопікірді іске қосыңыз.</string>
+    <string name="diag_health_last">Денсаулық (соңғы сынақ %1$s)</string>
+    <string name="diag_health_failweight">қателер салмағы</string>
+    <string name="diag_health_median">RTT медианасы</string>
+    <string name="diag_health_baseline">базасы</string>
     <string name="health_check_result">Желі тексеруі: %1$d/%2$d домен жауап береді</string>
     <string name="menu_check_health">Желі денсаулығын тексеру</string>
 </resources>

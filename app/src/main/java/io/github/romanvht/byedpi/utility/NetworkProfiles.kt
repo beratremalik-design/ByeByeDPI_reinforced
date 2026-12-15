@@ -141,8 +141,15 @@ object NetworkProfiles {
         val net_name: String = "",
         /** D-2 формат v2 (§5 лёгкая часть): системный Частный DNS + DNS приложения. */
         val dns_system: String = "",
-        /** D-2 формат v2 (§4): RTT-база здоровья — заполняется в D-4. */
+        /** D-2 формат v2 (§4): RTT-база здоровья (мс) — пишется после автоподбора (D-4). */
         val rtt_baseline: Double = 0.0,
+        /**
+         * D-4 (§4.1): cache-узлы googlevideo для пробы «Здоровья v2» —
+         * прошедшие у ПОБЕДИТЕЛЯ последнего автоподбора (до 2, порядок
+         * чек-листа). Без профиля проба берёт фиксированную пару
+         * o8ge + n8v6 (решение пользователя 2026-12-16).
+         */
+        val probe_cache: List<String> = emptyList(),
     )
 
     private val gson = Gson()
@@ -473,9 +480,31 @@ object NetworkProfiles {
             net_name = networkName(context, ssid) ?: keep?.net_name ?: "",
             dns_system = describeSystemDns(context),
             rtt_baseline = keep?.rtt_baseline ?: 0.0,
+            probe_cache = keep?.probe_cache ?: emptyList(),
         )
         saveAll(context, profiles)
         Log.i(TAG, "Profile overwritten from current settings: net='${displayName(context, ssid)}'")
+    }
+
+    /**
+     * D-4 (§4.2, решение пользователя 2026-12-16): RTT-база профиля —
+     * медиана RTT пробы «Здоровья v2», снятой СРАЗУ после автоподбора
+     * (движок ещё не включён — проба идёт на временном движке с уже
+     * применённой стратегией-победителем). Неудачная проба (<= 0) базу
+     * не затирает — до следующего автоподбора действует прежняя.
+     */
+    fun updateRttBaseline(context: Context, baselineMs: Long) {
+        if (baselineMs <= 0) return
+        try {
+            val key = currentNetworkKey(context)
+            val profiles = loadAll(context)
+            val profile = profiles[key] ?: return
+            profiles[key] = profile.copy(rtt_baseline = baselineMs.toDouble())
+            saveAll(context, profiles)
+            Log.i(TAG, "RTT baseline saved: net='${displayName(context, key)}' -> $baselineMs ms")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to save RTT baseline", e)
+        }
     }
 
     /**
@@ -495,6 +524,8 @@ object NetworkProfiles {
         scores: List<Int>,
         youtubeiPasses: Int,
         youtubeiAttempts: Int,
+        /** D-4: cache-узлы пробы здоровья — прошедшие у победителя (§4.1). */
+        probeCache: List<String> = emptyList(),
     ) {
         if (bestIndex < 0 || bestIndex >= DefaultStrategyPack.PACK.size) return
         val prefs = context.getPreferences()
@@ -527,11 +558,13 @@ object NetworkProfiles {
             net_name = net?.name ?: "",
             dns_system = describeSystemDns(context),
             rtt_baseline = existing?.rtt_baseline ?: 0.0,
+            probe_cache = probeCache,
         )
         saveAll(context, profiles)
         Log.i(TAG, "Autotune profile saved: net='${displayName(context, ssid)}' " +
             "(method=${net?.method ?: METHOD_DEFAULT}), " +
-            "strategy=${StrategyCodes.codeFor(bestIndex)}, avg=$avg")
+            "strategy=${StrategyCodes.codeFor(bestIndex)}, avg=$avg, " +
+            "probe_cache=${probeCache.size}")
     }
 
     fun delete(context: Context, ssid: String) {
@@ -561,6 +594,8 @@ object NetworkProfiles {
         bestRow: Int,
         youtubeiPasses: Int,
         youtubeiAttempts: Int,
+        /** D-4: cache-узлы пробы здоровья — прошедшие у победителя (§4.1). */
+        probeCache: List<String> = emptyList(),
     ) {
         val winningCommand = results.getOrNull(bestRow)?.command ?: return
         if (winningCommand.isBlank()) return
@@ -597,10 +632,12 @@ object NetworkProfiles {
             net_name = net?.name ?: existing?.net_name ?: "",
             dns_system = describeSystemDns(context),
             rtt_baseline = existing?.rtt_baseline ?: 0.0,
+            probe_cache = probeCache,
         )
         saveAll(context, profiles)
         Log.i(TAG, "User-run profile saved: net='${displayName(context, ssid)}' " +
-            "(method=${net?.method ?: METHOD_DEFAULT}), row=${bestRow + 1}, avg=$avg")
+            "(method=${net?.method ?: METHOD_DEFAULT}), row=${bestRow + 1}, avg=$avg, " +
+            "probe_cache=${probeCache.size}")
     }
 
     /**

@@ -447,7 +447,12 @@
     <string name="health_banner_title">Здоровье сети</string>
     <string name="health_banner_probing">Проверка здоровья сети…</string>
     <string name="health_banner_blocked">Похоже, ТСПУ перенастроено для этой сети (стратегия не проходит): %1$d из %2$d доменов отвечают. Запустите автоподбор.</string>
-    <string name="health_banner_stale">Профиль сети устарел (проба %1$d/%2$d ниже порога профиля). Запустите автоподбор.</string>
+    <string name="health_banner_stale_rtt">Профиль сети устарел: время ответа выросло относительно базы (%1$d мс против %2$d мс). Запустите автоподбор.</string>
+    <string name="health_banner_stale_critical">Профиль сети устарел (проба %1$d/%2$d: критичный узел не отвечает). Запустите автоподбор.</string>
+    <string name="diag_health_last">Здоровье (последняя проба %1$s)</string>
+    <string name="diag_health_failweight">вес отказов</string>
+    <string name="diag_health_median">медиана RTT</string>
+    <string name="diag_health_baseline">база</string>
     <string name="health_check_result">Проверка сети: %1$d из %2$d доменов отвечают</string>
     <string name="menu_check_health">Проверить здоровье сети</string>
 </resources>

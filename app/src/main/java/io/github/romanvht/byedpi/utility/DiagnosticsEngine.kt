@@ -166,6 +166,11 @@ object DiagnosticsEngine {
             "${app.getString(R.string.diag_filesdir_check)}: " +
                 StorageSelfCheck.describe(app)
         )
+        // D-4 (план §4.1): результаты последней пробы «Здоровья v2»
+        // (домены, RTT, вердикт) — строкой в шапку X2-отчёта; если проб
+        // ещё не было — строка не печатается. Во время самого теста проба
+        // не запускается (эталонный контур) — печатается последняя.
+        NetworkHealth.reportLine(app)?.let { sb.appendLine(it) }
         val provider = prefs.getStringNotNull("diagnostic_provider", "").trim()
         if (provider.isNotEmpty()) {
             sb.appendLine("${app.getString(R.string.diag_provider)}: $provider (${app.getString(R.string.diag_provider_manual)})")
@@ -305,6 +310,10 @@ object DiagnosticsEngine {
             ))
         sb.appendLine("${app.getString(R.string.diag_android)}: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         sb.appendLine("${app.getString(R.string.diag_network)}: ${describeNetwork(app)}")
+        // D-4 (план §4.1): результаты последней пробы «Здоровья v2» —
+        // строкой в шапку полного пака (ДОБАВЛЕНИЕ строки, методика та
+        // же — план §11); проб ещё не было — строка не печатается.
+        NetworkHealth.reportLine(app)?.let { sb.appendLine(it) }
         val provider = prefs.getStringNotNull("diagnostic_provider", "").trim()
         if (provider.isNotEmpty()) {
             sb.appendLine("${app.getString(R.string.diag_provider)}: $provider (${app.getString(R.string.diag_provider_manual)})")

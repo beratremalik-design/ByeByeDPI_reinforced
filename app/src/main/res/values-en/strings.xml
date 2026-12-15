@@ -446,7 +446,12 @@
     <string name="health_banner_title">Network health</string>
     <string name="health_banner_probing">Checking network health…</string>
     <string name="health_banner_blocked">The DPI rules seem to have changed for this network (the strategy does not pass): %1$d of %2$d domains respond. Run the autopilot.</string>
-    <string name="health_banner_stale">The network profile is stale (probe %1$d/%2$d below the profile threshold). Run the autopilot.</string>
+    <string name="health_banner_stale_rtt">The network profile is stale: response time has grown vs the baseline (%1$d ms vs %2$d ms). Run the autopilot.</string>
+    <string name="health_banner_stale_critical">The network profile is stale (probe %1$d/%2$d: a critical node does not respond). Run the autopilot.</string>
+    <string name="diag_health_last">Health (last probe %1$s)</string>
+    <string name="diag_health_failweight">fail weight</string>
+    <string name="diag_health_median">RTT median</string>
+    <string name="diag_health_baseline">baseline</string>
     <string name="health_check_result">Network check: %1$d of %2$d domains respond</string>
     <string name="menu_check_health">Check network health</string>
 </resources>

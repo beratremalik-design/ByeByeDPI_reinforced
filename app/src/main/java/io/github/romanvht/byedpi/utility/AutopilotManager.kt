@@ -396,9 +396,19 @@ object AutopilotManager {
             val (ytPasses, ytAttempts) = youtubeiTotals(results)
             NetworkProfiles.writeFromAutotune(
                 context, best, poolIndices, scores, ytPasses, ytAttempts,
+                probeCache = probeCacheNodes(results.getOrNull(best)),
             )
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save network profile", e)
+        }
+        // D-4 (§4.2, решение пользователя 2026-12-16): RTT-база профиля —
+        // проба «Здоровья v2» СРАЗУ после автоподбора (на временном движке
+        // с уже применённой стратегией-победителем). Неудачная проба базу
+        // не затирает. Движок ещё не включён: connectAfterRun — ниже.
+        try {
+            NetworkProfiles.updateRttBaseline(context, NetworkHealth.runBaselineProbe(context))
+        } catch (e: Exception) {
+            Log.w(TAG, "Baseline probe failed", e)
         }
         // W5 (п.4): прогон, запущенный кнопкой/настройкой, заканчивается
         // включением движка — полная автоматизация
@@ -461,9 +471,19 @@ object AutopilotManager {
         // P15/D-2: профиль сети — и для своей строки (strategy_custom = true)
         try {
             val (ytPasses, ytAttempts) = youtubeiTotals(results)
-            NetworkProfiles.writeFromUserRun(context, results, scores, best, ytPasses, ytAttempts)
+            NetworkProfiles.writeFromUserRun(
+                context, results, scores, best, ytPasses, ytAttempts,
+                probeCache = probeCacheNodes(results.getOrNull(best)),
+            )
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save network profile", e)
+        }
+        // D-4 (§4.2): RTT-база профиля — проба сразу после автоподбора
+        // (как у пака: движок ещё не включён, connectAfterRun — ниже).
+        try {
+            NetworkProfiles.updateRttBaseline(context, NetworkHealth.runBaselineProbe(context))
+        } catch (e: Exception) {
+            Log.w(TAG, "Baseline probe failed", e)
         }
         if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
             prefs.edit { putBoolean(KEY_CONNECT_AFTER, false) }
@@ -486,6 +506,25 @@ object AutopilotManager {
         }
         return passes to attempts
     }
+
+    /**
+     * D-4 (§4.1): cache-узлы для «Здоровья v2» — до 2 узлов googlevideo,
+     * прошедших у ПОБЕДИТЕЛЯ последнего автоподбора (в порядке чек-листа,
+     * distinct). manifest.googlevideo.com — сервисный домен пробы,
+     * не cache-узел; выбор фильтрует и его.
+     */
+    private fun probeCacheNodes(winner: StrategyResult?): List<String> =
+        winner?.siteResults
+            ?.filter {
+                it.successCount > 0 &&
+                    it.site.endsWith("googlevideo.com") &&
+                    it.site != NetworkHealth.SITE_MANIFEST &&
+                    it.site.contains("sn-")
+            }
+            ?.map { it.site }
+            ?.distinct()
+            ?.take(2)
+            ?: emptyList()
 
     /**
      * W4 (п.2): индексы пула ротации по баллам прогона — стратегии с

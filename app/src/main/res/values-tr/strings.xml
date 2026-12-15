@@ -431,7 +431,12 @@
     <string name="health_banner_title">Ağ sağlığı</string>
     <string name="health_banner_probing">Ağ sağlığı kontrol ediliyor…</string>
     <string name="health_banner_blocked">Görünüşe göre TSPU bu ağ için yeniden yapılandırıldı (strateji geçmiyor): %1$d/%2$d alan adı yanıt veriyor. Otomatik seçimi çalıştırın.</string>
-    <string name="health_banner_stale">Ağ profili eski (test %1$d/%2$d profil eşiğinin altında). Otomatik seçimi çalıştırın.</string>
+    <string name="health_banner_stale_rtt">Ağ profili eski: yanıt süresi tabana göre uzadı (%1$d ms, taban %2$d ms). Otomatik seçimi çalıştırın.</string>
+    <string name="health_banner_stale_critical">Ağ profili eski (test %1$d/%2$d: kritik düğüm yanıt vermiyor). Otomatik seçimi çalıştırın.</string>
+    <string name="diag_health_last">Sağlık (son test %1$s)</string>
+    <string name="diag_health_failweight">hata ağırlığı</string>
+    <string name="diag_health_median">RTT medyanı</string>
+    <string name="diag_health_baseline">taban</string>
     <string name="health_check_result">Ağ kontrolü: %1$d/%2$d alan adı yanıt veriyor</string>
     <string name="menu_check_health">Ağ sağlığını kontrol et</string>
 </resources>
