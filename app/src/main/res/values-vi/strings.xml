@@ -452,4 +452,7 @@
     <string name="budget_stop">Dừng</string>
     <string name="budget_notif_text">%1$d kết nối trong giờ (ngưỡng %2$d) — xác nhận để tiếp tục</string>
     <string name="budget_channel">Vệ sinh quét</string>
+
+    <!-- D-4/3: nhãn DNS và SNI giả (kế hoạch v7.2 §5) -->
+    <string name="np_profile_sni">SNI: %1$s</string>
 </resources>

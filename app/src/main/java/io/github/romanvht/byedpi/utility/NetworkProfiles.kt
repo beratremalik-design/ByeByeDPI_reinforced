@@ -13,7 +13,6 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
-import io.github.romanvht.byedpi.data.PrivateDnsState
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.data.StrategyResult
 import java.io.File
@@ -150,6 +149,11 @@ object NetworkProfiles {
          * o8ge + n8v6 (решение пользователя 2026-12-16).
          */
         val probe_cache: List<String> = emptyList(),
+        /**
+         * D-4/3 (план §5): фейк-SNI стратегии профиля — значение -n «как
+         * есть» / «pool» (пусто — флага -n нет).
+         */
+        val fake_sni: String = "",
     )
 
     private val gson = Gson()
@@ -418,21 +422,47 @@ object NetworkProfiles {
     }
 
     /**
-     * D-2 (§5, лёгкая часть): DNS-метка профиля — системный Частный DNS
-     * (режим/хост) + DNS приложения. Полный объём DNS-меток — D-4.
+     * D-2 (§5, лёгкая часть) → D-4/3 (полный объём): DNS-метка —
+     * системный Частный DNS (полный режим: off/opportunistic/secure:host,
+     * [PrivateDnsUtils.describeFull]) + DNS приложения. Печатается в
+     * профилях, шапках X2-отчётов, экспорте и в состоянии автоподбора.
      */
-    private fun describeSystemDns(context: Context): String = try {
+    fun describeSystemDns(context: Context): String = try {
         val prefs = context.getPreferences()
         val app = prefs.getStringNotNull("dns_ip", "1.1.1.1")
-        val private = when (val state = PrivateDnsUtils.getState(context)) {
-            is PrivateDnsState.Configured -> "secure:${state.hostname}"
-            PrivateDnsState.Inactive -> "off"
-            PrivateDnsState.Unknown -> "unknown"
-            PrivateDnsState.Unsupported -> "unsupported"
-        }
-        "private=$private;app=$app"
+        "private=${PrivateDnsUtils.describeFull(context)};app=$app"
     } catch (e: Exception) {
         ""
+    }
+
+    /**
+     * D-4/3 (план §5): фейк-SNI стратегии — значение флага -n «как есть»
+     * (кавычки снимаются; {sni} разрешается в SNI автотеста;
+     * -n pool — пометка «pool»). Несколько -n — через запятую;
+     * стратегия без -n — пустая строка.
+     */
+    fun fakeSniFor(command: String, prefs: android.content.SharedPreferences): String {
+        if (command.isBlank()) return ""
+        return try {
+            val sniDefault = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
+            val values = Regex("-n\\s+(\"[^\"]*\"|\\S+)").findAll(command)
+                .map { it.groupValues[1].trim('"') }
+                .map { value ->
+                    when {
+                        value == "{sni}" -> sniDefault
+                        else -> value
+                    }
+                }
+                .toList()
+            when {
+                values.isEmpty() -> ""
+                values.all { it == "pool" } -> "pool"
+                else -> values.distinct().joinToString(",")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "fake-SNI extraction failed", e)
+            ""
+        }
     }
 
     // ---------------- запись ----------------
@@ -481,6 +511,7 @@ object NetworkProfiles {
             dns_system = describeSystemDns(context),
             rtt_baseline = keep?.rtt_baseline ?: 0.0,
             probe_cache = keep?.probe_cache ?: emptyList(),
+            fake_sni = fakeSniFor(cmd, prefs),
         )
         saveAll(context, profiles)
         Log.i(TAG, "Profile overwritten from current settings: net='${displayName(context, ssid)}'")
@@ -559,6 +590,7 @@ object NetworkProfiles {
             dns_system = describeSystemDns(context),
             rtt_baseline = existing?.rtt_baseline ?: 0.0,
             probe_cache = probeCache,
+            fake_sni = fakeSniFor(DefaultStrategyPack.PACK[bestIndex], prefs),
         )
         saveAll(context, profiles)
         Log.i(TAG, "Autotune profile saved: net='${displayName(context, ssid)}' " +
@@ -633,6 +665,7 @@ object NetworkProfiles {
             dns_system = describeSystemDns(context),
             rtt_baseline = existing?.rtt_baseline ?: 0.0,
             probe_cache = probeCache,
+            fake_sni = fakeSniFor(winningCommand, prefs),
         )
         saveAll(context, profiles)
         Log.i(TAG, "User-run profile saved: net='${displayName(context, ssid)}' " +

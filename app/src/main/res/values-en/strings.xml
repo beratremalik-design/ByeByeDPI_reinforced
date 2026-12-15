@@ -466,4 +466,7 @@
     <string name="budget_stop">Stop</string>
     <string name="budget_notif_text">%1$d connections this hour (threshold %2$d) — confirm to continue</string>
     <string name="budget_channel">Scan hygiene</string>
+
+    <!-- D-4/3: DNS labels and fake-SNI (plan v7.2 §5) -->
+    <string name="np_profile_sni">SNI: %1$s</string>
 </resources>

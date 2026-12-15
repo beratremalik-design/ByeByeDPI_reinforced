@@ -12,7 +12,6 @@ import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
 import io.github.romanvht.byedpi.data.LegacyStrategyPack
 import io.github.romanvht.byedpi.data.Mode
-import io.github.romanvht.byedpi.data.PrivateDnsState
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.services.NativeEngine
 import io.github.romanvht.byedpi.services.TestService
@@ -135,7 +134,6 @@ object DiagnosticsEngine {
         val timeFmt = SimpleDateFormat("yyyy-MM-dd HH:mm z", Locale.ENGLISH)
         val network = describeNetwork(app)
         val quicBlock = prefs.getBoolean("byedpi_block_quic", false)
-        val privateDns = PrivateDnsUtils.getState(app)
         val (status, mode) = appStatus
         val engineLine = if (useRunningEngine) {
             (if (mode == Mode.VPN) app.getString(R.string.diag_engine_vpn)
@@ -177,11 +175,12 @@ object DiagnosticsEngine {
         if (provider.isNotEmpty()) {
             sb.appendLine("${app.getString(R.string.diag_provider)}: $provider (${app.getString(R.string.diag_provider_manual)})")
         }
-        if (mode == Mode.VPN && privateDns !is PrivateDnsState.Configured) {
-            val dns = prefs.getStringNotNull("dns_ip", "1.1.1.1").ifBlank { "системный" }
-            sb.appendLine("DNS: $dns")
-        }
-        sb.appendLine("${app.getString(R.string.diag_private_dns)}: ${describePrivateDns(app, privateDns)}")
+        // D-4/3 (план §5): полная DNS-метка в шапке — системный Частный DNS
+        // (режим off/opportunistic/secure + specifier) И DNS приложения.
+        // Заменяет условную строку P11/4 (только DNS приложения в VPN без
+        // Частного DNS) и отдельную строку «Приватный DNS» — метка
+        // печатается ВСЕГДА, одной строкой
+        sb.appendLine("DNS: ${NetworkProfiles.describeSystemDns(app)}")
         sb.appendLine("$engineLine; ${app.getString(R.string.diag_quic)}: ${onOff(app, quicBlock)}")
         // P11: режим резолвинга целей ядром (КОНФИГУРАЦИЯ; вставка --doh
         // происходит на рабочем старте, прогоны X2 идут мимо неё —
@@ -316,6 +315,9 @@ object DiagnosticsEngine {
             ))
         sb.appendLine("${app.getString(R.string.diag_android)}: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         sb.appendLine("${app.getString(R.string.diag_network)}: ${describeNetwork(app)}")
+        // D-4/3 (план §5): полная DNS-метка в шапке полного пака
+        // (ДОБАВЛЕНИЕ строки, методика та же — план §11)
+        sb.appendLine("DNS: ${NetworkProfiles.describeSystemDns(app)}")
         // D-4 (план §4.1): результаты последней пробы «Здоровья v2» —
         // строкой в шапку полного пака (ДОБАВЛЕНИЕ строки, методика та
         // же — план §11); проб ещё не было — строка не печатается.
@@ -558,12 +560,12 @@ object DiagnosticsEngine {
         }
     }
 
-    private fun describePrivateDns(context: Context, state: PrivateDnsState): String = when (state) {
-        is PrivateDnsState.Configured -> state.hostname
-        PrivateDnsState.Inactive -> context.getString(R.string.diag_private_dns_off)
-        PrivateDnsState.Unknown -> context.getString(R.string.diag_private_dns_unknown)
-        PrivateDnsState.Unsupported -> context.getString(R.string.diag_private_dns_unsupported)
-    }
+    /**
+     * D-4/3: прежняя строка «Приватный DNS» и условная строка DNS
+     * приложения заменены полной DNS-меткой
+     * [NetworkProfiles.describeSystemDns] (печатающей оба значения
+     * всегда, одной строкой).
+     */
 
     private fun uptimeSuffix(context: Context): String {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return ""

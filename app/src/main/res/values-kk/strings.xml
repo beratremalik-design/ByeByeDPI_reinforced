@@ -451,4 +451,7 @@
     <string name="budget_stop">Тоқтату</string>
     <string name="budget_notif_text">Сағаттың ішінде %1$d қосылым (шек %2$d) — жалғастыруды растаңыз</string>
     <string name="budget_channel">Скан гигиенасы</string>
+
+    <!-- D-4/3: DNS белгілері және фейк-SNI (жоспар v7.2 §5) -->
+    <string name="np_profile_sni">SNI: %1$s</string>
 </resources>

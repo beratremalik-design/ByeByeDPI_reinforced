@@ -128,6 +128,15 @@ object SettingsUtils {
 
     private fun settingsJson(context: Context, sections: Set<Section>): String {
         val prefs = context.getPreferences()
+        // D-4/3 (план §5): DNS-метка и фейк-SNI активной стратегии —
+        // в каждом экспорте (сравнения тестов сопровождаются метками без
+        // «вспоминания»). Импорт принимает файлы обоих форматов: поля
+        // nullable, старые файлы без них читаются как прежде.
+        val dnsLabel = NetworkProfiles.describeSystemDns(context)
+        val fakeSni = prefs.getStringNotNull("byedpi_cmd_args", "")
+            .takeIf { it.isNotBlank() }
+            ?.let { NetworkProfiles.fakeSniFor(it, prefs) }
+            ?.takeIf { it.isNotBlank() }
         val export = AppSettings(
             // W3 (п.5): нейтральный маркер бренда вместо applicationId
             app = APP_MARKER,
@@ -160,7 +169,9 @@ object SettingsUtils {
                     }
             } else {
                 null
-            }
+            },
+            dns_system = dnsLabel,
+            fake_sni = fakeSni,
         )
         return Gson().toJson(export)
     }

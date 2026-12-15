@@ -14,6 +14,10 @@ import io.github.romanvht.byedpi.data.PrivateDnsState
 object PrivateDnsUtils {
     private const val TAG = "PrivateDnsUtils"
 
+    // D-4/3 (план §5): скрытые константы Settings.Global (API P+)
+    private const val SETTING_MODE = "private_dns_mode"
+    private const val SETTING_SPECIFIER = "private_dns_specifier"
+
     fun getState(context: Context): PrivateDnsState {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return PrivateDnsState.Unsupported
 
@@ -27,6 +31,41 @@ object PrivateDnsUtils {
         } catch (e: SecurityException) {
             Log.w(TAG, "Failed to read private DNS state", e)
             PrivateDnsState.Unknown
+        }
+    }
+
+    /**
+     * D-4/3 (план §5): ПОЛНЫЙ режим системного Частного DNS —
+     * off / opportunistic / secure:<specifier>. Режим читается из
+     * Settings.Global (private_dns_mode); отсутствующее значение —
+     * системное поведение Android P+ — opportunistic; specifier
+     * (hostname строгого режима) — из private_dns_specifier с fallback
+     * на LinkProperties. До Android P — unsupported. Падений не бросает.
+     */
+    fun describeFull(context: Context): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return "unsupported"
+        return try {
+            val resolver = context.contentResolver
+            val mode = Settings.Global.getString(resolver, SETTING_MODE)
+            val specifier = Settings.Global.getString(resolver, SETTING_SPECIFIER)
+            when (mode) {
+                "hostname" -> {
+                    val host = specifier?.takeIf { it.isNotBlank() }
+                        ?: (getState(context) as? PrivateDnsState.Configured)?.hostname
+                    if (host.isNullOrBlank()) "secure" else "secure:$host"
+                }
+                "auto" -> "opportunistic"
+                "off" -> "off"
+                // режим не задан — системное поведение (opportunistic);
+                // строгий хост из LinkProperties имеет приоритет
+                else -> when (val state = getState(context)) {
+                    is PrivateDnsState.Configured -> "secure:${state.hostname}"
+                    else -> "opportunistic"
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read private DNS mode", e)
+            "unknown"
         }
     }
 

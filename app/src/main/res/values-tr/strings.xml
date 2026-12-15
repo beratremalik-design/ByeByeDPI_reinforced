@@ -451,4 +451,7 @@
     <string name="budget_stop">Durdur</string>
     <string name="budget_notif_text">Saat başına %1$d bağlantı (eşik %2$d) — devamı onaylayın</string>
     <string name="budget_channel">Tarama hijyeni</string>
+
+    <!-- D-4/3: DNS etiketleri ve sahte-SNI (plan v7.2 §5) -->
+    <string name="np_profile_sni">SNI: %1$s</string>
 </resources>

@@ -171,6 +171,11 @@ class NetworkProfilesActivity : BaseActivity() {
                 if (isNotEmpty()) append(" · ")
                 append(profile.dns_system)
             }
+            // D-4/3 (план §5): фейк-SNI стратегии профиля — в строке метода
+            if (profile.fake_sni.isNotBlank()) {
+                if (isNotEmpty()) append(" · ")
+                append(getString(R.string.np_profile_sni, profile.fake_sni))
+            }
         }
         methodView.text = methodLine
         methodView.isVisible = methodLine.isNotBlank()

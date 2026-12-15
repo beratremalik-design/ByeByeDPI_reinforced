@@ -135,6 +135,16 @@ object AutopilotManager {
          * Дефолт "pack" — совместимость со старым JSON (без поля).
          */
         val source: String = TestService.SOURCE_PACK,
+        /**
+         * D-4/3 (план §5): DNS-метка последнего подбора (системный Частный
+         * DNS + DNS приложения). null — состояние прежних версий (до D-4).
+         */
+        val dns_system: String? = null,
+        /**
+         * D-4/3 (план §5): фейк-SNI победителя последнего подбора
+         * (значение -n «как есть» / «pool»). null — прежние версии.
+         */
+        val fake_sni: String? = null,
     )
 
     fun isEnabled(prefs: android.content.SharedPreferences): Boolean =
@@ -362,6 +372,7 @@ object AutopilotManager {
                 unresolved = true,
                 scores = scores,
                 pool = poolIndices.mapNotNull { DefaultStrategyPack.PACK.getOrNull(it) },
+                dns_system = NetworkProfiles.describeSystemDns(context),
             ))
             // D-2 (план v7.2 §3.2): «молчаливых отказов нет» — прогон без
             // кандидата всё равно оставляет в сети профиль-снимок текущих
@@ -387,6 +398,11 @@ object AutopilotManager {
             bestTotal = results[best].totalRequests,
             scores = scores,
             pool = poolIndices.mapNotNull { DefaultStrategyPack.PACK.getOrNull(it) },
+            // D-4/3 (план §5): история подборов — DNS-метка и фейк-SNI победителя
+            dns_system = NetworkProfiles.describeSystemDns(context),
+            fake_sni = NetworkProfiles.fakeSniFor(
+                DefaultStrategyPack.PACK[best], context.getPreferences(),
+            ),
         ))
         apply(context, best)
         // P15: результат автоподбора сохраняется в профиль текущей сети
@@ -445,6 +461,7 @@ object AutopilotManager {
                 scores = scores,
                 pool = poolCommands,
                 source = TestService.SOURCE_USER,
+                dns_system = NetworkProfiles.describeSystemDns(context),
             ))
             try {
                 NetworkProfiles.writeSnapshotFromCurrent(context)
@@ -466,6 +483,9 @@ object AutopilotManager {
             scores = scores,
             pool = poolCommands,
             source = TestService.SOURCE_USER,
+            // D-4/3 (план §5): история подборов — DNS-метка и фейк-SNI победителя
+            dns_system = NetworkProfiles.describeSystemDns(context),
+            fake_sni = NetworkProfiles.fakeSniFor(results[best].command, context.getPreferences()),
         ))
         applyCommand(context, results[best].command)
         // P15/D-2: профиль сети — и для своей строки (strategy_custom = true)
