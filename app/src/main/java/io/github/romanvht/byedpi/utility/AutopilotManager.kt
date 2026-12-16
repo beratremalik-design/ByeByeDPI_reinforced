@@ -600,7 +600,9 @@ object AutopilotManager {
     /**
      * D-2: применение строки-победителя (пак или свой список) — те же
      * правила молчи/уведомления, что и у пака. Строка помечается как
-     * автоподбор-строка ([KEY_APPLIED]) — ротация и профиль в дальнейшем
+     * автоподбор-строка ([KEY_APPLIED]) и владельцем-сетью
+     * ([NetworkProfiles.KEY_ARGS_OWNER_NET], D4fix/1) — профиль этой сети
+     * и ротация признают её своей. Ротация и профиль в дальнейшем
      * признают её своей.
      */
     fun applyCommand(context: Context, cmd: String, label: String = "user strategy") {
@@ -622,9 +624,12 @@ object AutopilotManager {
             current == previousApplied || current == profileApplied
 
         if (prefs.getCmdEnable() && canSilentlyApply) {
+            // D4fix/1: строка-победитель принадлежит сети, в которой шёл скан
+            val ownerKey = NetworkProfiles.currentNetworkKey(context)
             prefs.edit {
                 putString("byedpi_cmd_args", cmd)
                 putString(KEY_APPLIED, cmd)
+                putString(NetworkProfiles.KEY_ARGS_OWNER_NET, ownerKey)
             }
             HistoryUtils(context).addCommand(cmd)
             // D-3: строка активной стратегии сменилась — устаревшая проба
@@ -632,37 +637,26 @@ object AutopilotManager {
             // показывается только по свежей пробе.
             NetworkHealth.invalidate()
             Log.i(TAG, "Autopilot applied $label")
-        } else {
+        } else if (prefs.getCmdEnable()) {
             Log.i(TAG, "Autopilot proposes $label: current args belong to user")
-            notifyProposal(context, cmd)
-        }
-    }
-
-    private fun notifyProposal(context: Context, cmd: String) {
-        try {
-            // Top-level функция из utility/NotificationUtils.kt (тот же пакет).
-            // В тексте уведомления — код («№N» пака S, A1..C10 старого пака)
-            // или сырая строка своего списка.
-            io.github.romanvht.byedpi.utility.showAutopilotProposal(
-                context,
-                StrategyCodes.displayFor(cmd),
-                cmd
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to show autopilot proposal", e)
+        } else {
+            Log.i(TAG, "Autopilot has $label: cmd mode is off — not applied")
         }
     }
 
     /**
      * Применение из уведомления (AutopilotReceiver): пользователь явно
      * согласился — перезаписываем и перезапускаем движок, если он был
-     * запущен. Строка помечается как автоподбор-строка (KEY_APPLIED).
+     * запущен. Строка помечается как автоподбор-строка (KEY_APPLIED)
+     * и владельцем-сетью (D4fix/1).
      */
     suspend fun applyFromProposal(context: Context, cmd: String) {
         val prefs = context.getPreferences()
+        val ownerKey = NetworkProfiles.currentNetworkKey(context)
         prefs.edit {
             putString("byedpi_cmd_args", cmd)
             putString(KEY_APPLIED, cmd)
+            putString(NetworkProfiles.KEY_ARGS_OWNER_NET, ownerKey)
         }
         HistoryUtils(context).addCommand(cmd)
         NetworkHealth.invalidate()
@@ -693,12 +687,18 @@ object AutopilotManager {
         } catch (e: Exception) {
             Log.w(TAG, "Network id recording failed", e)
         }
-        // P15 (план v7.1 §2.1): профиль сети — ДО ротации; при применённом
-        // профиле ротация пропускается (W-R7: профиль — единственный источник
-        // рабочего пака). «Своя» стратегия пользователя не заменяется
-        // ни профилем, ни ротацией (правило W4) — проверка внутри.
+        // P15 (план v7.1 §2.1): профиль сети — ДО ротации. D4fix/1
+        // (решение пользователя по приёмке D-4): применённый профиль НЕ
+        // глушит ротацию — при включённой ротации и пуле профиля из двух
+        // и более стратегий на старте применяется очередная стратегия пула
+        // ([applyProfileRotation], порог max−1 зафиксирован при записи).
+        // «Своя» стратегия ЭТОЙ сети не заменяется ни профилем, ни
+        // ротацией (правило W4) — проверки внутри.
         try {
-            if (NetworkProfiles.applyForEngineStart(context)) return
+            if (NetworkProfiles.applyForEngineStart(context)) {
+                applyProfileRotation(context)
+                return
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Network profile apply failed", e)
         }
@@ -722,9 +722,49 @@ object AutopilotManager {
         prefs.edit {
             putString("byedpi_cmd_args", cmd)
             putString(KEY_APPLIED, cmd)
+            putString(NetworkProfiles.KEY_ARGS_OWNER_NET, NetworkProfiles.currentNetworkKey(context))
             putInt(KEY_ROTATION_INDEX, index + 1)
         }
         val sni = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
         Log.i(TAG, "Rotation: applied ${StrategyCodes.displayFor(cmd, sni)} (pool ${pool.size}, step $index)")
+    }
+
+    /**
+     * D4fix/1 (решение пользователя по приёмке D-4): ротация В СЕТИ С
+     * ПРОФИЛЕМ — «пусть применяются разные стратегии и ротация работает».
+     * Пул — [NetworkProfiles.Profile.pool], зафиксированный при записи
+     * профиля (стратегии с баллом не ниже максимума на 1 — как в W4);
+     * коды «№N»/A1..C10 разрешаются паками, «cN» — строками своего списка.
+     * Меньше двух строк в пуле — ротировать нечего (работает стратегия
+     * профиля). Счётчик шагов общий с ротацией W4 ([KEY_ROTATION_INDEX]).
+     */
+    private fun applyProfileRotation(context: Context) {
+        val prefs = context.getPreferences()
+        if (!prefs.getBoolean(KEY_ROTATION_ENABLED, DEFAULT_ROTATION_ENABLED)) return
+        if (!prefs.getCmdEnable()) return
+        try {
+            val key = NetworkProfiles.currentNetworkKey(context)
+            val profile = NetworkProfiles.loadAll(context)[key] ?: return
+            val pool = profile.pool.mapNotNull { NetworkProfiles.resolvePoolCommand(context, it) }
+                .filter { it.isNotBlank() }
+                .distinct()
+            if (pool.size < 2) return
+
+            val index = prefs.getInt(KEY_ROTATION_INDEX, 0)
+            val cmd = pool[index % pool.size]
+            prefs.edit {
+                putString("byedpi_cmd_args", cmd)
+                putString(NetworkProfiles.KEY_APPLIED, cmd)
+                putString(NetworkProfiles.KEY_ARGS_OWNER_NET, key)
+                putInt(KEY_ROTATION_INDEX, index + 1)
+            }
+            // строка активной стратегии сменилась — устаревшая проба сбрасывается
+            NetworkHealth.invalidate()
+            val sni = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
+            Log.i(TAG, "Rotation (profile pool): applied ${StrategyCodes.displayFor(cmd, sni)} " +
+                "(pool ${pool.size}, step $index)")
+        } catch (e: Exception) {
+            Log.w(TAG, "Profile rotation failed", e)
+        }
     }
 }

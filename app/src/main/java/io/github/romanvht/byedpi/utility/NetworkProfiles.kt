@@ -44,11 +44,19 @@ import java.util.Locale
  *
  * Чтение: на старте движка ([AutopilotManager.beforeEngineStart]) — профиль
  * текущего идентификатора (или дефолт) подставляет сохранённую стратегию и
- * тумблеры. Приоритеты (правило W4/спека §2.1):
- * 1) «своя» стратегия пользователя — НЕ заменяется ни профилем, ни ротацией;
- * 2) профиль сети — приоритет над ротацией (W-R7: профиль — единственный
- *    источник рабочего пака); при применённом профиле ротация пропускается;
- * 3) ротация W4 — прежнее поведение (сетей без профиля это не касается).
+ * тумблеры. Приоритеты (правило W4/спека §2.1; D4fix/1 — решения
+ * пользователя по приёмке D-4):
+ * 1) «своя» стратегия ЭТОЙ сети (ручной выбор/редактор, применённые здесь)
+ *    — не заменяется ни профилем, ни ротацией до смены сети;
+ * 2) стратегия, записанная ДРУГОЙ сетью, — заменяется профилем этой сети:
+ *    «профиль следует за сетью» (переключение Wi-Fi всегда загружает
+ *    профиль сети, в которую пришли);
+ * 3) профиль сети — приоритет над ротацией пака (W-R7), НО профиль не
+ *    глушит ротацию: если включена ротация и в пуле профиля больше одной
+ *    стратегии, на стартах движка применяется очередная стратегия пула
+ *    (пул зафиксирован при записи профиля: балл >= max−1 — решение
+ *    пользователя: «пусть применяются разные стратегии и ротация работает»);
+ * 4) ротация W4 — прежнее поведение для сетей без профиля.
  *
  * D-2 (план v7.2 §3): идентификация БЕЗ геолокации — ACCESS_FINE_LOCATION
  * убран из манифеста и не запрашивается НИКОГДА.
@@ -72,6 +80,14 @@ object NetworkProfiles {
 
     /** Маркер «стратегия применена профилем сети» (аналог KEY_APPLIED ротации). */
     const val KEY_APPLIED = "byedpi_profile_applied_args"
+
+    /**
+     * D4fix/1: владелец активной строки args — ключ сети, в которой она была
+     * установлена (профиль/автоподбор/ручной выбор). Пусто — владелец
+     * неизвестен (установки до обновления): такая строка считается строкой
+     * своей сети и профилем не заменяется до следующей записи владельца.
+     */
+    const val KEY_ARGS_OWNER_NET = "byedpi_args_owner_net"
 
     /** Момент последнего применения профиля (epoch ms) — баннер в главном окне. */
     const val KEY_NOTICE_AT = "byedpi_profile_notice_at"
@@ -465,6 +481,29 @@ object NetworkProfiles {
         }
     }
 
+    /**
+     * D4fix/1: строка пула ротации профиля → команда движка. Коды паков
+     * («№N» / A1..C10) — через [StrategyCodes.resolvePackCommand]; «cN» —
+     * N-я непустая строка СВОЕГО списка (так пишется пул прогона своего
+     * списка — [writeFromUserRun]). null — код не разрешается: строка
+     * пула пропускается.
+     */
+    fun resolvePoolCommand(context: Context, code: String): String? {
+        val trimmed = code.trim()
+        if (trimmed.isBlank()) return null
+        StrategyCodes.resolvePackCommand(trimmed)?.let { return it }
+        if (trimmed.length >= 2 && trimmed[0] == 'c') {
+            val number = trimmed.substring(1).toIntOrNull() ?: return null
+            if (number >= 1) {
+                val lines = context.getPreferences()
+                    .getStringNotNull(AutopilotManager.KEY_USER_COMMANDS_LIST, "")
+                    .lines().map { it.trim() }.filter { it.isNotEmpty() }
+                return lines.getOrNull(number - 1)
+            }
+        }
+        return null
+    }
+
     // ---------------- запись ----------------
 
     /**
@@ -705,6 +744,12 @@ object NetworkProfiles {
         return cmd
     }
 
+    /** D4fix/1: пометка «активная строка принадлежит этой сети». */
+    fun markArgsOwner(prefs: android.content.SharedPreferences, key: String) {
+        prefs.edit { putString(KEY_ARGS_OWNER_NET, key) }
+    }
+
+
     /**
      * Код → строка пака; своя строка — как есть. D-3: коды «№N» разрешаются
      * стандартным паком S, коды A1..C10 — прежним паком 30 (старые профили
@@ -720,36 +765,50 @@ object NetworkProfiles {
     /**
      * Хук рабочего старта движка (вызывается из
      * [AutopilotManager.beforeEngineStart] ДО ротации):
-     * профиль текущего SSID (или дефолт) подменяет автоподбор-строку
-     * и тумблеры. «Своя» стратегия пользователя и режим без командных
-     * настроек — профиль не применяется (false). Применённый профиль
-     * вытесняет ротацию на этом старте (W-R7).
+     * профиль текущего SSID (или дефолт) подменяет активную строку
+     * и тумблеры. D4fix/1 (решение пользователя по приёмке D-4,
+     * «профиль следует за сетью»): применяется, если активная строка —
+     * «машинная» (дефолт / автоподбор / профиль) ИЛИ её владелец — другая
+     * сеть (смена Wi-Fi). Строка, выбранная пользователем В ЭТОЙ сети
+     * (ручной выбор пикера/редактора), профилем не заменяется до смены
+     * сети. Режим без командных настроек — профиль не применяется (false).
+     *
+     * Применённый профиль вытесняет ротацию пака на этом старте (W-R7);
+     * ротация пула ПРОФИЛЯ выполняется отдельно
+     * ([AutopilotManager.applyProfileRotation]) — решение пользователя:
+     * профиль не глушит ротацию (пул профиля = балл >= max−1 при записи).
      */
     fun applyForEngineStart(context: Context): Boolean {
         val prefs = context.getPreferences()
         if (!prefs.getCmdEnable()) return false
+        val net = currentNetworkId(context)
+        val key = net?.key ?: DEFAULT_SSID
+        val profile = loadAll(context)[key] ?: return false
+
         val current = prefs.getCmdArgs()
         val autopilotApplied = prefs.getStringNotNull(AutopilotManager.KEY_APPLIED, "")
         val profileApplied = prefs.getStringNotNull(KEY_APPLIED, "")
-        val ownsCurrent = current == DEFAULT_CMD_ARGS || current == LEGACY_DEFAULT_CMD_ARGS ||
+        val machineOwned = current == DEFAULT_CMD_ARGS || current == LEGACY_DEFAULT_CMD_ARGS ||
             current == autopilotApplied || current == profileApplied
-        // «Своя» стратегия пользователя имеет приоритет над профилем (§2.1)
-        if (!ownsCurrent) return false
-
-        val net = currentNetworkId(context)
-        val profiles = loadAll(context)
-        val key = net?.key ?: DEFAULT_SSID
-        val profile = profiles[key] ?: return false
+        // D4fix/1: строка, записанная другой сетью, профилем этой сети
+        // заменяется; пустой владелец (установки до обновления) — строка
+        // считается своей сети (консервативно, без подмены до первой записи)
+        val owner = prefs.getStringNotNull(KEY_ARGS_OWNER_NET, "")
+        val argsForeign = owner.isNotBlank() && owner != key
+        // «Своя» стратегия ЭТОЙ сети не заменяется ни профилем, ни ротацией
+        if (!machineOwned && !argsForeign) return false
 
         val cmd = applyToPrefs(context, profile) ?: return false
         prefs.edit {
             putString(KEY_APPLIED, cmd)
+            putString(KEY_ARGS_OWNER_NET, key)
             putLong(KEY_NOTICE_AT, System.currentTimeMillis())
             putString(KEY_NOTICE_SSID, key)
         }
         Log.i(TAG, "Network profile applied on engine start: " +
             "net='${displayName(context, key)}' (method=${net?.method ?: METHOD_DEFAULT}), " +
-            "strategy=${profile.strategy}")
+            "strategy=${profile.strategy}" +
+            (if (argsForeign && !machineOwned) " (строка другой сети заменена профилем)" else ""))
         return true
     }
 
@@ -760,6 +819,7 @@ object NetworkProfiles {
         val prefs = context.getPreferences()
         prefs.edit {
             putString(KEY_APPLIED, cmd)
+            putString(KEY_ARGS_OWNER_NET, currentNetworkKey(context))
             putLong(KEY_NOTICE_AT, System.currentTimeMillis())
             putString(KEY_NOTICE_SSID, ssid)
         }

@@ -29,6 +29,7 @@ import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
 import io.github.romanvht.byedpi.utility.HistoryUtils
+import io.github.romanvht.byedpi.utility.NetworkProfiles
 import io.github.romanvht.byedpi.utility.ScanBudget
 import io.github.romanvht.byedpi.utility.getStringNotNull
 import io.github.romanvht.byedpi.utility.getPreferences
@@ -187,7 +188,12 @@ class TestActivity : BaseActivity() {
     private fun addToHistory(command: String) {
         if (isTesting) return
 
-        prefs.edit(commit = true) { putString("byedpi_cmd_args", command) }
+        // D4fix/1: строка принадлежит сети, в которой применена
+        // (см. NetworkProfiles.KEY_ARGS_OWNER_NET)
+        prefs.edit(commit = true) {
+            putString("byedpi_cmd_args", command)
+            putString(NetworkProfiles.KEY_ARGS_OWNER_NET, NetworkProfiles.currentNetworkKey(this@TestActivity))
+        }
         lifecycleScope.launch(Dispatchers.IO) {
             cmdHistoryUtils.addCommand(command)
 

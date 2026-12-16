@@ -16,6 +16,7 @@ import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.receiver.ServiceActionReceiver
 import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.appStatus
+import io.github.romanvht.byedpi.utility.NetworkProfiles
 import io.github.romanvht.byedpi.utility.getCmdArgs
 import io.github.romanvht.byedpi.utility.getPreferences
 import io.github.romanvht.byedpi.utility.mode
@@ -119,7 +120,14 @@ class ToggleActivity : Activity() {
     private fun updateStrategy(strategy: String?): Boolean {
         val current = prefs.getCmdArgs()
         if (strategy != null && strategy != current) {
-            prefs.edit(commit = true) { putString("byedpi_cmd_args", strategy) }
+            // D4fix/1: строка принадлежит сети, в которой применена
+            prefs.edit(commit = true) {
+                putString("byedpi_cmd_args", strategy)
+                putString(
+                    NetworkProfiles.KEY_ARGS_OWNER_NET,
+                    NetworkProfiles.currentNetworkKey(this@ToggleActivity),
+                )
+            }
             // U2: в лог не попадает сырая строка стратегии
             Log.i(TAG, "Strategy updated: ${StrategyCodes.displayFor(strategy)}")
             return true

@@ -949,7 +949,14 @@ class MainActivity : BaseActivity() {
     }
 
     private fun applyStrategy(commandText: String) {
-        getPreferences().edit { putString("byedpi_cmd_args", commandText) }
+        // D4fix/1: строка принадлежит сети, в которой пользователь выбрал её,
+        // — при смене Wi-Fi профиль новой сети её заменит, в этой сети она
+        // не затрагивается ни профилем, ни ротацией
+        val ownerKey = NetworkProfiles.currentNetworkKey(this)
+        getPreferences().edit {
+            putString("byedpi_cmd_args", commandText)
+            putString(NetworkProfiles.KEY_ARGS_OWNER_NET, ownerKey)
+        }
 
         updateStrategyButton()
 
