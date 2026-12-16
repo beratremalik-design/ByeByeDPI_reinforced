@@ -103,6 +103,9 @@ class MainActivity : BaseActivity() {
             }
         }
 
+    /** D4fix/3: отложенная перерисовка баннера в конце минутного окна. */
+    private var bannerWindowRunnable: Runnable? = null
+
     private val logsRegister = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
         ::handleLogsFileResult
@@ -537,11 +540,27 @@ class MainActivity : BaseActivity() {
             try {
                 val result = NetworkHealth.run(this@MainActivity, allowTemporaryEngine = true)
                 if (result != null) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        getString(R.string.health_check_result, result.passCount, result.total),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    // D4fix/3: вердикт ручной пробы — тост с той же формулировкой,
+                    // что у баннера (вне минутного окна баннер не поднимается,
+                    // но результат проверки пользователь должен увидеть)
+                    val message = when (result.verdict) {
+                        NetworkHealth.Verdict.BLOCKED -> getString(
+                            R.string.health_banner_blocked, result.passCount, result.total,
+                        )
+                        NetworkHealth.Verdict.STALE_PROFILE ->
+                            if (result.staleCause == NetworkHealth.StaleCause.RTT) getString(
+                                R.string.health_banner_stale_rtt,
+                                result.medianRtt, result.baseline.roundToInt(),
+                            )
+                            else getString(
+                                R.string.health_banner_stale_critical,
+                                result.passCount, result.total,
+                            )
+                        NetworkHealth.Verdict.HEALTHY -> getString(
+                            R.string.health_check_result, result.passCount, result.total,
+                        )
+                    }
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Health probe failed", e)
@@ -550,28 +569,34 @@ class MainActivity : BaseActivity() {
     }
 
     /**
-     * P15/P16: баннер здоровья сети. Приоритеты: (1) вердикт пробы
-     * (≥2 отказа — «ТСПУ перенастроено», ниже порога профиля — «профиль
-     * устарел»), (2) короткое уведомление P15 «профиль применён».
-     * Молчание (проба здорова и уведомления нет) — баннер скрыт.
+     * P15/P16/D4fix/3: баннер здоровья сети. Решение пользователя по
+     * приёмке D-4: вердикт пробы (BLOCKED/STALE) поднимает баннер ТОЛЬКО
+     * В ТЕЧЕНИЕ МИНУТЫ после включения движка ([NetworkHealth.withinStartupWindow])
+     * — баннер больше не мигает по каждой одиночной пробе и не становится
+     * «маяком»: автоматическая проба — одна на старт движка, вне окна
+     * молчание (ручная проба информирует тостом с той же формулировкой).
+     * Приоритеты: (1) проба в процессе, (2) вердикт в окне, (3) короткое
+     * уведомление P15 «профиль применён». Молчание — баннер скрыт.
      */
     private fun updateHealthBanner() {
         val health = NetworkHealth.state.value
         val engineRunning = appStatus.first == AppStatus.Running
         val notice = NetworkProfiles.freshNotice(this)
+        // D4fix/3: окно баннера — минута после включения движка
+        val verdictInWindow = engineRunning && NetworkHealth.withinStartupWindow()
 
         when {
             health.running && engineRunning -> {
                 binding.healthBannerCard.visibility = View.VISIBLE
                 binding.healthBannerText.text = getString(R.string.health_banner_probing)
             }
-            engineRunning && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.BLOCKED -> {
+            verdictInWindow && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.BLOCKED -> {
                 binding.healthBannerCard.visibility = View.VISIBLE
                 binding.healthBannerText.text = getString(
                     R.string.health_banner_blocked, health.passCount, health.total,
                 )
             }
-            engineRunning && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.STALE_PROFILE -> {
+            verdictInWindow && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.STALE_PROFILE -> {
                 binding.healthBannerCard.visibility = View.VISIBLE
                 // D-4 (§4.2): у STALE две причины — разные тексты баннера:
                 // (а) отказ критичного узла пробы, (б) RTT >= 3× базы профиля
@@ -593,11 +618,28 @@ class MainActivity : BaseActivity() {
             }
             else -> binding.healthBannerCard.visibility = View.GONE
         }
+
+        // D4fix/3: перерисовка в конце минутного окна — вердикт-баннер
+        // исчезает сам (баннер показывается «в течение минуты»)
+        bannerWindowRunnable?.let { binding.healthBannerCard.removeCallbacks(it) }
+        if (verdictInWindow &&
+            (health.verdict == NetworkHealth.Verdict.BLOCKED ||
+                health.verdict == NetworkHealth.Verdict.STALE_PROFILE)
+        ) {
+            val rerun = Runnable { updateHealthBanner() }
+            bannerWindowRunnable = rerun
+            binding.healthBannerCard.postDelayed(
+                rerun,
+                NetworkHealth.startupWindowRemainingMs() + 500,
+            )
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         unregisterReceiver(receiver)
+        bannerWindowRunnable?.let { binding.healthBannerCard.removeCallbacks(it) }
+        bannerWindowRunnable = null
     }
 
     override fun onRequestPermissionsResult(
