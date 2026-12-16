@@ -420,6 +420,11 @@
     <string name="np_banner_applied">Đã áp dụng hồ sơ mạng: %1$s</string>
     <string name="main_status_profile_applied">Đã kết nối - hồ sơ %1$s</string>
     <string name="main_status_profile_none">Đã kết nối - chưa có hồ sơ</string>
+    <string name="profile_prompt_rescan">Đã tìm thấy người thắng mới %1$s cho mạng "%2$s". Cập nhật hồ sơ của mạng này?</string>
+    <string name="profile_prompt_manual">Chiến lược hồ sơ của mạng "%1$s" đã đổi thành %2$s. Cập nhật cài đặt hồ sơ?</string>
+    <string name="profile_prompt_yes">Cập nhật hồ sơ</string>
+    <string name="profile_prompt_no">Không</string>
+    <string name="profile_prompt_updated">Hồ sơ mạng đã được cập nhật</string>
     <string name="np_default_short">mặc định</string>
     <string name="main_filesdir_check_failed">Bộ nhớ trong của ứng dụng không ghi được (%1$s) — hồ sơ mạng và kết quả kiểm thử sẽ không được lưu.</string>
     <string name="diag_network_method">Mạng (nhận diện)</string>

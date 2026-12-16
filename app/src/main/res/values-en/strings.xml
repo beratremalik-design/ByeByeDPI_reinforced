@@ -434,6 +434,11 @@
     <string name="np_banner_applied">Network profile applied: %1$s</string>
     <string name="main_status_profile_applied">Connected - profile %1$s</string>
     <string name="main_status_profile_none">Connected - no profile yet</string>
+    <string name="profile_prompt_rescan">A new winner %1$s has been found for network "%2$s". Update this network\'s profile?</string>
+    <string name="profile_prompt_manual">The profile strategy of network "%1$s" has been changed to %2$s. Update the profile settings?</string>
+    <string name="profile_prompt_yes">Update profile</string>
+    <string name="profile_prompt_no">No</string>
+    <string name="profile_prompt_updated">Network profile updated</string>
     <string name="np_default_short">default</string>
     <string name="main_filesdir_check_failed">App internal storage is not writable (%1$s) — network profiles and test results will not be saved.</string>
     <string name="diag_network_method">Network (identification)</string>

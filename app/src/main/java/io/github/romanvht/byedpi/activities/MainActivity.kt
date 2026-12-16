@@ -312,7 +312,12 @@ class MainActivity : BaseActivity() {
                     DiagnosticsService.state.collect { updateTestBanner() }
                 }
                 launch {
-                    TestService.state.collect { updateTestBanner() }
+                    TestService.state.collect {
+                        updateTestBanner()
+                        // D4fix/2: скан завершился — могла появиться карточка
+                        // «обновить профиль?» (показывается и в живом окне)
+                        updateProfilePrompt()
+                    }
                 }
                 launch {
                     // P16: баннер здоровья сети — проба при старте движка
@@ -338,6 +343,12 @@ class MainActivity : BaseActivity() {
 
         // P15/P16: тап по баннеру здоровья — повторная проба сети
         binding.healthBannerCard.setOnClickListener { runHealthProbe() }
+
+        // D4fix/2: карточка «обновить профиль сети?» — кнопки Да/Нет.
+        // «Да» — перезаписать профиль (победитель скана / ручной выбор);
+        // «Нет» — профиль остаётся прежним, карточка исчезает.
+        binding.profilePromptYes.setOnClickListener { confirmProfilePrompt() }
+        binding.profilePromptNo.setOnClickListener { declineProfilePrompt() }
 
         // D-2 (§3.3): тап по строке статуса/профиля — экран «Профили сетей»
         binding.statusText.setOnClickListener {
@@ -427,6 +438,7 @@ class MainActivity : BaseActivity() {
         updateStrategyButton()
         updateTestBanner()
         updateHealthBanner()
+        updateProfilePrompt()
         maybeOfferNetworkNaming()
     }
 
@@ -960,6 +972,24 @@ class MainActivity : BaseActivity() {
 
         updateStrategyButton()
 
+        // D4fix/2 (решение пользователя): ручной выбор стратегии в сети,
+        // у которой есть профиль, — карточка в ГЛАВНОМ ОКНЕ «стратегия
+        // профиля сети изменена: обновить настройки профиля?»
+        if (NetworkProfiles.hasProfile(this, ownerKey)) {
+            ProfilePrompts.offer(
+                this,
+                ProfilePrompts.Pending(
+                    kind = ProfilePrompts.KIND_MANUAL,
+                    netKey = ownerKey,
+                    netName = NetworkProfiles.displayName(this, ownerKey),
+                    strategyLabel = StrategyCodes.displayFor(commandText, testSni()),
+                    createdAt = System.currentTimeMillis(),
+                    command = commandText,
+                ),
+            )
+        }
+        updateProfilePrompt()
+
         if (appStatus.first == AppStatus.Running) {
             val mode = getPreferences().mode()
             if (mode == Mode.VPN && VpnService.prepare(this) != null) {
@@ -969,6 +999,57 @@ class MainActivity : BaseActivity() {
             ServiceManager.restart(this, mode)
             Toast.makeText(this, R.string.service_restart, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /**
+     * D4fix/2: карточка «обновить профиль сети?» в главном окне —
+     * появляется при запросе ([ProfilePrompts.pendingFor] текущей сети)
+     * и исчезает после ответа или смене сети. Читается при каждом
+     * обновлении состояния окна (resumed/скан/ручной выбор).
+     */
+    private fun updateProfilePrompt() {
+        val netKey = NetworkProfiles.currentNetworkKey(this)
+        val pending = ProfilePrompts.pendingFor(this, netKey)
+        if (pending == null) {
+            binding.profilePromptCard.visibility = View.GONE
+            return
+        }
+        binding.profilePromptText.text = when (pending.kind) {
+            ProfilePrompts.KIND_RESCAN -> getString(
+                R.string.profile_prompt_rescan, pending.strategyLabel, pending.netName,
+            )
+            else -> getString(
+                R.string.profile_prompt_manual, pending.netName, pending.strategyLabel,
+            )
+        }
+        binding.profilePromptCard.visibility = View.VISIBLE
+    }
+
+    /** D4fix/2: «Да» — перезаписать профиль подтверждённым результатом. */
+    private fun confirmProfilePrompt() {
+        val netKey = NetworkProfiles.currentNetworkKey(this)
+        val pending = ProfilePrompts.pendingFor(this, netKey) ?: return
+        ProfilePrompts.confirm(this, pending)
+        Toast.makeText(this, R.string.profile_prompt_updated, Toast.LENGTH_SHORT).show()
+        updateProfilePrompt()
+        updateStrategyButton()
+        // RTT-база победителя — пробой на живом движке с уже применённой
+        // стратегией (D-4 §4.2); неудачная проба базу не трогает
+        lifecycleScope.launch {
+            try {
+                NetworkProfiles.updateRttBaseline(
+                    this@MainActivity, NetworkHealth.runBaselineProbe(this@MainActivity),
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Baseline probe after confirmation failed", e)
+            }
+        }
+    }
+
+    /** D4fix/2: «Нет» — профиль остаётся прежним, карточка исчезает. */
+    private fun declineProfilePrompt() {
+        ProfilePrompts.clear(this)
+        updateProfilePrompt()
     }
 
     private fun requestBatteryOptimization() {

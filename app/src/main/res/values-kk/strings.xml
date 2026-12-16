@@ -419,6 +419,11 @@
     <string name="np_banner_applied">Желі профилі қолданылды: %1$s</string>
     <string name="main_status_profile_applied">Қосылды - профиль %1$s</string>
     <string name="main_status_profile_none">Қосылды - профиль жасалмады</string>
+    <string name="profile_prompt_rescan">"%2$s" желісі үшін жаңа жеңімпаз табылды: %1$s. Осы желінің профилін жаңарту керек пе?</string>
+    <string name="profile_prompt_manual">"%1$s" желісі профилінің стратегиясы %2$s болып өзгертілді. Профиль параметрлерін жаңарту керек пе?</string>
+    <string name="profile_prompt_yes">Профильді жаңарту</string>
+    <string name="profile_prompt_no">Жоқ</string>
+    <string name="profile_prompt_updated">Желі профилі жаңартылды</string>
     <string name="np_default_short">әдепкі</string>
     <string name="main_filesdir_check_failed">Қолданбаның ішкі жадына жазу мүмкін емес (%1$s) — желі профилдері мен тест нәтижелері сақталмайды.</string>
     <string name="diag_network_method">Желі (анықтау)</string>

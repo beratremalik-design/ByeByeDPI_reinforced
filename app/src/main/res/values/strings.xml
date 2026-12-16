@@ -434,6 +434,11 @@
     <string name="np_banner_applied">Профиль сети применён: %1$s</string>
     <string name="main_status_profile_applied">Подключено - профиль %1$s</string>
     <string name="main_status_profile_none">Подключено - профиль не создан</string>
+    <string name="profile_prompt_rescan">Найден новый победитель %1$s для сети «%2$s». Обновить профиль этой сети?</string>
+    <string name="profile_prompt_manual">Стратегия профиля сети «%1$s» изменена на %2$s. Обновить настройки профиля?</string>
+    <string name="profile_prompt_yes">Обновить профиль</string>
+    <string name="profile_prompt_no">Нет</string>
+    <string name="profile_prompt_updated">Профиль сети обновлён</string>
     <string name="np_default_short">по умолчанию</string>
     <string name="main_filesdir_check_failed">Внутренняя память приложения недоступна для записи (%1$s) — профили сетей и результаты тестов не сохранятся.</string>
     <string name="diag_network_method">Сеть (идентификация)</string>

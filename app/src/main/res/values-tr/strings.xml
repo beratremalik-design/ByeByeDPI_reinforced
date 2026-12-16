@@ -419,6 +419,11 @@
     <string name="np_banner_applied">Ağ profili uygulandı: %1$s</string>
     <string name="main_status_profile_applied">Bağlandı - profil %1$s</string>
     <string name="main_status_profile_none">Bağlandı - profil oluşturulmadı</string>
+    <string name="profile_prompt_rescan">"%2$s" ağı için yeni bir kazanan bulundu: %1$s. Bu ağın profili güncellensin mi?</string>
+    <string name="profile_prompt_manual">"%1$s" ağının profil stratejisi %2$s olarak değiştirildi. Profil ayarları güncellensin mi?</string>
+    <string name="profile_prompt_yes">Profili güncelle</string>
+    <string name="profile_prompt_no">Hayır</string>
+    <string name="profile_prompt_updated">Ağ profili güncellendi</string>
     <string name="np_default_short">varsayılan</string>
     <string name="main_filesdir_check_failed">Uygulamanın dahili depolamasına yazılamıyor (%1$s) — ağ profilleri ve test sonuçları kaydedilmeyecek.</string>
     <string name="diag_network_method">Ağ (kimlik belirleme)</string>

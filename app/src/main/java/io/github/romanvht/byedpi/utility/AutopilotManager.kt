@@ -355,6 +355,12 @@ object AutopilotManager {
     /** Завершение прогона пака: сохранить состояние и применить лучшую. */
     private suspend fun onPackRunCompleted(context: Context, results: List<StrategyResult>) {
         val prefs = context.getPreferences()
+        // D4fix/2 (решение пользователя): был ли профиль сети ДО этого
+        // прогона — определяет судьбу результата: без профиля он пишется
+        // сразу (создание профиля), с профилем — только после «Да» в
+        // карточке главного окна.
+        val netKey = NetworkProfiles.currentNetworkKey(context)
+        val hadProfile = NetworkProfiles.hasProfile(context, netKey)
         // W4 (п.2): баллы всех стратегий последнего прогона — источник
         // динамического пула ротации; не тестировавшиеся — с баллом −1.
         val scores = List(DefaultStrategyPack.PACK.size) { index ->
@@ -375,12 +381,15 @@ object AutopilotManager {
                 dns_system = NetworkProfiles.describeSystemDns(context),
             ))
             // D-2 (план v7.2 §3.2): «молчаливых отказов нет» — прогон без
-            // кандидата всё равно оставляет в сети профиль-снимок текущих
-            // настроек (метаданные автоподбора не затираются).
-            try {
-                NetworkProfiles.writeSnapshotFromCurrent(context)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to save network profile snapshot", e)
+            // кандидата оставляет в сети профиль-снимок текущих настроек.
+            // D4fix/2: ТОЛЬКО если профиля не было — сеть с профилем не
+            // меняет его без подтверждения (в т. ч. снимком).
+            if (!hadProfile) {
+                try {
+                    NetworkProfiles.writeSnapshotFromCurrent(context)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to save network profile snapshot", e)
+                }
             }
             // W5 (п.4): полный контур завершается даже без кандидата —
             // иначе флаг «подключить после прогона» зависнет до следующего запуска
@@ -404,27 +413,47 @@ object AutopilotManager {
                 DefaultStrategyPack.PACK[best], context.getPreferences(),
             ),
         ))
-        apply(context, best)
-        // P15: результат автоподбора сохраняется в профиль текущей сети
-        // (plan v7.1 §2.1): повторный подбор перезаписывает. youtubei —
-        // суммарные проходы по прогону (для строки профиля и P16).
+        // D4fix/2: победитель применяется ВСЕГДА (и поверх ручного выбора)
+        apply(context, best, force = true)
         try {
             val (ytPasses, ytAttempts) = youtubeiTotals(results)
-            NetworkProfiles.writeFromAutotune(
-                context, best, poolIndices, scores, ytPasses, ytAttempts,
-                probeCache = probeCacheNodes(results.getOrNull(best)),
-            )
+            val probeCache = probeCacheNodes(results.getOrNull(best))
+            val existing = NetworkProfiles.loadAll(context)[netKey]
+            if (!hadProfile || existing?.strategy == StrategyCodes.codeFor(best)) {
+                // Создание профиля (или победитель совпал со стратегией
+                // профиля — профиль обновляется без вопроса): RTT-база —
+                // пробой сразу после автоподбора (D-4, §4.2).
+                NetworkProfiles.writeFromAutotune(
+                    context, best, poolIndices, scores, ytPasses, ytAttempts,
+                    probeCache = probeCache,
+                )
+                try {
+                    NetworkProfiles.updateRttBaseline(context, NetworkHealth.runBaselineProbe(context))
+                } catch (e: Exception) {
+                    Log.w(TAG, "Baseline probe failed", e)
+                }
+            } else {
+                // D4fix/2 (решение пользователя): профиль существует, победитель
+                // ДРУГОЙ — вопрос «обновить профиль?» карточкой В ГЛАВНОМ ОКНЕ
+                // (не в строке уведомлений). «Да» — записать победителя и базу;
+                // «Нет» — профиль остаётся. RTT-база снимается при подтверждении
+                // на живом движке с уже применённым победителем.
+                ProfilePrompts.offer(context, ProfilePrompts.Pending(
+                    kind = ProfilePrompts.KIND_RESCAN,
+                    netKey = netKey,
+                    netName = NetworkProfiles.displayName(context, netKey),
+                    strategyLabel = StrategyCodes.codeFor(best),
+                    createdAt = System.currentTimeMillis(),
+                    bestIndex = best,
+                    poolIndices = poolIndices,
+                    scores = scores,
+                    ytPasses = ytPasses,
+                    ytAttempts = ytAttempts,
+                    probeCache = probeCache,
+                ))
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save network profile", e)
-        }
-        // D-4 (§4.2, решение пользователя 2026-12-16): RTT-база профиля —
-        // проба «Здоровья v2» СРАЗУ после автоподбора (на временном движке
-        // с уже применённой стратегией-победителем). Неудачная проба базу
-        // не затирает. Движок ещё не включён: connectAfterRun — ниже.
-        try {
-            NetworkProfiles.updateRttBaseline(context, NetworkHealth.runBaselineProbe(context))
-        } catch (e: Exception) {
-            Log.w(TAG, "Baseline probe failed", e)
         }
         // W5 (п.4): прогон, запущенный кнопкой/настройкой, заканчивается
         // включением движка — полная автоматизация
@@ -444,6 +473,9 @@ object AutopilotManager {
      */
     private suspend fun onUserRunCompleted(context: Context, results: List<StrategyResult>) {
         val prefs = context.getPreferences()
+        // D4fix/2: профиль до прогона — как у пака (см. onPackRunCompleted)
+        val netKey = NetworkProfiles.currentNetworkKey(context)
+        val hadProfile = NetworkProfiles.hasProfile(context, netKey)
         val scores = List(results.size) { index ->
             results[index].takeIf { it.isCompleted && it.totalRequests > 0 }?.successCount ?: -1
         }
@@ -463,10 +495,13 @@ object AutopilotManager {
                 source = TestService.SOURCE_USER,
                 dns_system = NetworkProfiles.describeSystemDns(context),
             ))
-            try {
-                NetworkProfiles.writeSnapshotFromCurrent(context)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to save network profile snapshot", e)
+            // D4fix/2: снимок — только когда профиля не было
+            if (!hadProfile) {
+                try {
+                    NetworkProfiles.writeSnapshotFromCurrent(context)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to save network profile snapshot", e)
+                }
             }
             if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
                 prefs.edit { putBoolean(KEY_CONNECT_AFTER, false) }
@@ -487,23 +522,41 @@ object AutopilotManager {
             dns_system = NetworkProfiles.describeSystemDns(context),
             fake_sni = NetworkProfiles.fakeSniFor(results[best].command, context.getPreferences()),
         ))
-        applyCommand(context, results[best].command)
-        // P15/D-2: профиль сети — и для своей строки (strategy_custom = true)
+        // D4fix/2: победитель применяется ВСЕГДА (и поверх ручного выбора)
+        applyCommand(context, results[best].command, force = true)
         try {
             val (ytPasses, ytAttempts) = youtubeiTotals(results)
-            NetworkProfiles.writeFromUserRun(
-                context, results, scores, best, ytPasses, ytAttempts,
-                probeCache = probeCacheNodes(results.getOrNull(best)),
-            )
+            val probeCache = probeCacheNodes(results.getOrNull(best))
+            val existing = NetworkProfiles.loadAll(context)[netKey]
+            if (!hadProfile || existing?.strategy == results[best].command) {
+                NetworkProfiles.writeFromUserRun(
+                    context, results, scores, best, ytPasses, ytAttempts,
+                    probeCache = probeCache,
+                )
+                // D-4 (§4.2): RTT-база — проба сразу после автоподбора
+                try {
+                    NetworkProfiles.updateRttBaseline(context, NetworkHealth.runBaselineProbe(context))
+                } catch (e: Exception) {
+                    Log.w(TAG, "Baseline probe failed", e)
+                }
+            } else {
+                // D4fix/2: профиль существует, победитель ДРУГОЙ — карточка
+                // главного окна «обновить профиль?» (как у пака)
+                ProfilePrompts.offer(context, ProfilePrompts.Pending(
+                    kind = ProfilePrompts.KIND_RESCAN,
+                    netKey = netKey,
+                    netName = NetworkProfiles.displayName(context, netKey),
+                    strategyLabel = StrategyCodes.displayFor(results[best].command),
+                    createdAt = System.currentTimeMillis(),
+                    scores = scores,
+                    ytPasses = ytPasses,
+                    ytAttempts = ytAttempts,
+                    probeCache = probeCache,
+                    command = results[best].command,
+                ))
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save network profile", e)
-        }
-        // D-4 (§4.2): RTT-база профиля — проба сразу после автоподбора
-        // (как у пака: движок ещё не включён, connectAfterRun — ниже).
-        try {
-            NetworkProfiles.updateRttBaseline(context, NetworkHealth.runBaselineProbe(context))
-        } catch (e: Exception) {
-            Log.w(TAG, "Baseline probe failed", e)
         }
         if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
             prefs.edit { putBoolean(KEY_CONNECT_AFTER, false) }
@@ -589,23 +642,30 @@ object AutopilotManager {
     }
 
     /**
-     * Применение стратегии пака: молча — только если сейчас стоит дефолт
-     * или прошлая строка автоподбора/профиля; иначе — уведомление с кнопкой.
+     * Применение стратегии пака. D4fix/2 (решение пользователя по приёмке
+     * D-4): по завершении скана победитель применяется ВСЕГДА —
+     * вручную выбранная ранее стратегия заменяется (вопроса «Применить
+     * Позже» больше нет; уточнение профиля сети — отдельная карточка).
      */
-    fun apply(context: Context, index: Int) {
+    fun apply(context: Context, index: Int, force: Boolean = false) {
         val cmd = DefaultStrategyPack.PACK.getOrNull(index) ?: return
-        applyCommand(context, cmd, "standard strategy ${StrategyCodes.codeFor(index)}")
+        applyCommand(context, cmd, "standard strategy ${StrategyCodes.codeFor(index)}", force)
     }
 
     /**
-     * D-2: применение строки-победителя (пак или свой список) — те же
-     * правила молчи/уведомления, что и у пака. Строка помечается как
-     * автоподбор-строка ([KEY_APPLIED]) и владельцем-сетью
+     * D-2: применение строки-победителя (пак или свой список). Строка
+     * помечается как автоподбор-строка ([KEY_APPLIED]) и владельцем-сетью
      * ([NetworkProfiles.KEY_ARGS_OWNER_NET], D4fix/1) — профиль этой сети
-     * и ротация признают её своей. Ротация и профиль в дальнейшем
-     * признают её своей.
+     * и ротация признают её своей.
+     *
+     * D4fix/2 (решение пользователя по приёмке D-4): [force] = true для
+     * строки-победителя завершившегося скана — применяется даже поверх
+     * вручную выбранной стратегии (пересканирование обновляет активную
+     * стратегию). Уведомление-предложение «Применить Позже» УБРАНО:
+     * остаётся запись в логе (принять решение можно по карточке профиля
+     * или повторным сканом).
      */
-    fun applyCommand(context: Context, cmd: String, label: String = "user strategy") {
+    fun applyCommand(context: Context, cmd: String, label: String = "user strategy", force: Boolean = false) {
         val prefs = context.getPreferences()
         val current = prefs.getCmdArgs()
         val previousApplied = prefs.getStringNotNull(KEY_APPLIED, "")
@@ -614,16 +674,16 @@ object AutopilotManager {
         // (пак 30, A1 — тихая миграция обновившихся установок), прошлая
         // строка автоподбора и строка, применённая ПРОФИЛЕМ сети на старте
         // движка, — они молча заменяются строкой-победителем нового прогона.
-        // Проверка синхронна с beforeEngineStart (те же источники). Раньше
-        // профиль-применённая строка (например, A2 из старого подбора пака)
-        // считалась «ничейной»: победитель нового прогона уходил только в
-        // уведомление-предложение, а движок автоподключался с устаревшей
-        // строкой профиля — симптом «по завершении автоподбора включилась
-        // стратегия из старого тестирования».
-        val canSilentlyApply = current == DEFAULT_CMD_ARGS || current == LEGACY_DEFAULT_CMD_ARGS ||
+        // Проверка синхронна с beforeEngineStart (те же источники).
+        val canSilentlyApply = force || current == DEFAULT_CMD_ARGS ||
+            current == LEGACY_DEFAULT_CMD_ARGS ||
             current == previousApplied || current == profileApplied
 
-        if (prefs.getCmdEnable() && canSilentlyApply) {
+        if (!prefs.getCmdEnable()) {
+            Log.i(TAG, "Autopilot has $label: cmd mode is off — not applied")
+            return
+        }
+        if (canSilentlyApply) {
             // D4fix/1: строка-победитель принадлежит сети, в которой шёл скан
             val ownerKey = NetworkProfiles.currentNetworkKey(context)
             prefs.edit {
@@ -636,11 +696,13 @@ object AutopilotManager {
             // «Здоровья сети» (от прежней стратегии) сбрасывается, баннер
             // показывается только по свежей пробе.
             NetworkHealth.invalidate()
-            Log.i(TAG, "Autopilot applied $label")
-        } else if (prefs.getCmdEnable()) {
-            Log.i(TAG, "Autopilot proposes $label: current args belong to user")
+            Log.i(TAG, "Autopilot applied $label" + if (force) " (scan winner)" else "")
         } else {
-            Log.i(TAG, "Autopilot has $label: cmd mode is off — not applied")
+            // D4fix/2: уведомление-предложение «Применить Позже» убрано
+            // (решение пользователя) — строка предлагается в логе только
+            // для диагностики; применить её можно повторным сканом или
+            // вручную. Тишина — прежняя стратегия остаётся активной.
+            Log.i(TAG, "Autopilot proposes $label: current args belong to user")
         }
     }
 
@@ -686,6 +748,19 @@ object AutopilotManager {
             NetworkProfiles.recordCurrentNetwork(context)
         } catch (e: Exception) {
             Log.w(TAG, "Network id recording failed", e)
+        }
+        // D4fix/2: ждёт решения карточки «обновить профиль?» — стартуем
+        // с уже применённой строкой (победитель последнего скана или
+        // ручной выбор): ни профиль, ни ротация на этом старте строку
+        // не подменяют. После «Да»/«Нет» карточки — обычный порядок.
+        try {
+            val netKey = NetworkProfiles.currentNetworkKey(context)
+            if (ProfilePrompts.hasPending(context, netKey)) {
+                Log.i(TAG, "Engine start with pending profile-update prompt — keeping current args")
+                return
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Pending prompt check failed", e)
         }
         // P15 (план v7.1 §2.1): профиль сети — ДО ротации. D4fix/1
         // (решение пользователя по приёмке D-4): применённый профиль НЕ

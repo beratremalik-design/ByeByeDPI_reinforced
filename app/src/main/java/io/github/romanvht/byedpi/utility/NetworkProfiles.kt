@@ -578,6 +578,38 @@ object NetworkProfiles {
     }
 
     /**
+     * D4fix/2 (решение пользователя по приёмке D-4): ручной выбор стратегии
+     * (пикер главного окна) в сети с профилем, подтверждённый «Да» в
+     * карточке главного окна — стратегия профиля заменяется выбранной,
+     * тем самым профиль обновляется. Метаданные автоподбора (дата/баллы),
+     * пул ротации и тумблеры профиля сохраняются прежними.
+     */
+    fun writeFromManualPick(context: Context, command: String) {
+        if (command.isBlank()) return
+        try {
+            val key = currentNetworkKey(context)
+            val profiles = loadAll(context)
+            val profile = profiles[key] ?: return
+            val prefs = context.getPreferences()
+            val packIndex = StrategyCodes.indexForCommand(
+                command, prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru"),
+            )
+            val strategy = packIndex?.let { StrategyCodes.codeFor(it) } ?: command
+            profiles[key] = profile.copy(
+                strategy = strategy,
+                strategy_custom = packIndex == null,
+                fake_sni = fakeSniFor(command, prefs),
+                saved_at = nowIso(),
+            )
+            saveAll(context, profiles)
+            Log.i(TAG, "Profile strategy updated manually: net='${displayName(context, key)}' " +
+                "-> $strategy")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to update profile from manual pick", e)
+        }
+    }
+
+    /**
      * Запись профиля по завершении автоподбора пака (результат
      * сохраняется при сети; повторный подбор перезаписывает).
      *
