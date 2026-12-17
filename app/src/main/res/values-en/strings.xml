@@ -460,6 +460,14 @@
     <string name="health_check_result">Network check: %1$d of %2$d domains respond</string>
     <string name="menu_check_health">Check network health</string>
 
+    <!-- D4fix/4: passive traffic monitor (event banner + summary notification) -->
+    <string name="traffic_channel">Traffic monitor</string>
+    <string name="traffic_summary_title">Traffic monitor</string>
+    <string name="traffic_summary_text">Median speed over 10 minutes of flow: %1$d KB/s</string>
+    <string name="traffic_summary_final">Median flow speed (final): %1$d KB/s</string>
+    <string name="traffic_banner_drop">Speed dropped: was %1$d KB/s, now %2$d KB/s — data delivery has degraded.</string>
+    <string name="traffic_banner_stall">Traffic has stopped. If you did not pause the download, the connection is probably blocked.</string>
+
     <!-- D-4/2: scan hygiene (plan v7.2 §6) -->
     <string name="scan_pauses_title">Pauses between scan strategies</string>
     <string name="scan_pauses_summary">3–10 s randomly between autopilot strategies; on by default (anti scan-ban)</string>

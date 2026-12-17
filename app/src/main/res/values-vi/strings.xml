@@ -446,6 +446,14 @@
     <string name="health_check_result">Kiểm tra mạng: %1$d/%2$d tên miền phản hồi</string>
     <string name="menu_check_health">Kiểm tra sức khỏe mạng</string>
 
+    <!-- D4fix/4: trình theo dõi lưu lượng thụ động (banner sự kiện + thông báo tóm tắt) -->
+    <string name="traffic_channel">Trình theo dõi lưu lượng</string>
+    <string name="traffic_summary_title">Trình theo dõi lưu lượng</string>
+    <string name="traffic_summary_text">Tốc độ trung vị của 10 phút luồng: %1$d KB/s</string>
+    <string name="traffic_summary_final">Tốc độ trung vị của luồng (kết quả): %1$d KB/s</string>
+    <string name="traffic_banner_drop">Tốc độ giảm: trước là %1$d KB/s, bây giờ %2$d KB/s — việc truyền dữ liệu xấu đi.</string>
+    <string name="traffic_banner_stall">Lưu lượng đã dừng. Nếu bạn không tạm dừng tải xuống, kết nối có thể bị chặn.</string>
+
     <!-- D-4/2: vệ sinh quét (kế hoạch v7.2 §6) -->
     <string name="scan_pauses_title">Tạm nghỉ giữa các chiến lược quét</string>
     <string name="scan_pauses_summary">Ngẫu nhiên 3–10 giây giữa các chiến lược tự động chọn; bật theo mặc định (chống cấm quét)</string>

@@ -445,6 +445,14 @@
     <string name="health_check_result">Желі тексеруі: %1$d/%2$d домен жауап береді</string>
     <string name="menu_check_health">Желі денсаулығын тексеру</string>
 
+    <!-- D4fix/4: пассивті трафик мониторы (оқиға баннері + хабарлама) -->
+    <string name="traffic_channel">Трафик мониторы</string>
+    <string name="traffic_summary_title">Трафик мониторы</string>
+    <string name="traffic_summary_text">Ағынның 10 минуттағы медиан жылдамдығы: %1$d КБ/с</string>
+    <string name="traffic_summary_final">Ағынның медиан жылдамдығы (қорытынды): %1$d КБ/с</string>
+    <string name="traffic_banner_drop">Жылдамдық төмендеді: бұрын %1$d КБ/с, қазір %2$d КБ/с — деректерді жеткізу нашарлады.</string>
+    <string name="traffic_banner_stall">Трафик тоқтады. Жүктеуді кідіртпеген болсаңыз — байланыс жабылған сияқты.</string>
+
     <!-- D-4/2: скан гигиенасы (жоспар v7.2 §6) -->
     <string name="scan_pauses_title">Скан стратегиялары арасындағы кідірістер</string>
     <string name="scan_pauses_summary">Автопікірд стратегиялары арасында кездейсоқ 3–10 с; әдепкі бойынша қосулы (скан-банға қарсы)</string>

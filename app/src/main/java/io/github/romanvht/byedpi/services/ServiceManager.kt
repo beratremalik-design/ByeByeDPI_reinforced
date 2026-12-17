@@ -11,8 +11,8 @@ import android.util.Log
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.*
 import io.github.romanvht.byedpi.utility.AutopilotManager
-import io.github.romanvht.byedpi.utility.NetworkHealth
 import io.github.romanvht.byedpi.utility.StrategyChaos
+import io.github.romanvht.byedpi.utility.TrafficMonitor
 import io.github.romanvht.byedpi.utility.createPauseNotification
 import io.github.romanvht.byedpi.utility.getPreferences
 import io.github.romanvht.byedpi.utility.registerNotificationChannel
@@ -176,8 +176,9 @@ object ServiceManager {
         session = current
         configure(current, app)
         publish(mode, AppStatus.Running, STARTED_BROADCAST)
-        // P16: отложенная мини-проба здоровья сети (4 домена) после старта
-        NetworkHealth.onEngineStarted(app)
+        // D4fix/4: пассивный монитор трафика вместо RTT-пробы (ноль
+        // пакетов в сеть — не «маяк» для ТСПУ)
+        TrafficMonitor.onEngineStarted(app)
         (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(PAUSE_NOTIFICATION_ID)
         monitor(current, launchService = true)
         try {
@@ -206,8 +207,8 @@ object ServiceManager {
                 retry.configuration.complete(
                     cfg.copy(args = StrategyChaos.stripKernelFlags(cfg.args)))
                 publish(mode, AppStatus.Running, STARTED_BROADCAST)
-                // P16: проба и после fallback-старта (реальный рабочий движок)
-                NetworkHealth.onEngineStarted(app)
+                // D4fix/4: монитор и после fallback-старта (реальный рабочий движок)
+                TrafficMonitor.onEngineStarted(app)
                 monitor(retry, launchService = true)
                 try {
                     if (configured?.isCompleted == false) {
@@ -322,6 +323,11 @@ object ServiceManager {
         current.engine.onStopping = null
         if (session === current) {
             session = null
+            // D4fix/4: стоп монитора трафика; досрочная сводка порции
+            // (≥ 3 мин активного трафика) — только при штатном стопе
+            application?.let {
+                TrafficMonitor.onEngineStopped(it, emitFinalSummary = !failed)
+            }
             publish(current.mode, AppStatus.Halted, if (failed) FAILED_BROADCAST else STOPPED_BROADCAST)
         }
         current.started.complete(false)

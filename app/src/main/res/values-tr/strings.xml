@@ -445,6 +445,14 @@
     <string name="health_check_result">Ağ kontrolü: %1$d/%2$d alan adı yanıt veriyor</string>
     <string name="menu_check_health">Ağ sağlığını kontrol et</string>
 
+    <!-- D4fix/4: pasif trafik izleyici (olay bannerı + özet bildirimi) -->
+    <string name="traffic_channel">Trafik izleyici</string>
+    <string name="traffic_summary_title">Trafik izleyici</string>
+    <string name="traffic_summary_text">10 dakikalık akışın medyan hızı: %1$d KB/s</string>
+    <string name="traffic_summary_final">Akışın medyan hızı (sonuç): %1$d KB/s</string>
+    <string name="traffic_banner_drop">Hız düştü: önce %1$d KB/s, şimdi %2$d KB/s — veri aktarımı kötüleşti.</string>
+    <string name="traffic_banner_stall">Trafik durdu. İndirmeyi duraklatmadıysanız bağlantı engellenmiş olabilir.</string>
+
     <!-- D-4/2: tarama hijyeni (plan v7.2 §6) -->
     <string name="scan_pauses_title">Tarama stratejileri arası duraklamalar</string>
     <string name="scan_pauses_summary">Otomatik seçim stratejileri arasında rastgele 3–10 sn; varsayılan olarak açık (tarama yasağına karşı)</string>

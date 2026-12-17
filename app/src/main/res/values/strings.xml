@@ -461,6 +461,14 @@
     <string name="health_check_result">Проверка сети: %1$d из %2$d доменов отвечают</string>
     <string name="menu_check_health">Проверить здоровье сети</string>
 
+    <!-- D4fix/4: пассивный монитор трафика (баннер событий + сводка в шторке) -->
+    <string name="traffic_channel">Монитор трафика</string>
+    <string name="traffic_summary_title">Монитор трафика</string>
+    <string name="traffic_summary_text">Медианная скорость за 10 минут потока: %1$d КБ/с</string>
+    <string name="traffic_summary_final">Медианная скорость потока (итог): %1$d КБ/с</string>
+    <string name="traffic_banner_drop">Скорость упала: было %1$d КБ/с, стало %2$d КБ/с — доставка данных ухудшилась.</string>
+    <string name="traffic_banner_stall">Трафик остановился. Если вы не ставили загрузку на паузу — похоже, соединение перекрыто.</string>
+
     <!-- D-4/2: гигиена скана (план v7.2 §6) -->
     <string name="scan_pauses_title">Паузы между стратегиями скана</string>
     <string name="scan_pauses_summary">3–10 с случайно между стратегиями автоподбора; по умолчанию включено (анти-скан-бан)</string>

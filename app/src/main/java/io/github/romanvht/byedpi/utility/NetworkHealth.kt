@@ -9,15 +9,11 @@ import io.github.romanvht.byedpi.services.DiagnosticsService
 import io.github.romanvht.byedpi.services.NativeEngine
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,22 +57,24 @@ import kotlin.math.roundToInt
  * - молчание = здоровье.
  *
  * D4fix/3 (решения пользователя по приёмке D-4):
- * - БАННЕР ЗДОРОВЬЯ показывается только В ТЕЧЕНИЕ МИНУТЫ после включения
- *   движка ([BANNER_WINDOW_MS], [withinStartupWindow]); вне окна вердикт
- *   автоматической пробы баннер не поднимает (ручная проба — в тосте).
- *   Мигание «по каждой одиночной пробе» исключено: автоматическая проба
- *   — одна на старт движка;
- * - АНТИ-«МАЯК» для ТСПУ: без всякой периодичности. Автоматическое
- *   обращение к доменам — ОДНА проба на старт движка (6–12 соединений
- *   с учётом ретрая, после прогрева 6 с); база после скана — три пробы
- *   с паузами ([runBaselineProbe]); остальное — только по явному
- *   действию пользователя;
  * - RTT-БАЗА: (1) после скана три пробы с паузой 5 с — первая (прогрев
  *   сети после скана; в логе D-4 база зафиксировалась завышенной —
  *   3279 мс при типичных 500–700) отбрасывается, база = медиана двух
  *   оставшихся ([runBaselineProbe]); (2) уточнение вниз: здоровая проба
  *   с медианой заметно ниже базы (>= 2×) переписывает базу меньшим
  *   значением, а при её отсутствии — создаёт (в [run]).
+ *
+ * D4fix/4 (решение пользователя 2026-12-18): АВТО-RTT-ПРОБА НА СТАРТЕ
+ * ДВИЖКА УДАЛЕНА ПОЛНОСТЬЮ — она попадала в фазу начальной буферизации
+ * видео (bufferbloat) и поднимала ложный баннер «большой пинг», когда
+ * видео шло нормально. Вместо неё — пассивный монитор скорости
+ * ([TrafficMonitor], ноль пакетов в сеть); баннер главного окна теперь
+ * показывает события монитора (DROP/STALL), а не RTT-вердикты. Окно
+ * «минута после старта движка» больше не нужно и удалено вместе с
+ * авто-пробой. Здесь остаётся ТОЛЬКО ручная диагностика: «Проверить
+ * здоровье сети» ([run], тост) и RTT-база после скана
+ * ([runBaselineProbe]); обращений к доменам без явного действия
+ * пользователя или после скана больше нет.
  *
  * Результаты пробы (домены, RTT) — строкой в шапки X2-отчётов
  * ([reportLine], план §4.1).
@@ -119,28 +117,14 @@ object NetworkHealth {
     /** Таймаут одного соединения пробы, с (прежний P16). */
     private const val PROBE_TIMEOUT_S = 5L
 
-    /** Прогрев движка перед пробой при старте: 4 с → 6 с (план §4.1). */
-    private const val START_DELAY_MS = 6_000L
-
     /** Прогрев временного движка ручной пробы: 600 мс → 1500 мс (§4.1). */
     private const val TEMP_ENGINE_WARMUP_MS = 1_500L
-
-    /**
-     * D4fix/3 (решение пользователя): окно баннера здоровья — минута
-     * после включения движка. Вердикт автоматической пробы поднимает
-     * баннер только в этом окне; после — тишина (и обращений к доменам
-     * больше нет — «не маяк» для ТСПУ).
-     */
-    const val BANNER_WINDOW_MS = 60_000L
 
     /** D4fix/3: база RTT после скана — число проб (первая отбрасывается). */
     private const val BASELINE_SAMPLES = 3
 
     /** D4fix/3: пауза между пробами базы, мс. */
     private const val BASELINE_SAMPLE_GAP_MS = 5_000L
-
-    /** D4fix/3: момент последнего включения движка (epoch ms; 0 — нет). */
-    private var engineStartedAt = 0L
 
     enum class Verdict { HEALTHY, BLOCKED, STALE_PROFILE }
 
@@ -177,57 +161,16 @@ object NetworkHealth {
     private val mutableState = MutableStateFlow(State())
     val state: StateFlow<State> = mutableState.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var scheduledJob: Job? = null
-
     /**
      * D-3 (сохраняется в D-4): сброс ПОСЛЕДНЕЙ пробы (вердикта и счёта).
      * Проба относится к конкретному запуску движка с конкретной стратегией;
-     * без сброса баннер показывал устаревший вердикт прежней стратегии.
-     * Вызывается: при старте движка и при смене активной строки
-     * автоподбором/уведомлением. До свежей пробы действует правило
-     * «молчание — здоровье».
+     * без сброса отчёты X2 показывали устаревший вердикт прежней стратегии.
+     * Вызывается: при смене активной строки автоподбором/уведомлением
+     * (D4fix/4: авто-пробы на старте движка больше нет — [TrafficMonitor]).
+     * До свежей пробы действует правило «молчание — здоровье».
      */
     fun invalidate() {
-        scheduledJob?.cancel()
         mutableState.value = State()
-    }
-
-    /**
-     * Крюк после успешного старта движка: сброс устаревшей пробы и
-     * отложенная тихая проба (задержка 6 с — план §4.1; попадает в окно
-     * баннера D4fix/3). Диагностические прогоны глушат её ([run] вернёт
-     * null — но сброс уже выполнен, старый вердикт не висит).
-     */
-    fun onEngineStarted(context: Context) {
-        val app = context.applicationContext
-        engineStartedAt = System.currentTimeMillis()
-        invalidate()
-        scheduledJob = scope.launch {
-            delay(START_DELAY_MS)
-            try {
-                run(app, allowTemporaryEngine = false)
-            } catch (e: Exception) {
-                Log.w(TAG, "Scheduled health probe failed", e)
-            }
-        }
-    }
-
-    /**
-     * D4fix/3: верно ли окно баннера — минута после включения движка.
-     * false — вердикт автоматической пробы баннер не поднимает
-     * (ручная проба по-прежнему информирует тостом).
-     */
-    fun withinStartupWindow(): Boolean {
-        if (engineStartedAt <= 0) return false
-        return System.currentTimeMillis() - engineStartedAt <= BANNER_WINDOW_MS
-    }
-
-    /** D4fix/3: сколько осталось до конца окна баннера (мс; 0 — окно закрыто). */
-    fun startupWindowRemainingMs(): Long {
-        if (engineStartedAt <= 0) return 0
-        val remaining = BANNER_WINDOW_MS - (System.currentTimeMillis() - engineStartedAt)
-        return if (remaining > 0) remaining else 0
     }
 
     /**

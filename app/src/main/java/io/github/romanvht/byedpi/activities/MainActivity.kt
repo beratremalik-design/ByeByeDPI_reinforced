@@ -323,9 +323,9 @@ class MainActivity : BaseActivity() {
                     }
                 }
                 launch {
-                    // P16: баннер здоровья сети — проба при старте движка
-                    // и по кнопке; молчание = здоровье (баннер скрыт)
-                    NetworkHealth.state.collect { updateHealthBanner() }
+                    // D4fix/4: баннер событий пассивного монитора трафика
+                    // (DROP/STALL); молчание = всё в порядке (баннер скрыт)
+                    TrafficMonitor.state.collect { updateHealthBanner() }
                 }
             }
         }
@@ -569,48 +569,36 @@ class MainActivity : BaseActivity() {
     }
 
     /**
-     * P15/P16/D4fix/3: баннер здоровья сети. Решение пользователя по
-     * приёмке D-4: вердикт пробы (BLOCKED/STALE) поднимает баннер ТОЛЬКО
-     * В ТЕЧЕНИЕ МИНУТЫ после включения движка ([NetworkHealth.withinStartupWindow])
-     * — баннер больше не мигает по каждой одиночной пробе и не становится
-     * «маяком»: автоматическая проба — одна на старт движка, вне окна
-     * молчание (ручная проба информирует тостом с той же формулировкой).
-     * Приоритеты: (1) проба в процессе, (2) вердикт в окне, (3) короткое
-     * уведомление P15 «профиль применён». Молчание — баннер скрыт.
+     * P15/D4fix/4: баннер главного окна. Решение пользователя
+     * 2026-12-18: уведомления должны быть видны НА ГЛАВНОМ ОКНЕ, а не
+     * только в свёрнутой шторке. Авто-RTT-проба удалена (D4fix/4);
+     * баннер показывает события пассивного монитора трафика
+     * ([TrafficMonitor]): DROP — устойчивое падение скорости
+     * относительно базы, STALL — остановка трафика при живом спросе
+     * (нейтральная формулировка: пауза видео пассивно неотличима от
+     * блокировки). Баннер живёт [TrafficMonitor.EVENT_BANNER_MS] и
+     * исчезает сам; в [TrafficMonitor] максимум 1 событие на эпизод
+     * потока. Ниже приоритетом — короткое уведомление P15 «профиль
+     * применён». Молчание — баннер скрыт.
      */
     private fun updateHealthBanner() {
-        val health = NetworkHealth.state.value
+        val traffic = TrafficMonitor.state.value
         val engineRunning = appStatus.first == AppStatus.Running
         val notice = NetworkProfiles.freshNotice(this)
-        // D4fix/3: окно баннера — минута после включения движка
-        val verdictInWindow = engineRunning && NetworkHealth.withinStartupWindow()
+        val eventFresh = engineRunning && traffic.event != TrafficMonitor.Event.NONE &&
+            System.currentTimeMillis() - traffic.eventAt <= TrafficMonitor.EVENT_BANNER_MS
 
         when {
-            health.running && engineRunning -> {
-                binding.healthBannerCard.visibility = View.VISIBLE
-                binding.healthBannerText.text = getString(R.string.health_banner_probing)
-            }
-            verdictInWindow && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.BLOCKED -> {
+            eventFresh && traffic.event == TrafficMonitor.Event.DROP -> {
                 binding.healthBannerCard.visibility = View.VISIBLE
                 binding.healthBannerText.text = getString(
-                    R.string.health_banner_blocked, health.passCount, health.total,
+                    R.string.traffic_banner_drop,
+                    traffic.eventWasKbps, traffic.eventNowKbps,
                 )
             }
-            verdictInWindow && health.checkedAt > 0 && health.verdict == NetworkHealth.Verdict.STALE_PROFILE -> {
+            eventFresh && traffic.event == TrafficMonitor.Event.STALL -> {
                 binding.healthBannerCard.visibility = View.VISIBLE
-                // D-4 (§4.2): у STALE две причины — разные тексты баннера:
-                // (а) отказ критичного узла пробы, (б) RTT >= 3× базы профиля
-                binding.healthBannerText.text = if (health.staleCause == NetworkHealth.StaleCause.RTT) {
-                    getString(
-                        R.string.health_banner_stale_rtt,
-                        health.medianRtt, health.baseline.roundToInt(),
-                    )
-                } else {
-                    getString(
-                        R.string.health_banner_stale_critical,
-                        health.passCount, health.total,
-                    )
-                }
+                binding.healthBannerText.text = getString(R.string.traffic_banner_stall)
             }
             notice != null -> {
                 binding.healthBannerCard.visibility = View.VISIBLE
@@ -619,19 +607,14 @@ class MainActivity : BaseActivity() {
             else -> binding.healthBannerCard.visibility = View.GONE
         }
 
-        // D4fix/3: перерисовка в конце минутного окна — вердикт-баннер
-        // исчезает сам (баннер показывается «в течение минуты»)
+        // D4fix/4: баннер-событие исчезает сам по истечении 30 с
         bannerWindowRunnable?.let { binding.healthBannerCard.removeCallbacks(it) }
-        if (verdictInWindow &&
-            (health.verdict == NetworkHealth.Verdict.BLOCKED ||
-                health.verdict == NetworkHealth.Verdict.STALE_PROFILE)
-        ) {
+        if (eventFresh) {
             val rerun = Runnable { updateHealthBanner() }
             bannerWindowRunnable = rerun
-            binding.healthBannerCard.postDelayed(
-                rerun,
-                NetworkHealth.startupWindowRemainingMs() + 500,
-            )
+            val remaining = traffic.eventAt + TrafficMonitor.EVENT_BANNER_MS + 500 -
+                System.currentTimeMillis()
+            if (remaining > 0) binding.healthBannerCard.postDelayed(rerun, remaining)
         }
     }
 
