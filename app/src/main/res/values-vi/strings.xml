@@ -435,15 +435,6 @@
     <string name="np_name_hint">Ví dụ Asus_55</string>
     <string name="np_later">Để sau</string>
     <string name="health_banner_title">Sức khỏe mạng</string>
-    <string name="health_banner_probing">Đang kiểm tra sức khỏe mạng…</string>
-    <string name="health_banner_blocked">Có vẻ TSPU đã cấu hình lại cho mạng này (chiến lược không vượt qua): %1$d/%2$d tên miền phản hồi. Chạy tự động chọn.</string>
-    <string name="health_banner_stale_rtt">Hồ sơ mạng đã cũ: thời gian phản hồi đã tăng so với cơ sở (%1$d ms so với %2$d ms). Chạy tự động chọn.</string>
-    <string name="health_banner_stale_critical">Hồ sơ mạng đã cũ (kết quả thử %1$d/%2$d: nút quan trọng không phản hồi). Chạy tự động chọn.</string>
-    <string name="diag_health_last">Sức khỏe (lần thử gần nhất %1$s)</string>
-    <string name="diag_health_failweight">trọng số lỗi</string>
-    <string name="diag_health_median">trung vị RTT</string>
-    <string name="diag_health_baseline">cơ sở</string>
-    <string name="health_check_result">Kiểm tra mạng: %1$d/%2$d tên miền phản hồi</string>
     <string name="menu_check_health">Kiểm tra sức khỏe mạng</string>
 
     <!-- D4fix/4: trình theo dõi lưu lượng thụ động (banner sự kiện + thông báo tóm tắt) -->
@@ -453,6 +444,15 @@
     <string name="traffic_summary_final">Tốc độ trung vị của luồng (kết quả): %1$d KB/s</string>
     <string name="traffic_banner_drop">Tốc độ giảm: trước là %1$d KB/s, bây giờ %2$d KB/s — việc truyền dữ liệu xấu đi.</string>
     <string name="traffic_banner_stall">Lưu lượng đã dừng. Nếu bạn không tạm dừng tải xuống, kết nối có thể bị chặn.</string>
+
+    <!-- D4fix/5: menu "Kiểm tra sức khỏe mạng" — trung vị thụ động của
+         tốc độ vào (TrafficMonitor) -->
+    <string name="health_speed_flow">Luồng: %1$s</string>
+    <string name="health_speed_flow_partial">Luồng: %1$s / 10:00</string>
+    <string name="health_speed_progress_hint">Hãy tiếp tục dùng mạng chủ động (ví dụ xem video) — trung vị chỉ tính các giây có lưu lượng thực; tạm dừng không được tính.</string>
+    <string name="health_speed_median">Trung vị tốc độ vào: %1$d KB/s</string>
+    <string name="health_speed_current">Tốc độ hiện tại: %1$d KB/s</string>
+    <string name="health_speed_no_engine">Trình theo dõi tốc độ chạy cùng động cơ. Hãy khởi động động cơ — việc đo là thụ động, không gửi yêu cầu ra mạng.</string>
 
     <!-- D-4/2: vệ sinh quét (kế hoạch v7.2 §6) -->
     <string name="scan_pauses_title">Tạm nghỉ giữa các chiến lược quét</string>

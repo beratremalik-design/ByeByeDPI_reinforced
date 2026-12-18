@@ -31,8 +31,10 @@ import java.io.File
  * буферизации видео (bufferbloat): задержка в очередях закономерно
  * взлетает, через несколько секунд видео идёт нормально, а баннер
  * «большой пинг» уже поднят. Скорость под реальной нагрузкой — то,
- * что пользователь чувствует; RTT остаётся только в ручной проверке
- * ([NetworkHealth.run], «Проверить здоровье сети»).
+ * что пользователь чувствует. RTT как индикатор здоровья удалён
+ * ПОЛНОСТЬЮ (D4fix/5: и ручная проверка доменов тоже — меню «Проверить
+ * здоровье сети» теперь показывает медиану скорости за 10 минут потока;
+ * RTT-база после скана осталась только для автопилота).
  *
  * КАК РАБОТАЕТ (все параметры согласованы с пользователем):
  * - опрос 1 раз в секунду: дельта счётчиков ядра (/sys/class/net —
@@ -75,6 +77,13 @@ import java.io.File
  *   сводка, если в текущей порции ≥ 180 активных секунд;
  * - совет стратегии НЕ выдаётся — только данные (решение
  *   пользователя 2026-12-18);
+ * - МЕНЮ «Проверить здоровье сети» (D4fix/5, решение пользователя
+ *   2026-12-19): проверка доступности доменов удалена (пакеты в сеть,
+ *   «не то, что чувствует пользователь»); пункт меню и тап по баннеру
+ *   показывают ту же метрику, что и тихая сводка шторки: медиану
+ *   входящей скорости за последние 600 АКТИВНЫХ секунд ([flowWindow] —
+ *   окно живёт независимо от границ порций сводки) и текущую
+ *   скорость rolling10; данных меньше минуты — подсказка;
  * - стоимость: 1 чтение счётчика в секунду — микросекунды CPU,
  *   радиомодуль не будится, батарея не чувствует.
  */
@@ -118,6 +127,10 @@ object TrafficMonitor {
     /** Досрочная сводка при выключении движка: минимум активных секунд. */
     private const val BATCH_MIN_FINAL_S = 180
 
+    /** D4fix/5: минимум активных секунд окна, чтобы показывать медиану
+     * (меню «Проверить здоровье сети»): 1 минута потока. */
+    const val FLOW_MEDIAN_MIN_S = 60
+
     /** Время жизни баннера-события, мс. */
     const val EVENT_BANNER_MS = 30_000L
 
@@ -151,6 +164,10 @@ object TrafficMonitor {
         val batchesDone: Int = 0,
         /** Медиана последней выпущенной порции, КБ/с (0 — сводок не было). */
         val lastSummaryKbps: Int = 0,
+        /** D4fix/5: активных секунд потока в скользящем окне 10 минут (0..600). */
+        val flowWindowSeconds: Int = 0,
+        /** D4fix/5: медиана скорости за окно, КБ/с (0 — данных меньше минуты). */
+        val flowMedianKbps: Int = 0,
     )
 
     private val mutableState = MutableStateFlow(State())
@@ -172,6 +189,7 @@ object TrafficMonitor {
     private var stallRun = 0
     private var episodeBannerFired = false
     private val baseWindow = ArrayDeque<Int>()     // последние 60 активных rolling10
+    private val flowWindow = ArrayDeque<Int>()     // D4fix/5: последние 600 активных rolling10 (10 мин потока)
     private var batchSeconds = 0
     private val batchSamples = ArrayList<Int>()    // rolling10 активных секунд порции
     private var lastEvent = Event.NONE
@@ -221,6 +239,7 @@ object TrafficMonitor {
         lastRx = -1L
         speeds.clear()
         baseWindow.clear()
+        flowWindow.clear()
         batchSamples.clear()
         inEpisode = false
         warmingUp = false
@@ -280,6 +299,7 @@ object TrafficMonitor {
         }
 
         var baselineKbps = 0
+        var flowMedianKbps = 0
 
         if (inEpisode) {
             if (warmingUp) {
@@ -298,8 +318,15 @@ object TrafficMonitor {
                     batchSamples.add(curKbps)
                     baseWindow.addLast(curKbps)
                     while (baseWindow.size > BASELINE_WINDOW) baseWindow.removeFirst()
+                    // D4fix/5: окно «медиана за 10 активных минут» для меню
+                    // «Проверить здоровье сети»; живёт независимо от границ
+                    // порций сводки (порция сбрасывается — окно продолжает
+                    // накапливать).
+                    flowWindow.addLast(curKbps)
+                    while (flowWindow.size > BATCH_ACTIVE_S) flowWindow.removeFirst()
                 }
                 val baseline = if (baseWindow.size >= BASELINE_MATURE) medianOf(baseWindow) else 0
+                if (flowWindow.size >= FLOW_MEDIAN_MIN_S) flowMedianKbps = medianOf(flowWindow)
 
                 // DROP: устойчивое падение относительно базы (та же метрика
                 // rolling10 — «пила» буферизации не даёт ложных срабатываний).
@@ -369,6 +396,8 @@ object TrafficMonitor {
             batchActiveSeconds = batchSeconds,
             batchesDone = batchesDone,
             lastSummaryKbps = lastSummaryKbps,
+            flowWindowSeconds = flowWindow.size,
+            flowMedianKbps = flowMedianKbps,
         )
     }
 

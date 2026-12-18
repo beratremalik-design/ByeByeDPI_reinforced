@@ -692,10 +692,8 @@ object AutopilotManager {
                 putString(NetworkProfiles.KEY_ARGS_OWNER_NET, ownerKey)
             }
             HistoryUtils(context).addCommand(cmd)
-            // D-3: строка активной стратегии сменилась — устаревшая проба
-            // «Здоровья сети» (от прежней стратегии) сбрасывается, баннер
-            // показывается только по свежей пробе.
-            NetworkHealth.invalidate()
+            // D4fix/5: сброс «устаревшей пробы здоровья» (NetworkHealth.invalidate)
+            // больше не нужен — пробы доменов удалены.
             Log.i(TAG, "Autopilot applied $label" + if (force) " (scan winner)" else "")
         } else {
             // D4fix/2: уведомление-предложение «Применить Позже» убрано
@@ -721,7 +719,6 @@ object AutopilotManager {
             putString(NetworkProfiles.KEY_ARGS_OWNER_NET, ownerKey)
         }
         HistoryUtils(context).addCommand(cmd)
-        NetworkHealth.invalidate()
         val mode = prefs.mode()
         ServiceManager.handleAction(context, RESTART_ACTION, mode)
     }
@@ -833,8 +830,7 @@ object AutopilotManager {
                 putString(NetworkProfiles.KEY_ARGS_OWNER_NET, key)
                 putInt(KEY_ROTATION_INDEX, index + 1)
             }
-            // строка активной стратегии сменилась — устаревшая проба сбрасывается
-            NetworkHealth.invalidate()
+            // D4fix/5: сброс устаревшей пробы больше не нужен (пробы удалены)
             val sni = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
             Log.i(TAG, "Rotation (profile pool): applied ${StrategyCodes.displayFor(cmd, sni)} " +
                 "(pool ${pool.size}, step $index)")

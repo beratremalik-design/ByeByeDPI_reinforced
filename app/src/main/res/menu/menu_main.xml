@@ -4,7 +4,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:context=".activities.MainActivity">
 
-    <!-- P16: мини-проба здоровья сети (4 домена) по требованию -->
+    <!-- D4fix/5: здоровье сети = пассивная медиана входящей скорости
+         (TrafficMonitor) за 10 минут потока; проверка доменов удалена -->
     <item
         android:id="@+id/action_check_health"
         android:orderInCategory="1"

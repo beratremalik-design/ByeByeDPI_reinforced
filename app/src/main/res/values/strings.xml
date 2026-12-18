@@ -448,17 +448,9 @@
     <string name="np_name_dialog_title">Название сети</string>
     <string name="np_name_hint">Например, Asus_55</string>
     <string name="np_later">Не сейчас</string>
-    <!-- P16: детектор здоровья сети (план v7.1 §2.2) -->
+    <!-- P15: заголовок карточки баннера здоровья (D4fix/4/5:
+         события пассивного монитора скорости) -->
     <string name="health_banner_title">Здоровье сети</string>
-    <string name="health_banner_probing">Проверка здоровья сети…</string>
-    <string name="health_banner_blocked">Похоже, ТСПУ перенастроено для этой сети (стратегия не проходит): %1$d из %2$d доменов отвечают. Запустите автоподбор.</string>
-    <string name="health_banner_stale_rtt">Профиль сети устарел: время ответа выросло относительно базы (%1$d мс против %2$d мс). Запустите автоподбор.</string>
-    <string name="health_banner_stale_critical">Профиль сети устарел (проба %1$d/%2$d: критичный узел не отвечает). Запустите автоподбор.</string>
-    <string name="diag_health_last">Здоровье (последняя проба %1$s)</string>
-    <string name="diag_health_failweight">вес отказов</string>
-    <string name="diag_health_median">медиана RTT</string>
-    <string name="diag_health_baseline">база</string>
-    <string name="health_check_result">Проверка сети: %1$d из %2$d доменов отвечают</string>
     <string name="menu_check_health">Проверить здоровье сети</string>
 
     <!-- D4fix/4: пассивный монитор трафика (баннер событий + сводка в шторке) -->
@@ -468,6 +460,15 @@
     <string name="traffic_summary_final">Медианная скорость потока (итог): %1$d КБ/с</string>
     <string name="traffic_banner_drop">Скорость упала: было %1$d КБ/с, стало %2$d КБ/с — доставка данных ухудшилась.</string>
     <string name="traffic_banner_stall">Трафик остановился. Если вы не ставили загрузку на паузу — похоже, соединение перекрыто.</string>
+
+    <!-- D4fix/5: меню «Проверить здоровье сети» — пассивная медиана
+         входящей скорости (TrafficMonitor), решение пользователя 2026-12-19 -->
+    <string name="health_speed_flow">Поток: %1$s</string>
+    <string name="health_speed_flow_partial">Поток: %1$s из 10:00</string>
+    <string name="health_speed_progress_hint">Активно пользуйтесь сетью (например, смотрите видео) — медиана считается только по секундам реального трафика; паузы не учитываются.</string>
+    <string name="health_speed_median">Медиана входящей скорости: %1$d КБ/с</string>
+    <string name="health_speed_current">Текущая скорость: %1$d КБ/с</string>
+    <string name="health_speed_no_engine">Монитор скорости работает вместе с движком. Запустите движок — измерение пассивное, без запросов в сеть.</string>
 
     <!-- D-4/2: гигиена скана (план v7.2 §6) -->
     <string name="scan_pauses_title">Паузы между стратегиями скана</string>

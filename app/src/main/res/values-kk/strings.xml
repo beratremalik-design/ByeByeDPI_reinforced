@@ -434,15 +434,6 @@
     <string name="np_name_hint">Мысалы, Asus_55</string>
     <string name="np_later">Қазір емес</string>
     <string name="health_banner_title">Желі денсаулығы</string>
-    <string name="health_banner_probing">Желі денсаулығы тексерілуде…</string>
-    <string name="health_banner_blocked">Көрінеді, ТСПУ осы желі үшін қайта бапталды (стратегия өтпейді): %1$d/%2$d домен жауап береді. Автопікірді іске қосыңыз.</string>
-    <string name="health_banner_stale_rtt">Желі профилі ескірген: жауап уақыты базаға қарағанда өсті (%1$d мс, база %2$d мс). Автопікірді іске қосыңыз.</string>
-    <string name="health_banner_stale_critical">Желі профилі ескірген (сынақ %1$d/%2$d: маңызды түйін жауап бермейді). Автопікірді іске қосыңыз.</string>
-    <string name="diag_health_last">Денсаулық (соңғы сынақ %1$s)</string>
-    <string name="diag_health_failweight">қателер салмағы</string>
-    <string name="diag_health_median">RTT медианасы</string>
-    <string name="diag_health_baseline">базасы</string>
-    <string name="health_check_result">Желі тексеруі: %1$d/%2$d домен жауап береді</string>
     <string name="menu_check_health">Желі денсаулығын тексеру</string>
 
     <!-- D4fix/4: пассивті трафик мониторы (оқиға баннері + хабарлама) -->
@@ -452,6 +443,15 @@
     <string name="traffic_summary_final">Ағынның медиан жылдамдығы (қорытынды): %1$d КБ/с</string>
     <string name="traffic_banner_drop">Жылдамдық төмендеді: бұрын %1$d КБ/с, қазір %2$d КБ/с — деректерді жеткізу нашарлады.</string>
     <string name="traffic_banner_stall">Трафик тоқтады. Жүктеуді кідіртпеген болсаңыз — байланыс жабылған сияқты.</string>
+
+    <!-- D4fix/5: «Желі денсаулығын тексеру» мәзірі — кіріс жылдамдығының
+         пассивті медианасы (TrafficMonitor) -->
+    <string name="health_speed_flow">Ағын: %1$s</string>
+    <string name="health_speed_flow_partial">Ағын: %1$s / 10:00</string>
+    <string name="health_speed_progress_hint">Желіні белсенді пайдаланыңыз (мысалы, бейне көріңіз) — медиана нақты трафиктің секундамы ғана есептеледі; кідірістер ескерілмейді.</string>
+    <string name="health_speed_median">Кіріс жылдамдығының медианасы: %1$d КБ/с</string>
+    <string name="health_speed_current">Ағымдағы жылдамдық: %1$d КБ/с</string>
+    <string name="health_speed_no_engine">Жылдамдық мониторы қозғалтқышпен бірге жұмыс істейді. Қозғалтқышты іске қосыңыз — өлшеу пассивті, желіге сұраулар жіберілмейді.</string>
 
     <!-- D-4/2: скан гигиенасы (жоспар v7.2 §6) -->
     <string name="scan_pauses_title">Скан стратегиялары арасындағы кідірістер</string>

@@ -12,6 +12,7 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
@@ -48,7 +49,6 @@ import io.github.romanvht.byedpi.utility.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
-import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
 class MainActivity : BaseActivity() {
@@ -344,8 +344,9 @@ class MainActivity : BaseActivity() {
             if (appStatus.first != AppStatus.Running) this.start()
         }
 
-        // P15/P16: тап по баннеру здоровья — повторная проба сети
-        binding.healthBannerCard.setOnClickListener { runHealthProbe() }
+        // P15/D4fix/5: тап по баннеру здоровья — пассивная медиана скорости
+        // (тот же диалог, что и у пункта меню «Проверить здоровье сети»)
+        binding.healthBannerCard.setOnClickListener { showTrafficHealth() }
 
         // D4fix/2: карточка «обновить профиль сети?» — кнопки Да/Нет.
         // «Да» — перезаписать профиль (победитель скана / ручной выбор);
@@ -530,42 +531,37 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    /** Кнопка/тап: проба здоровья сети прямо сейчас (P16). */
-    private fun runHealthProbe() {
-        if (TestService.isRunning || DiagnosticsService.isRunning) {
-            Toast.makeText(this, R.string.test_unavailable, Toast.LENGTH_SHORT).show()
-            return
+    /**
+     * D4fix/5 (решение пользователя 2026-12-19): пункт меню «Проверить
+     * здоровье сети» и тап по баннеру здоровья — ПАССИВНОЕ измерение
+     * входящей скорости [TrafficMonitor]: медиана за последние 10
+     * активных минут потока (та же метрика, что у тихой сводки шторки;
+     * окно живёт независимо от границ порций сводки) + текущая скорость
+     * rolling10. Прежняя проверка доступности доменов
+     * (NetworkHealth.run) удалена: она отправляла пакеты в сеть
+     * (potential ТСПУ-маяк) и мерила не то, что чувствует пользователь.
+     * Данных меньше активной минуты ([TrafficMonitor.FLOW_MEDIAN_MIN_S]) —
+     * подсказка; монитор не работает — объяснение, что он живёт вместе
+     * с движком.
+     */
+    private fun showTrafficHealth() {
+        val traffic = TrafficMonitor.state.value
+        val flow = DateUtils.formatElapsedTime(traffic.flowWindowSeconds.toLong())
+        val message = when {
+            !traffic.monitoring -> getString(R.string.health_speed_no_engine)
+            traffic.flowWindowSeconds < TrafficMonitor.FLOW_MEDIAN_MIN_S ->
+                getString(R.string.health_speed_flow_partial, flow) +
+                    "\n\n" + getString(R.string.health_speed_progress_hint)
+            else ->
+                getString(R.string.health_speed_flow, flow) +
+                    "\n" + getString(R.string.health_speed_median, traffic.flowMedianKbps) +
+                    "\n" + getString(R.string.health_speed_current, traffic.currentKbps)
         }
-        lifecycleScope.launch {
-            try {
-                val result = NetworkHealth.run(this@MainActivity, allowTemporaryEngine = true)
-                if (result != null) {
-                    // D4fix/3: вердикт ручной пробы — тост с той же формулировкой,
-                    // что у баннера (вне минутного окна баннер не поднимается,
-                    // но результат проверки пользователь должен увидеть)
-                    val message = when (result.verdict) {
-                        NetworkHealth.Verdict.BLOCKED -> getString(
-                            R.string.health_banner_blocked, result.passCount, result.total,
-                        )
-                        NetworkHealth.Verdict.STALE_PROFILE ->
-                            if (result.staleCause == NetworkHealth.StaleCause.RTT) getString(
-                                R.string.health_banner_stale_rtt,
-                                result.medianRtt, result.baseline.roundToInt(),
-                            )
-                            else getString(
-                                R.string.health_banner_stale_critical,
-                                result.passCount, result.total,
-                            )
-                        NetworkHealth.Verdict.HEALTHY -> getString(
-                            R.string.health_check_result, result.passCount, result.total,
-                        )
-                    }
-                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Health probe failed", e)
-            }
-        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.menu_check_health)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     /**
@@ -645,7 +641,8 @@ class MainActivity : BaseActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_check_health -> {
-                runHealthProbe()
+                // D4fix/5: пассивная медиана скорости вместо пробы доменов
+                showTrafficHealth()
                 true
             }
 

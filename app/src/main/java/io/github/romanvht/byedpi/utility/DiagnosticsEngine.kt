@@ -166,11 +166,9 @@ object DiagnosticsEngine {
             "${app.getString(R.string.diag_filesdir_check)}: " +
                 StorageSelfCheck.describe(app)
         )
-        // D-4 (план §4.1): результаты последней пробы «Здоровья v2»
-        // (домены, RTT, вердикт) — строкой в шапку X2-отчёта; если проб
-        // ещё не было — строка не печатается. Во время самого теста проба
-        // не запускается (эталонный контур) — печатается последняя.
-        NetworkHealth.reportLine(app)?.let { sb.appendLine(it) }
+        // D4fix/5: строка «Здоровье (последняя проба)» в шапке X2-отчёта
+        // удалена вместе с пробой доменов — скорость сети теперь измеряет
+        // пассивный монитор ([TrafficMonitor]), проб в NetworkHealth больше нет.
         val provider = prefs.getStringNotNull("diagnostic_provider", "").trim()
         if (provider.isNotEmpty()) {
             sb.appendLine("${app.getString(R.string.diag_provider)}: $provider (${app.getString(R.string.diag_provider_manual)})")
@@ -318,10 +316,8 @@ object DiagnosticsEngine {
         // D-4/3 (план §5): полная DNS-метка в шапке полного пака
         // (ДОБАВЛЕНИЕ строки, методика та же — план §11)
         sb.appendLine("DNS: ${NetworkProfiles.describeSystemDns(app)}")
-        // D-4 (план §4.1): результаты последней пробы «Здоровья v2» —
-        // строкой в шапку полного пака (ДОБАВЛЕНИЕ строки, методика та
-        // же — план §11); проб ещё не было — строка не печатается.
-        NetworkHealth.reportLine(app)?.let { sb.appendLine(it) }
+        // D4fix/5: строка «Здоровье (последняя проба)» в шапке полного
+        // пака удалена вместе с пробой доменов (см. выше).
         val provider = prefs.getStringNotNull("diagnostic_provider", "").trim()
         if (provider.isNotEmpty()) {
             sb.appendLine("${app.getString(R.string.diag_provider)}: $provider (${app.getString(R.string.diag_provider_manual)})")
