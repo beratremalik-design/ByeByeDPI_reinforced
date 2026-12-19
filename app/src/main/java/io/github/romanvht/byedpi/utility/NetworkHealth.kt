@@ -1,6 +1,7 @@
 package io.github.romanvht.byedpi.utility
 
 import android.content.Context
+import android.os.PowerManager
 import android.util.Log
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.services.DiagnosticsService
@@ -42,8 +43,10 @@ import kotlinx.coroutines.withContext
  *
  * Проба узла: 1 соединение через движок + RTT (TCP+TLS+HTTP GET) +
  * ретрай 1 раз при отказе; прогрев временного движка 1500 мс; во время
- * TestService/DiagnosticsService и при активном/стартующем основном
- * движке ([ServiceManager.isEngineActive]) проба не запускается.
+ * TestService/DiagnosticsService, при активном/стартующем основном
+ * движке ([ServiceManager.isEngineActive]) и при выключенном экране
+ * (D-5/1fix2: под блокировкой/Doze таймеры пробы замирают) проба
+ * не запускается.
  */
 object NetworkHealth {
     private const val TAG = "NetworkHealth"
@@ -197,6 +200,14 @@ object NetworkHealth {
      *    .updateRttBaseline] ноль не записывает);
      *  - старт движка запросили ВО ВРЕМЯ пробы — [ServiceManager] гасит
      *    пробу [abortProbe] и ждёт её завершения до старта.
+     *  - экран выключен (устройство заблокировано, Doze) — проба НЕ
+     *    запускается вовсе (D-5/1fix2): таймеры корутин и сетевые таймауты
+     *    замирают под блокировкой, проба «растягивается» до разблокировки
+     *    и держит контур «connect after run» — лог 2026-12-19: скан
+     *    завершился под блокировкой, проба 10,5 минуты не сделала ни
+     *    одной выборки (sample 1 только на SCREEN_ON), включение движка
+     *    стояло за ней. База не пишется (0), включение движка идёт сразу.
+     *    Блокировка ПОСРЕДИ пробы гасит остаток пробы (см. тело пробы).
      *
      * @return медиана RTT (мс) или 0 — проба не удалась/не запускалась.
      */
@@ -204,6 +215,15 @@ object NetworkHealth {
         val app = context.applicationContext
         if (TestService.isRunning || DiagnosticsService.isRunning) return 0
         if (ServiceManager.isEngineActive(app)) return 0
+        // D-5/1fix2: под блокировкой/Doze проба замирает (таймеры корутин
+        // и сетевые таймауты не срабатывают до пробуждения CPU) и держит
+        // «connect after run» — см. KDoc выше. Не запускаем её вовсе:
+        // база не пишется ([NetworkProfiles.updateRttBaseline] ноль не
+        // записывает), автопилот сразу переходит к включению движка.
+        if (!screenInteractive(app)) {
+            Log.i(TAG, "Baseline probe skipped: screen off (device locked) — engine connect proceeds")
+            return 0
+        }
         var result = 0L
         probeRunning = true
         try {
@@ -228,12 +248,25 @@ object NetworkHealth {
         try {
             val (ip, port) = app.getPreferences().getProxyIpAndPort()
             val samples = mutableListOf<Long>()
+            // D-5/1fix2: проба прервана блокировкой посреди выборок — флаг
+            // объявлен ДО inner try, чтобы читаться после finally
+            // (остановка движка пробы)
+            var interrupted = false
             try {
                 engine = NativeEngine(app, Mode.Proxy, foreground = false)
                 engine.start(NativeEngine.configuration(app))
                 delay(TEMP_ENGINE_WARMUP_MS)
-                repeat(BASELINE_SAMPLES) { attempt ->
+                for (attempt in 0 until BASELINE_SAMPLES) {
                     if (samples.isNotEmpty()) delay(BASELINE_SAMPLE_GAP_MS)
+                    // D-5/1fix2: блокировка посреди пробы (~15-20 с) — те
+                    // же замирающие таймеры; остаток пробы гасим, база не
+                    // пишется (как при штатной отмене), движок пробы
+                    // остановится в finally ниже.
+                    if (!screenInteractive(app)) {
+                        Log.i(TAG, "Baseline probe interrupted: screen off mid-probe (device locked)")
+                        interrupted = true
+                        break
+                    }
                     val items = probe(app, ip, port.toInt())
                     val median = medianOf(items.filter { it.ok }.map { it.rttMs })
                     if (median > 0) samples.add(median)
@@ -250,6 +283,9 @@ object NetworkHealth {
                     }
                 }
             }
+            // Прервана блокировкой посреди пробы — база не пишется
+            // (0), как при штатной отмене [abortProbe]
+            if (interrupted) return 0
             val usable = if (samples.size >= 2) samples.drop(1) else samples
             return medianOf(usable)
         } catch (e: CancellationException) {
@@ -261,6 +297,10 @@ object NetworkHealth {
             return 0
         }
     }
+
+    /** D-5/1fix2: активен ли экран (устройство не заблокировано). */
+    private fun screenInteractive(context: Context): Boolean =
+        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
 
     private fun medianOf(values: List<Long>): Long {
         if (values.isEmpty()) return 0
