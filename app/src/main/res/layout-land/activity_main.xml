@@ -331,7 +331,7 @@
             android:layout_marginEnd="8dp">
 
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/editor_button"
+                android:id="@+id/modes_button"
                 android:layout_width="200dp"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
@@ -353,14 +353,14 @@
                         android:layout_width="32dp"
                         android:layout_height="32dp"
                         android:src="@drawable/ic_tune"
-                        android:contentDescription="@string/open_editor"
+                        android:contentDescription="@string/main_btn_modes"
                         app:tint="?attr/colorPrimary" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="@string/open_editor"
+                        android:text="@string/main_btn_modes"
                         android:textSize="14sp"
                         android:textColor="?android:textColorPrimary" />
 

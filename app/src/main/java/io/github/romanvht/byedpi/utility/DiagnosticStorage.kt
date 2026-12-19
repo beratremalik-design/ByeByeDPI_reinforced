@@ -73,6 +73,59 @@ object DiagnosticStorage {
         val openIntent: Intent?,
     )
 
+    /**
+     * D-5/1 (ОВ-4, план v7.3 §11): баллы последнего ЗАВЕРШЁННОГО полного
+     * прогона X2 (пак 30 ×2) — компактный структурированный снимок для
+     * карточки «Диагностический список» хаба «Режимы». Прежде баллы жили
+     * только в тексте отчёта, и структурированного источника не было.
+     * Запись делается в DiagnosticsEngine.runX2FullPack ПОСЛЕ нормального
+     * завершения (прерывание по «Стоп»/сбою снимок не обновляет).
+     * Строки паков НЕ хранятся — только коды A1..C10 (приватность U2b).
+     */
+    data class LastFullPackRun(
+        /** Код A1..C10 → лучший балл двух прогонов (максимум). */
+        val scores: Map<String, Int> = emptyMap(),
+        /** Размер чек-листа того же прогона — знаменатель оценки «X/Y». */
+        val total: Int = 0,
+        /** ISO-время завершения прогона (yyyy-MM-dd'T'HH:mm). */
+        val at: String = "",
+    )
+
+    private const val PREF_LAST_FULLPACK = "diagnostic_last_fullpack_v1"
+
+    private val gson = com.google.gson.Gson()
+
+    /** Сохранить снимок последнего полного прогона X2 (переписывает прежний). */
+    fun saveLastFullPackRun(context: Context, run: LastFullPackRun) {
+        try {
+            context.getPreferences().edit()
+                .putString(PREF_LAST_FULLPACK, gson.toJson(run))
+                .apply()
+            Log.i(TAG, "Last full pack run saved: strategies=${run.scores.size}, total=${run.total}")
+        } catch (e: Exception) {
+            Log.w(TAG, "saveLastFullPackRun failed", e)
+        }
+    }
+
+    /**
+     * Снимок последнего полного прогона X2; null — полная диагностика
+     * ещё не выполнялась (или снимок повреждён).
+     */
+    fun lastFullPackRun(context: Context): LastFullPackRun? {
+        val raw = try {
+            context.getPreferences().getString(PREF_LAST_FULLPACK, null)
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return try {
+            gson.fromJson(raw, LastFullPackRun::class.java)
+                ?.takeIf { it.scores.isNotEmpty() && it.total > 0 }
+        } catch (e: Exception) {
+            Log.w(TAG, "lastFullPackRun read failed", e)
+            null
+        }
+    }
+
     // ---------- базовая папка ----------
 
     fun pickedTreeUri(context: Context): Uri? {

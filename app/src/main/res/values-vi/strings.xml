@@ -468,4 +468,24 @@
 
     <!-- D-4/3: nhãn DNS và SNI giả (kế hoạch v7.2 §5) -->
     <string name="np_profile_sni">SNI: %1$s</string>
+
+    <!-- D-5/1: trung tâm “Chế độ” và thẻ danh sách (kế hoạch v7.3 §3/§9) -->
+    <string name="main_btn_modes">Chế độ</string>
+    <string name="modes_title">Chế độ lựa chọn</string>
+    <string name="modes_standard_title">Danh sách chuẩn</string>
+    <string name="modes_standard_desc">Danh sách mã hóa của nhà phát triển (22 chiến lược). Được tự động chọn dùng để tạo hồ sơ mạng. Có thể áp dụng thủ công các chiến lược đã kiểm thử.</string>
+    <string name="modes_diag_title">Danh sách chẩn đoán</string>
+    <string name="modes_diag_desc">Bộ chẩn đoán mã hóa (30 chiến lược, A1–C10). Chỉ dùng để chẩn đoán mạng; không dùng để vận hành.</string>
+    <string name="modes_cmd_title">Trình soạn thảo dòng lệnh</string>
+    <string name="modes_cmd_desc">Chỉnh sửa điểm chiến lược hiện tại. Mở trình soạn thảo từ Cài đặt.</string>
+    <string name="modes_standard_empty">Hãy chạy tự động chọn trong mạng này trước — điểm các chiến lược sẽ hiện ở đây</string>
+    <string name="modes_diag_empty">Chưa từng chạy chẩn đoán đầy đủ</string>
+    <string name="modes_diag_open">Mở chẩn đoán</string>
+    <string name="modes_score_pack">№%1$d_ %2$d/%3$d</string>
+    <string name="modes_score_diag">%1$s_ %2$d/%3$d</string>
+    <string name="modes_apply_confirm">Áp dụng chiến lược %1$s cho mạng này?</string>
+    <string name="modes_pack_meta">Phiên bản gói: %1$d · Số chiến lược: %2$d</string>
+    <string name="modes_current_mark">hiện tại</string>
+    <string name="modes_score_untested">№%1$d_ —</string>
+    <string name="modes_score_diag_untested">%1$s_ —</string>
 </resources>

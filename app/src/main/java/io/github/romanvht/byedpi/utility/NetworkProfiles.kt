@@ -146,6 +146,14 @@ object NetworkProfiles {
         val last_youtubei: String = "",
         /** Баллы последнего автоподбора: код → балл. */
         val scores_by_strategy: Map<String, Int> = emptyMap(),
+        /**
+         * D-5/1 (план v7.3 §3): totalRequests ТОГО ЖЕ прогона, из которого
+         * записан [scores_by_strategy] (знаменатель оценки «X/Y» в
+         * Стандартном списке; sites.size × requestsCount). 0 — данных нет
+         * (профиль старой версии — знаменатель берётся из текущего
+         * чек-листа).
+         */
+        val total_requests: Int = 0,
         /** Порог P16 «профиль устарел»: last_avg − 0.5. */
         val threshold_avg: Double = 0.0,
         /** ISO-дата последней записи профиля (любой источник). */
@@ -618,6 +626,7 @@ object NetworkProfiles {
      * @param poolIndices пул ротации W4 (индексы пака)
      * @param scores баллы всех стратегий последнего прогона
      * @param youtubeiPasses/Attempts проходы youtubei суммарно по прогону
+     * @param totalRequests D-5/1: totalRequests прогона (знаменатель оценок)
      */
     fun writeFromAutotune(
         context: Context,
@@ -628,6 +637,8 @@ object NetworkProfiles {
         youtubeiAttempts: Int,
         /** D-4: cache-узлы пробы здоровья — прошедшие у победителя (§4.1). */
         probeCache: List<String> = emptyList(),
+        /** D-5/1: totalRequests прогона-победителя (0 — нет данных). */
+        totalRequests: Int = 0,
     ) {
         if (bestIndex < 0 || bestIndex >= DefaultStrategyPack.PACK.size) return
         val prefs = context.getPreferences()
@@ -654,6 +665,7 @@ object NetworkProfiles {
             scores_by_strategy = scores.withIndex()
                 .filter { it.value >= 0 }
                 .associate { StrategyCodes.codeFor(it.index) to it.value },
+            total_requests = totalRequests,
             threshold_avg = if (avg > 0) Math.max(0.0, avg - 0.5) else 0.0,
             saved_at = now,
             id_method = net?.method ?: METHOD_DEFAULT,
@@ -689,6 +701,7 @@ object NetworkProfiles {
      * @param bestRow индекс лучшей строки (>0 — вызов только при найденном
      *   кандидате; прогон без кандидата пишет снимок —
      *   [writeSnapshotFromCurrent])
+     * @param totalRequests D-5/1: totalRequests прогона (знаменатель оценок)
      */
     fun writeFromUserRun(
         context: Context,
@@ -699,6 +712,8 @@ object NetworkProfiles {
         youtubeiAttempts: Int,
         /** D-4: cache-узлы пробы здоровья — прошедшие у победителя (§4.1). */
         probeCache: List<String> = emptyList(),
+        /** D-5/1: totalRequests прогона-победителя (0 — нет данных). */
+        totalRequests: Int = 0,
     ) {
         val winningCommand = results.getOrNull(bestRow)?.command ?: return
         if (winningCommand.isBlank()) return
@@ -729,6 +744,7 @@ object NetworkProfiles {
             scores_by_strategy = scores.withIndex()
                 .filter { it.value >= 0 }
                 .associate { "c${it.index + 1}" to it.value },
+            total_requests = totalRequests,
             threshold_avg = if (avg > 0) Math.max(0.0, avg - 0.5) else 0.0,
             saved_at = now,
             id_method = net?.method ?: METHOD_DEFAULT,

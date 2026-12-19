@@ -482,4 +482,24 @@
 
     <!-- D-4/3: DNS labels and fake-SNI (plan v7.2 §5) -->
     <string name="np_profile_sni">SNI: %1$s</string>
+
+    <!-- D-5/1: Modes hub and list cards (plan v7.3 §3/§9) -->
+    <string name="main_btn_modes">Modes</string>
+    <string name="modes_title">Selection modes</string>
+    <string name="modes_standard_title">Standard list</string>
+    <string name="modes_standard_desc">Encrypted developer list (22 strategies). Used by the autopilot to build the network profile. Tested strategies can be applied manually.</string>
+    <string name="modes_diag_title">Diagnostic list</string>
+    <string name="modes_diag_desc">Encrypted diagnostic set (30 strategies, A1–C10). For network diagnostics only; never used for operation.</string>
+    <string name="modes_cmd_title">Command-line editor</string>
+    <string name="modes_cmd_desc">Fine-tune the current strategy. Opens the editor from Settings.</string>
+    <string name="modes_standard_empty">Run the autopilot in this network first — strategy scores will appear here</string>
+    <string name="modes_diag_empty">Full diagnostics has not been run yet</string>
+    <string name="modes_diag_open">Open diagnostics</string>
+    <string name="modes_score_pack">№%1$d_ %2$d/%3$d</string>
+    <string name="modes_score_diag">%1$s_ %2$d/%3$d</string>
+    <string name="modes_apply_confirm">Apply strategy %1$s in this network?</string>
+    <string name="modes_pack_meta">Pack version: %1$d · Strategies: %2$d</string>
+    <string name="modes_current_mark">current</string>
+    <string name="modes_score_untested">№%1$d_ —</string>
+    <string name="modes_score_diag_untested">%1$s_ —</string>
 </resources>

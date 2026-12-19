@@ -467,4 +467,24 @@
 
     <!-- D-4/3: DNS etiketleri ve sahte-SNI (plan v7.2 §5) -->
     <string name="np_profile_sni">SNI: %1$s</string>
+
+    <!-- D-5/1: “Modlar” merkezi ve liste kartları (plan v7.3 §3/§9) -->
+    <string name="main_btn_modes">Modlar</string>
+    <string name="modes_title">Seçim modları</string>
+    <string name="modes_standard_title">Standart liste</string>
+    <string name="modes_standard_desc">Şifreli geliştirici listesi (22 strateji). Ağ profilini oluşturmak için otomatik seçim kullanılır. Test edilmiş stratejiler elle uygulanabilir.</string>
+    <string name="modes_diag_title">Tanı listesi</string>
+    <string name="modes_diag_desc">Şifreli tanı seti (30 strateji, A1–C10). Yalnızca ağ tanısı için; çalıştırma için uygulanmaz.</string>
+    <string name="modes_cmd_title">Komut satırı düzenleyici</string>
+    <string name="modes_cmd_desc">Geçerli stratejiyi noktasal düzenleme. Ayarlardan düzenleyiciyi açar.</string>
+    <string name="modes_standard_empty">Önce bu ağda otomatik seçimi çalıştırın — strateji puanları burada görünür</string>
+    <string name="modes_diag_empty">Tam tanı henüz yapılmadı</string>
+    <string name="modes_diag_open">Tanıyı aç</string>
+    <string name="modes_score_pack">№%1$d_ %2$d/%3$d</string>
+    <string name="modes_score_diag">%1$s_ %2$d/%3$d</string>
+    <string name="modes_apply_confirm">Bu ağda %1$s stratejisi uygulansın mı?</string>
+    <string name="modes_pack_meta">Paket sürümü: %1$d · Strateji: %2$d</string>
+    <string name="modes_current_mark">geçerli</string>
+    <string name="modes_score_untested">№%1$d_ —</string>
+    <string name="modes_score_diag_untested">%1$s_ —</string>
 </resources>

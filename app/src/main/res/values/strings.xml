@@ -484,4 +484,24 @@
 
     <!-- D-4/3: DNS-метки и фейк-SNI (план v7.2 §5) -->
     <string name="np_profile_sni">SNI: %1$s</string>
+
+    <!-- D-5/1: хаб «Режимы» + карточки списков (план v7.3 §3/§9) -->
+    <string name="main_btn_modes">Режимы</string>
+    <string name="modes_title">Режимы подбора</string>
+    <string name="modes_standard_title">Стандартный список</string>
+    <string name="modes_standard_desc">Зашифрованный список разработчика (22 стратегии). Используется автоподбором для создания профиля сети. Тестированные стратегии можно применить вручную.</string>
+    <string name="modes_diag_title">Диагностический список</string>
+    <string name="modes_diag_desc">Зашифрованный диагностический набор (30 стратегий, A1–C10). Только для диагностики сети; для работы не применяется.</string>
+    <string name="modes_cmd_title">Редактор командной строки</string>
+    <string name="modes_cmd_desc">Точечная правка текущей стратегии. Открывает редактор из настроек.</string>
+    <string name="modes_standard_empty">Сначала выполните автоподбор в этой сети — появятся оценки стратегий</string>
+    <string name="modes_diag_empty">Полная диагностика ещё не выполнялась</string>
+    <string name="modes_diag_open">Открыть диагностику</string>
+    <string name="modes_score_pack">№%1$d_ %2$d/%3$d</string>
+    <string name="modes_score_diag">%1$s_ %2$d/%3$d</string>
+    <string name="modes_apply_confirm">Применить стратегию %1$s в этой сети?</string>
+    <string name="modes_pack_meta">Версия пака: %1$d · Стратегий: %2$d</string>
+    <string name="modes_current_mark">текущая</string>
+    <string name="modes_score_untested">№%1$d_ —</string>
+    <string name="modes_score_diag_untested">%1$s_ —</string>
 </resources>

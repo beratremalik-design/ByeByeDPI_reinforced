@@ -245,17 +245,11 @@ class MainActivity : BaseActivity() {
             startActivity(intent)
         }
 
-        binding.editorButton.setOnClickListener {
-            val useCmdSettings = getPreferences().getCmdEnable()
-
-            if (!useCmdSettings && appStatus.first == AppStatus.Running) {
-                Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-
-            val intent = Intent(this, SettingsActivity::class.java)
-            intent.putExtra("open_fragment", if (useCmdSettings) "cmd" else "ui")
-            startActivity(intent)
+        binding.modesButton.setOnClickListener {
+            // D-5/1 (план v7.3 §3): «Режимы» вместо «Редактор» — единая точка
+            // входа в раздел подбора (хаб). «Редактор командной строки»
+            // доступен из хаба и из настроек, как и прежде.
+            startActivity(Intent(this, ModesActivity::class.java))
         }
 
         binding.testProxyButton.setOnClickListener {
@@ -781,7 +775,7 @@ class MainActivity : BaseActivity() {
         binding.strategyButtonText.setTextColor(text)
 
         listOf(
-            binding.editorButton,
+            binding.modesButton,
             binding.settingsButton,
             binding.testProxyButton,
             binding.domainListsButton,

@@ -467,4 +467,24 @@
 
     <!-- D-4/3: DNS белгілері және фейк-SNI (жоспар v7.2 §5) -->
     <string name="np_profile_sni">SNI: %1$s</string>
+
+    <!-- D-5/1: «Режимдер» хабы және тізім карточкалары (жоспар v7.3 §3/§9) -->
+    <string name="main_btn_modes">Режимдер</string>
+    <string name="modes_title">Іріктеу режимдері</string>
+    <string name="modes_standard_title">Стандартты тізім</string>
+    <string name="modes_standard_desc">Әзірлеушінің шифрланған тізімі (22 стратегия). Желі профилін жасау үшін авто таңдау қолданады. Тесттен өткен стратегияларды қолмен қолдануға болады.</string>
+    <string name="modes_diag_title">Диагностикалық тізім</string>
+    <string name="modes_diag_desc">Шифрланған диагностикалық жиын (30 стратегия, A1–C10). Тек желі диагностикасы үшін; жұмыс үшін қолданылмайды.</string>
+    <string name="modes_cmd_title">Командалық жол редакторы</string>
+    <string name="modes_cmd_desc">Ағымдағы стратегияны нүктелік түзету. Параметрлерден редакторды ашады.</string>
+    <string name="modes_standard_empty">Алдымен осы желіде авто таңдауды орындаңыз — стратегия бағалары осында пайда болады</string>
+    <string name="modes_diag_empty">Толық диагностика әлі орындалған жоқ</string>
+    <string name="modes_diag_open">Диагностиканы ашу</string>
+    <string name="modes_score_pack">№%1$d_ %2$d/%3$d</string>
+    <string name="modes_score_diag">%1$s_ %2$d/%3$d</string>
+    <string name="modes_apply_confirm">Осы желіде %1$s стратегиясын қолдану керек пе?</string>
+    <string name="modes_pack_meta">Пакт нұсқасы: %1$d · Стратегиялар: %2$d</string>
+    <string name="modes_current_mark">ағымдағы</string>
+    <string name="modes_score_untested">№%1$d_ —</string>
+    <string name="modes_score_diag_untested">%1$s_ —</string>
 </resources>

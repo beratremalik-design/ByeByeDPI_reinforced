@@ -426,6 +426,8 @@ object AutopilotManager {
                 NetworkProfiles.writeFromAutotune(
                     context, best, poolIndices, scores, ytPasses, ytAttempts,
                     probeCache = probeCache,
+                    // D-5/1: знаменатель оценок — totalRequests того же прогона
+                    totalRequests = results.getOrNull(best)?.totalRequests ?: 0,
                 )
                 try {
                     NetworkProfiles.updateRttBaseline(context, NetworkHealth.runBaselineProbe(context))
@@ -450,6 +452,8 @@ object AutopilotManager {
                     ytPasses = ytPasses,
                     ytAttempts = ytAttempts,
                     probeCache = probeCache,
+                    // D-5/1: знаменатель оценок — totalRequests того же прогона
+                    bestTotal = results.getOrNull(best)?.totalRequests ?: 0,
                 ))
             }
         } catch (e: Exception) {
@@ -532,6 +536,8 @@ object AutopilotManager {
                 NetworkProfiles.writeFromUserRun(
                     context, results, scores, best, ytPasses, ytAttempts,
                     probeCache = probeCache,
+                    // D-5/1: знаменатель оценок — totalRequests того же прогона
+                    totalRequests = results.getOrNull(best)?.totalRequests ?: 0,
                 )
                 // D-4 (§4.2): RTT-база — проба сразу после автоподбора
                 try {

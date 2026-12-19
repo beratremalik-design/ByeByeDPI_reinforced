@@ -65,6 +65,11 @@ object ProfilePrompts {
         /** KIND_RESCAN: cache-узлы пробы здоровья — прошедшие у победителя. */
         val probeCache: List<String> = emptyList(),
         /**
+         * D-5/1: totalRequests прогона-победителя (знаменатель оценок
+         * «X/Y» Стандартного списка; пишется в профиль при подтверждении).
+         */
+        val bestTotal: Int = 0,
+        /**
          * KIND_RESCAN (свой список): строка-победитель (запись через
          * [NetworkProfiles.writeFromUserRun]; у прогона пака пусто —
          * запись по [bestIndex]); KIND_MANUAL: строка, выбранная
@@ -146,6 +151,7 @@ object ProfilePrompts {
                         pending.ytPasses,
                         pending.ytAttempts,
                         probeCache = pending.probeCache,
+                        totalRequests = pending.bestTotal,
                     )
                 pending.kind == KIND_RESCAN && pending.command.isNotBlank() ->
                     // прогон своего списка — запись по строке-победителю
@@ -157,6 +163,7 @@ object ProfilePrompts {
                         pending.ytPasses,
                         pending.ytAttempts,
                         probeCache = pending.probeCache,
+                        totalRequests = pending.bestTotal,
                     )
                 pending.kind == KIND_MANUAL ->
                     NetworkProfiles.writeFromManualPick(context, pending.command)

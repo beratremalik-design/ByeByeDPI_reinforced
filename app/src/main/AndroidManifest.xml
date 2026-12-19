@@ -101,6 +101,22 @@
             android:label="@string/network_profiles"
             android:exported="false"/>
 
+        <!-- D-5/1 (план v7.3 §3): хаб «Режимы» + списки с оценками паков -->
+        <activity
+            android:name=".activities.ModesActivity"
+            android:label="@string/modes_title"
+            android:exported="false"/>
+
+        <activity
+            android:name=".activities.StandardListActivity"
+            android:label="@string/modes_standard_title"
+            android:exported="false"/>
+
+        <activity
+            android:name=".activities.DiagnosticListActivity"
+            android:label="@string/modes_diag_title"
+            android:exported="false"/>
+
         <service android:name=".services.ByeDpiVpnService"
             android:process=":native"
             android:permission="android.permission.BIND_VPN_SERVICE"

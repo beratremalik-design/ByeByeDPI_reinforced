@@ -339,6 +339,9 @@ object DiagnosticsEngine {
         // D-3: полный прогон — ПРЕЖНИЙ пак 30 (LegacyStrategyPack): решение
         // пользователя — зашифрованные 30 стратегий остались только для
         // режима «Диагностика»; стандартный автоподбор идёт по паку S.
+        // D-5/1 (ОВ-4): баллы всех стратегий собираются в снимок для
+        // карточки «Диагностический список» хаба «Режимы».
+        val packScores = HashMap<String, Int>()
         LegacyStrategyPack.PACK.forEachIndexed { index, rawCmd ->
             val code = StrategyCodes.legacyCodeFor(index)
             val command = rawCmd.replace("{sni}", "\"$sni\"")
@@ -367,6 +370,9 @@ object DiagnosticsEngine {
                             concurrentRequests = 12,
                         )
                     val score = results.sumOf { it.successCount }
+                    // D-5/1 (ОВ-4): лучший балл из двух прогонов X2 — в снимок
+                    val prevBest = packScores[code] ?: -1
+                    if (score > prevBest) packScores[code] = score
                     // D-4/2 (план §6): учёт соединений диагностики (W-R4)
                     ScanBudget.add(app, sites.size)
                     val seconds = (System.currentTimeMillis() - started) / 1000.0
@@ -395,6 +401,19 @@ object DiagnosticsEngine {
                     delay(Random.nextLong(ScanBudget.PAUSE_MIN_MS, ScanBudget.PAUSE_MAX_EXCLUSIVE_MS))
                 }
             }
+        }
+        // D-5/1 (ОВ-4): снимок баллов — ТОЛЬКО при нормальном завершении
+        // (прерывание по «Стоп»/сбой выбрасывает до этой точки, прежний
+        // снимок сохраняется).
+        if (packScores.isNotEmpty()) {
+            DiagnosticStorage.saveLastFullPackRun(
+                app,
+                DiagnosticStorage.LastFullPackRun(
+                    scores = packScores,
+                    total = sites.size,
+                    at = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.ENGLISH).format(Date()),
+                ),
+            )
         }
         sb.toString()
     }
