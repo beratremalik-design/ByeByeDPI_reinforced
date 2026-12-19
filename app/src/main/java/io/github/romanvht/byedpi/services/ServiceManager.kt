@@ -11,6 +11,7 @@ import android.util.Log
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.*
 import io.github.romanvht.byedpi.utility.AutopilotManager
+import io.github.romanvht.byedpi.utility.NetworkHealth
 import io.github.romanvht.byedpi.utility.StrategyChaos
 import io.github.romanvht.byedpi.utility.TrafficMonitor
 import io.github.romanvht.byedpi.utility.createPauseNotification
@@ -90,6 +91,22 @@ object ServiceManager {
         scope.launch { restore(app) }
     }
 
+    /**
+     * D-5/1fix: движок (или его сервис) активен прямо сейчас — сессия
+     * менеджера (старт/работа/остановка), прогон теста/диагностики или
+     * «осиротевший» сервис в :native, который ещё не принят [restore].
+     *
+     * Гейт RTT-пробы базы ([NetworkHealth.runBaselineProbe]): временный
+     * движок пробы живёт в ТОМ ЖЕ процессе :native и слушает ТОТ ЖЕ порт,
+     * что и основной движок, — второй движок рядом с активным недопустим
+     * ([NativeSession] рассчитан на одного владельца процесса).
+     */
+    fun isEngineActive(context: Context): Boolean {
+        if (session != null) return true
+        if (TestService.isRunning || DiagnosticsService.isRunning) return true
+        return NativeEngine.running(context.applicationContext) != null
+    }
+
     suspend fun handleAction(context: Context, action: String, mode: Mode, sourcePid: Int = 0) {
         val app = context.applicationContext as Application
         withContext(Dispatchers.Main.immediate) {
@@ -164,6 +181,21 @@ object ServiceManager {
             stopSession(previous)
         }
         if (TestService.isRunning || commands.get() != command) return@withLock false
+
+        // D-5/1fix: если сейчас идёт RTT-проба базы (временный движок на
+        // том же порту и в том же процессе :native), гасим её ДО старта
+        // движка: коллизия двух движков в :native гасила стартующий или
+        // ЗДОРОВЫЙ работающий движок («Не удалось запустить …» сразу после
+        // «Да» на карточке профиля; включение не шло, пока проба (~15-20 с)
+        // держала порт). Ожидание завершения пробы ограничено и типично
+        // занимает ~1-2 с — только когда проба вообще была запущена.
+        if (NetworkHealth.probeRunning) {
+            Log.i(TAG, "Baseline probe is running — aborting it before engine start")
+            NetworkHealth.abortProbe()
+            withTimeoutOrNull(15_000) {
+                while (NetworkHealth.probeRunning) delay(50)
+            }
+        }
 
         // P6-заготовка: ротация автоподбор-стратегий перед каждым стартом движка
         try {

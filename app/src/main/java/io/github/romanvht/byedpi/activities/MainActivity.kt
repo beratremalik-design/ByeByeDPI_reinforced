@@ -1049,8 +1049,10 @@ class MainActivity : BaseActivity() {
         Toast.makeText(this, R.string.profile_prompt_updated, Toast.LENGTH_SHORT).show()
         updateProfilePrompt()
         updateStrategyButton()
-        // RTT-база победителя — пробой на живом движке с уже применённой
-        // стратегией (D-4 §4.2); неудачная проба базу не трогает
+        // RTT-база победителя (D-4 §4.2) — пробой на ВРЕМЕННОМ движке,
+        // только пока основной движок полностью выключен (D-5/1fix: гейт
+        // внутри runBaselineProbe — при работающем/стартующем движке проба
+        // не запускается, база остаётся прежней, движок не затрагивается)
         lifecycleScope.launch {
             try {
                 NetworkProfiles.updateRttBaseline(

@@ -5,8 +5,15 @@ import android.util.Log
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.services.DiagnosticsService
 import io.github.romanvht.byedpi.services.NativeEngine
+import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * RTT-ДИАГНОСТИКА ДЛЯ АВТОПИЛОТА (остаток «Здоровья сети v2», D-4).
@@ -35,10 +42,32 @@ import kotlinx.coroutines.delay
  *
  * Проба узла: 1 соединение через движок + RTT (TCP+TLS+HTTP GET) +
  * ретрай 1 раз при отказе; прогрев временного движка 1500 мс; во время
- * TestService/DiagnosticsService проба не запускается.
+ * TestService/DiagnosticsService и при активном/стартующем основном
+ * движке ([ServiceManager.isEngineActive]) проба не запускается.
  */
 object NetworkHealth {
     private const val TAG = "NetworkHealth"
+
+    /**
+     * D-5/1fix: активна ли сейчас проба RTT-базы (временный движок в
+     * :native). [ServiceManager.startSession] гасит такую пробу перед
+     * стартом основного движка — см. [runBaselineProbe].
+     */
+    @Volatile
+    var probeRunning: Boolean = false
+        private set
+
+    @Volatile
+    private var probeJob: Job? = null
+
+    /**
+     * Отмена активной пробы RTT-базы. Вызывается [ServiceManager] перед
+     * стартом основного движка: проба останавливает свой временный движок
+     * (порт и процесс :native освобождаются), после чего старт безопасен.
+     */
+    fun abortProbe() {
+        probeJob?.cancel()
+    }
 
     /** Узел пробы с весом (план §4.1): критичные = 2, фоновые = 1. */
     data class ProbeSite(val site: String, val weight: Int)
@@ -153,14 +182,51 @@ object NetworkHealth {
      * при типичных 500–700) ОТБРАСЫВАЕТСЯ; база = медиана оставшихся проб
      * (медиана двух = среднее). Одна проба из трёх — используется, если
      * остальные не удались.
-     * @return медиана RTT (мс) или 0 — проба не удалась (база не пишется).
+     *
+     * D-5/1fix (2026-12-19): временный движок пробы живёт в ТОМ ЖЕ
+     * процессе :native и слушает ТОТ ЖЕ порт, что и основной движок.
+     * [NativeSession] рассчитан на одного владельца процесса (статический
+     * CAS `processStarted`; `fail()` завершается `terminate()` ->
+     * `killProcess(:native)`), поэтому коллизия пробы с активным/стартующим
+     * движком убивала ЗДОРОВЫЙ движок — пользователь видел «Не удалось
+     * запустить …» сразу после «Да» на карточке «обновить профиль?»
+     * (D4fix/2), а повторные включения не шли, пока проба (~15-20 с)
+     * держала порт. Отсюда правила:
+     *  - движок активен/стартует ([ServiceManager.isEngineActive]) — проба
+     *    НЕ запускается, база не пишется (0; [NetworkProfiles
+     *    .updateRttBaseline] ноль не записывает);
+     *  - старт движка запросили ВО ВРЕМЯ пробы — [ServiceManager] гасит
+     *    пробу [abortProbe] и ждёт её завершения до старта.
+     *
+     * @return медиана RTT (мс) или 0 — проба не удалась/не запускалась.
      */
     suspend fun runBaselineProbe(context: Context): Long {
         val app = context.applicationContext
         if (TestService.isRunning || DiagnosticsService.isRunning) return 0
-        return try {
+        if (ServiceManager.isEngineActive(app)) return 0
+        var result = 0L
+        probeRunning = true
+        try {
+            coroutineScope {
+                // Отдельная дочерняя корутина: [abortProbe] гасит только
+                // пробу, а не контекст вызывающего (у автопилота это
+                // NonCancellable-finally TestService)
+                val job = launch { result = probeEngineBaseline(app) }
+                probeJob = job
+                job.join()
+            }
+        } finally {
+            probeRunning = false
+            probeJob = null
+        }
+        return result
+    }
+
+    /** Тело пробы на временном движке (гейт-проверки — в [runBaselineProbe]). */
+    private suspend fun probeEngineBaseline(app: Context): Long {
+        var engine: NativeEngine? = null
+        try {
             val (ip, port) = app.getPreferences().getProxyIpAndPort()
-            var engine: NativeEngine? = null
             val samples = mutableListOf<Long>()
             try {
                 engine = NativeEngine(app, Mode.Proxy, foreground = false)
@@ -174,16 +240,25 @@ object NetworkHealth {
                     Log.i(TAG, "Baseline sample ${attempt + 1}/$BASELINE_SAMPLES: $median ms")
                 }
             } finally {
-                engine?.let { current ->
-                    runCatching { current.stop() }
-                        .onFailure { Log.e(TAG, "Failed to stop probe engine", it) }
+                // NonCancellable: остановка движка пробы обязательна и при
+                // отмене — иначе отменённая проба оставила бы процесс
+                // :native с занятым портом
+                withContext(NonCancellable) {
+                    engine?.let { current ->
+                        runCatching { current.stop() }
+                            .onFailure { Log.e(TAG, "Failed to stop probe engine", it) }
+                    }
                 }
             }
             val usable = if (samples.size >= 2) samples.drop(1) else samples
-            medianOf(usable)
+            return medianOf(usable)
+        } catch (e: CancellationException) {
+            // Штатная отмена ([abortProbe]) — движок уже остановлен выше
+            Log.i(TAG, "Baseline probe aborted (engine start requested)")
+            return 0
         } catch (e: Exception) {
             Log.e(TAG, "Baseline probe failed", e)
-            0
+            return 0
         }
     }
 
