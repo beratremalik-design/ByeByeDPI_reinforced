@@ -63,6 +63,12 @@ class TestService : Service() {
          */
         fun start(context: Context, sourceOverride: String?) {
             if (isRunning) return
+            // D-5/2 (план §4): запоминаем Activity, начавшую прогон, —
+            // при полном провале диалог «Все стратегии провалились»
+            // показывается ТОЛЬКО если прогон запущен с экрана; тихие/
+            // программные пути (автозапуск, контекст не Activity) ведут
+            // себя как прежде — без диалога.
+            AutopilotManager.noteRunActivity(context)
             ServiceManager.refresh(context)
             val previous = state.value
             mutableState.value = previous.copy(
@@ -419,7 +425,11 @@ class TestService : Service() {
         val source = if (userCommands) SOURCE_USER else (sourceOverride ?: SOURCE_PACK)
         val sniValue = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
         val content = when (source) {
-            SOURCE_USER -> prefs.getStringNotNull("byedpi_proxytest_commands", "")
+            // D-5/2 (план §4): свой список читается из OwnList (ключ
+            // byedpi_own_list: только ВКЛЮЧЕННЫЕ записи; миграция со
+            // старого ключа при первом чтении, fallback-чтение — защита
+            // кривых апгрейдов). {sni} подставляется ниже, как раньше.
+            SOURCE_USER -> OwnList.effectiveCommands(prefs)
             else -> DefaultStrategyPack.PACK.joinToString("\n")
         }
         val commands = content.replace("{sni}", "\"${sniValue}\"").lines().map { it.trim() }.filter { it.isNotEmpty() }

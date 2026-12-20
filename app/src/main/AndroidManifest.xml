@@ -112,6 +112,12 @@
             android:label="@string/modes_standard_title"
             android:exported="false"/>
 
+        <!-- D-5/2 (план v7.3 §4): «Свой список» — собственные стратегии -->
+        <activity
+            android:name=".activities.OwnListActivity"
+            android:label="@string/modes_own_title"
+            android:exported="false"/>
+
         <activity
             android:name=".activities.DiagnosticListActivity"
             android:label="@string/modes_diag_title"

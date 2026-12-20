@@ -242,7 +242,10 @@
     <string name="autopilot_user_list_empty">The custom strategy list is empty: fill it on the selection screen or turn off “custom strategy list”</string>
     <!-- D-3: scan source dialog -->
     <string name="autopilot_pick_title">Which strategies should be scanned?</string>
-    <string name="autopilot_pick_message">Your “Custom strategies” list is not empty. Scan the built-in standard strategies (the pack that ships with the app), or scan your own list?</string>
+    <string name="autopilot_pick_message">Run “Custom strategies” or “Standard strategies”?</string>
+    <!-- D-5/2: total-failure dialog (N/X) -->
+    <string name="autopilot_fail_title">All strategies failed</string>
+    <string name="autopilot_fail_message">The best strategy scored %1$d out of %2$d possible. Try composing other strategies.</string>
     <string name="autopilot_pick_standard">Standard strategies</string>
     <string name="autopilot_pick_own">Custom strategies</string>
     <!-- D-3: unified label of the active strategy (StrategyDisplay) -->
@@ -488,6 +491,15 @@
     <string name="modes_title">Selection modes</string>
     <string name="modes_standard_title">Standard list</string>
     <string name="modes_standard_desc">Encrypted developer list (22 strategies). Used by the autopilot to build the network profile. Tested strategies can be applied manually.</string>
+    <!-- D-5/2: own list (user strategies) -->
+    <string name="modes_own_title">Own list</string>
+    <string name="modes_own_desc">Your strategies: added manually or picked from experiment results. They participate in selection equally with the standard ones.</string>
+    <string name="own_subtitle">Strategies: %1$d, enabled: %2$d</string>
+    <string name="own_empty">The list is empty. Add a strategy manually or pick the best ones from Experimental tests</string>
+    <string name="own_add">Add strategy</string>
+    <string name="own_add_hint">One line is one strategy (ciadpi syntax, {sni} is supported)</string>
+    <string name="own_invalid">Strategy not added: argument error</string>
+    <string name="own_delete_confirm">Remove the strategy from the list?</string>
     <string name="modes_diag_title">Diagnostic list</string>
     <string name="modes_diag_desc">Encrypted diagnostic set (30 strategies, A1–C10). For network diagnostics only; never used for operation.</string>
     <string name="modes_cmd_title">Command-line editor</string>

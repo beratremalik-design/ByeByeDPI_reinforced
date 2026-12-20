@@ -18,6 +18,7 @@ import io.github.romanvht.byedpi.data.START_ACTION
 import io.github.romanvht.byedpi.services.NativeEngine
 import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
+import java.lang.ref.WeakReference
 
 /**
  * D2: автоподбор стратегии при запуске приложения.
@@ -107,6 +108,21 @@ object AutopilotManager {
     private const val RERUN_COOLDOWN_MS = 24L * 60 * 60 * 1000
 
     private val gson = Gson()
+
+    /**
+     * D-5/2 (план §4): Activity, начавшая текущий прогон (захват в
+     * TestService.start через [noteRunActivity]). Провал-диалог показывается
+     * ТОЛЬКО для прогонов с Activity-контекстом; тихие/программные пути
+     * (автозапуск, context — сервис/приложение) ведут себя как прежде.
+     * Ссылка живёт ровно один прогон — программный прогон без экрана
+     * не покажет диалог от имени давно закрытой Activity.
+     */
+    private var runActivityRef: WeakReference<Activity>? = null
+
+    /** D-5/2: захват Activity-контекста старта прогона (см. TestService.start). */
+    fun noteRunActivity(context: Context) {
+        runActivityRef = WeakReference(context as? Activity)
+    }
 
     data class State(
         val packVersion: Int,
@@ -201,7 +217,7 @@ object AutopilotManager {
         // после рестарта процесса): TestService остановит VPN через waitStop().
         if (NativeEngine.running(context) != null) return
         if (prefs.getBoolean(KEY_USER_COMMANDS, false) &&
-            prefs.getStringNotNull(KEY_USER_COMMANDS_LIST, "").isBlank()
+            OwnList.effectiveCommands(prefs).isBlank()
         ) {
             Log.i(TAG, "Startup autopilot skipped: own list empty (toggle on)")
             return
@@ -266,9 +282,12 @@ object AutopilotManager {
             Toast.makeText(context, R.string.diag_stop_engine_first, Toast.LENGTH_LONG).show()
             return
         }
-        val ownList = prefs.getStringNotNull(KEY_USER_COMMANDS_LIST, "")
-            .lines().filter { it.isNotBlank() }
-        if (ownList.isNotEmpty()) {
+        // D-5/2 (план §2.3/§4): источник «своих» — OwnList (ключ
+        // byedpi_own_list); диалог показывается, только если есть ВКЛЮЧЕННЫЕ
+        // стратегии (полный выкл — сразу Стандартные, приёмка D-5/2 п.4).
+        // Миграция со старого ключа byedpi_proxytest_commands — при первом
+        // чтении OwnList (формулировка диалога — ОВ-6, сверена с ТЗ).
+        if (OwnList.hasEnabledEntries(prefs)) {
             val activity = context as? Activity
             if (activity != null && !activity.isFinishing) {
                 showSourceDialog(activity)
@@ -277,11 +296,19 @@ object AutopilotManager {
             // Не Activity-контекст (редкий программный путь): диалог показать
             // неоткуда — идём по тумблеру, как в D-2.
             Log.i(TAG, "Autopilot: no activity context — following the own-list toggle")
+            startScan(context, user = prefs.getBoolean(KEY_USER_COMMANDS, false))
+            return
         }
-        startScan(context, user = prefs.getBoolean(KEY_USER_COMMANDS, false))
+        // Свой список пуст (нет включённых стратегий) — сразу Стандартные:
+        // пустой прогон «Своих» не запускаем (приёмка D-5/2 п.4).
+        startScan(context, user = false)
     }
 
-    /** D-3: диалог выбора источника сканирования (две кнопки + отмена). */
+    /**
+     * D-3: диалог выбора источника сканирования (две кнопки + отмена).
+     * D-5/2 (ОВ-6): формулировка сообщения сверена с ТЗ — «Запустить
+     * «Свои стратегии» или «Стандартные стратегии»?».
+     */
     private fun showSourceDialog(activity: Activity) {
         AlertDialog.Builder(activity)
             .setTitle(R.string.autopilot_pick_title)
@@ -345,15 +372,23 @@ object AutopilotManager {
      * подбор (W-R6/W-R8).
      */
     suspend fun onTestRunCompleted(context: Context, results: List<StrategyResult>, source: String) {
+        // D-5/2: ссылка на Activity-стартер живёт ровно один прогон —
+        // следующий (программный) прогон не покажет диалог от её имени.
+        val runActivity = runActivityRef?.get()
+        runActivityRef = null
         if (source == TestService.SOURCE_USER) {
-            onUserRunCompleted(context, results)
+            onUserRunCompleted(context, results, runActivity)
         } else {
-            onPackRunCompleted(context, results)
+            onPackRunCompleted(context, results, runActivity)
         }
     }
 
     /** Завершение прогона пака: сохранить состояние и применить лучшую. */
-    private suspend fun onPackRunCompleted(context: Context, results: List<StrategyResult>) {
+    private suspend fun onPackRunCompleted(
+        context: Context,
+        results: List<StrategyResult>,
+        runActivity: Activity?,
+    ) {
         val prefs = context.getPreferences()
         // D4fix/2 (решение пользователя): был ли профиль сети ДО этого
         // прогона — определяет судьбу результата: без профиля он пишется
@@ -380,6 +415,10 @@ object AutopilotManager {
                 pool = poolIndices.mapNotNull { DefaultStrategyPack.PACK.getOrNull(it) },
                 dns_system = NetworkProfiles.describeSystemDns(context),
             ))
+            // D-5/2 (план §4): полный провал прогона — диалог «Все стратегии
+            // провалились» с N/X (ТОЛЬКО для прогонов с Activity-контекстом;
+            // текущая стратегия и профиль не меняются — как сегодня).
+            showTotalFailureDialog(runActivity, results)
             // D-2 (план v7.2 §3.2): «молчаливых отказов нет» — прогон без
             // кандидата оставляет в сети профиль-снимок текущих настроек.
             // D4fix/2: ТОЛЬКО если профиля не было — сеть с профилем не
@@ -475,7 +514,11 @@ object AutopilotManager {
      * списка (решение пользователя: ротация из того списка, которым
      * сканировали).
      */
-    private suspend fun onUserRunCompleted(context: Context, results: List<StrategyResult>) {
+    private suspend fun onUserRunCompleted(
+        context: Context,
+        results: List<StrategyResult>,
+        runActivity: Activity?,
+    ) {
         val prefs = context.getPreferences()
         // D4fix/2: профиль до прогона — как у пака (см. onPackRunCompleted)
         val netKey = NetworkProfiles.currentNetworkKey(context)
@@ -499,6 +542,8 @@ object AutopilotManager {
                 source = TestService.SOURCE_USER,
                 dns_system = NetworkProfiles.describeSystemDns(context),
             ))
+            // D-5/2 (план §4): провал-диалог — как у пака (см. выше)
+            showTotalFailureDialog(runActivity, results)
             // D4fix/2: снимок — только когда профиля не было
             if (!hadProfile) {
                 try {
@@ -567,6 +612,43 @@ object AutopilotManager {
         if (prefs.getBoolean(KEY_CONNECT_AFTER, false)) {
             prefs.edit { putBoolean(KEY_CONNECT_AFTER, false) }
             connectAfterRun(context)
+        }
+    }
+
+    /**
+     * D-5/2 (план §4): диалог полного провала прогона — «Самая лучшая
+     * стратегия дала N баллов из X возможных. Попробуйте составить другие
+     * стратегии.» + Ок. N = максимум баллов прогона, X = totalRequests ТОЙ
+     * ЖЕ стратегии (знаменатель того же прогона, как в оценках D-5/1).
+     *
+     * Показывается ТОЛЬКО если прогон был запущен с Activity-контекста
+     * ([runActivityRef] через TestService.start/noteRunActivity): тихие/
+     * программные пути (автозапуск при старте приложения, контекст
+     * сервиса) ведут себя как сегодня — unresolved-состояние без диалога.
+     * Текущая стратегия, профиль и State не меняются (запись unresolved —
+     * выше, как и прежде); контур [KEY_CONNECT_AFTER] продолжает работу.
+     */
+    private fun showTotalFailureDialog(runActivity: Activity?, results: List<StrategyResult>) {
+        if (runActivity == null || runActivity.isFinishing || runActivity.isDestroyed) return
+        // N/X есть только если хоть одна стратегия реально завершилась:
+        // ноль измерений (краш прогона/остановка до старта) — тихий путь.
+        val worstBest = results.filter { it.isCompleted && it.totalRequests > 0 }
+            .maxByOrNull { it.successCount } ?: return
+        try {
+            AlertDialog.Builder(runActivity)
+                .setTitle(R.string.autopilot_fail_title)
+                .setMessage(
+                    runActivity.getString(
+                        R.string.autopilot_fail_message,
+                        worstBest.successCount, worstBest.totalRequests,
+                    )
+                )
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            Log.i(TAG, "Autopilot: total failure dialog shown " +
+                "(best ${worstBest.successCount}/${worstBest.totalRequests})")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to show total failure dialog", e)
         }
     }
 

@@ -17,9 +17,9 @@ import io.github.romanvht.byedpi.data.LegacyStrategyPack
  *
  * Порядок пунктов задан пользователем (грилинг Q12, §2.2): «Стандартный
  * список», «Свой список», «Экспериментальные тесты», «Диагностический
- * список», «Редактор командной строки». В D-5/1 — первые доступные три
- * пункта («Свой список» придёт в D-5/2, «Экспериментальные тесты» — в
- * D-5/3; никаких заглушек «coming soon» не оставляем).
+ * список», «Редактор командной строки». В D-5/1 — первые доступные пункты;
+ * D-5/2 добавил «Свой список»; «Экспериментальные тесты» придут в D-5/3
+ * (никаких заглушек «coming soon» не оставляем).
  *
  * Карточки показывают заголовок, описание и мету пака (версия + число
  * стратегий) — само содержимое паков не показывается (Q11).
@@ -38,7 +38,7 @@ class ModesActivity : BaseActivity() {
 
         val container = findViewById<LinearLayout>(R.id.modesContainer)
 
-        // D-5/1: три пункта этапа (порядок §2.2 сохранён).
+        // Пункты этапа D-5 (порядок §2.2 сохранён); D-5/2: «Свой список».
         addEntry(
             container,
             R.string.modes_standard_title,
@@ -48,6 +48,13 @@ class ModesActivity : BaseActivity() {
                 DefaultStrategyPack.VERSION, DefaultStrategyPack.PACK.size,
             ),
         ) { startActivity(Intent(this, StandardListActivity::class.java)) }
+
+        addEntry(
+            container,
+            R.string.modes_own_title,
+            R.string.modes_own_desc,
+            meta = null,
+        ) { startActivity(Intent(this, OwnListActivity::class.java)) }
 
         addEntry(
             container,

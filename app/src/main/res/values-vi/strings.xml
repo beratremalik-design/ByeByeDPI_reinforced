@@ -295,7 +295,10 @@
     <string name="autopilot_state_user">Danh sách riêng: dòng %1$d — %2$d/%3$d</string>
     <string name="autopilot_user_list_empty">Danh sách “chiến lược riêng” đang trống: hãy điền ở màn hình chọn hoặc tắt “danh sách chiến lược riêng”</string>
     <string name="autopilot_pick_title">Quét những chiến lược nào?</string>
-    <string name="autopilot_pick_message">Danh sách “chiến lược riêng” của bạn không trống. Quét theo chiến lược chuẩn tích hợp (gói đi kèm ứng dụng) hay theo danh sách riêng của bạn?</string>
+    <string name="autopilot_pick_message">Chạy “chiến lược riêng” hay “chiến lược chuẩn”?</string>
+    <!-- D-5/2: hộp thoại thất bại toàn bộ (N/X) -->
+    <string name="autopilot_fail_title">Tất cả các chiến lược đều thất bại</string>
+    <string name="autopilot_fail_message">Chiến lược tốt nhất đạt %1$d trên %2$d điểm có thể. Hãy thử soạn các chiến lược khác.</string>
     <string name="autopilot_pick_standard">Chiến lược chuẩn</string>
     <string name="autopilot_pick_own">Chiến lược riêng</string>
     <string name="strategy_label_standard">Danh sách chuẩn: №%1$d</string>
@@ -474,6 +477,15 @@
     <string name="modes_title">Chế độ lựa chọn</string>
     <string name="modes_standard_title">Danh sách chuẩn</string>
     <string name="modes_standard_desc">Danh sách mã hóa của nhà phát triển (22 chiến lược). Được tự động chọn dùng để tạo hồ sơ mạng. Có thể áp dụng thủ công các chiến lược đã kiểm thử.</string>
+    <!-- D-5/2: danh sách riêng (chiến lược của người dùng) -->
+    <string name="modes_own_title">Danh sách của bạn</string>
+    <string name="modes_own_desc">Các chiến lược của bạn: thêm thủ công hoặc chọn từ kết quả thử nghiệm. Tham gia lựa chọn bình đẳng với các chiến lược tiêu chuẩn.</string>
+    <string name="own_subtitle">Chiến lược: %1$d, đã bật: %2$d</string>
+    <string name="own_empty">Danh sách trống. Thêm chiến lược thủ công hoặc chọn các chiến lược tốt nhất từ Thử nghiệm</string>
+    <string name="own_add">Thêm chiến lược</string>
+    <string name="own_add_hint">Một dòng — một chiến lược (cú pháp ciadpi, hỗ trợ {sni})</string>
+    <string name="own_invalid">Chưa thêm chiến lược: lỗi đối số</string>
+    <string name="own_delete_confirm">Xóa chiến lược khỏi danh sách?</string>
     <string name="modes_diag_title">Danh sách chẩn đoán</string>
     <string name="modes_diag_desc">Bộ chẩn đoán mã hóa (30 chiến lược, A1–C10). Chỉ dùng để chẩn đoán mạng; không dùng để vận hành.</string>
     <string name="modes_cmd_title">Trình soạn thảo dòng lệnh</string>

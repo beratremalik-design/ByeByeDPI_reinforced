@@ -294,7 +294,10 @@
     <string name="autopilot_state_user">Kendi liste: %1$d. satır — %2$d/%3$d</string>
     <string name="autopilot_user_list_empty">“Kendi stratejiler” listesi boş: seçim ekranında doldurun veya “kendi strateji listesi”ni kapatın</string>
     <string name="autopilot_pick_title">Hangi stratejiler taranacak?</string>
-    <string name="autopilot_pick_message">“Kendi stratejiler” listeniz boş değil. Yerleşik standart stratejilerle (uygulamayla gelen paket) mi, yoksa kendi listenizle mi tarama yapılır?</string>
+    <string name="autopilot_pick_message">“Kendi stratejiler” mi, yoksa “Standart stratejiler” mi çalıştırılsın?</string>
+    <!-- D-5/2: toplam başarısızlık diyaloğu (N/X) -->
+    <string name="autopilot_fail_title">Tüm stratejiler başarısız oldu</string>
+    <string name="autopilot_fail_message">En iyi strateji %2$d olası puandan %1$d aldı. Başka stratejiler derlemeyi deneyin.</string>
     <string name="autopilot_pick_standard">Standart stratejiler</string>
     <string name="autopilot_pick_own">Kendi stratejiler</string>
     <string name="strategy_label_standard">Standart liste: №%1$d</string>
@@ -473,6 +476,15 @@
     <string name="modes_title">Seçim modları</string>
     <string name="modes_standard_title">Standart liste</string>
     <string name="modes_standard_desc">Şifreli geliştirici listesi (22 strateji). Ağ profilini oluşturmak için otomatik seçim kullanılır. Test edilmiş stratejiler elle uygulanabilir.</string>
+    <!-- D-5/2: kendi liste (kullanıcı stratejileri) -->
+    <string name="modes_own_title">Kendi listeniz</string>
+    <string name="modes_own_desc">Sizin stratejileriniz: manuel eklenen veya Deneme testlerinin sonuçlarından seçilen. Standart olanlarla birlikte seçime eşit katılır.</string>
+    <string name="own_subtitle">Strateji: %1$d, etkin: %2$d</string>
+    <string name="own_empty">Liste boş. Bir stratejiyi manuel ekleyin veya Deneme testlerinden en iyilerini seçin</string>
+    <string name="own_add">Strateji ekle</string>
+    <string name="own_add_hint">Bir satır — bir strateji (ciadpi sözdizimi, {sni} desteklenir)</string>
+    <string name="own_invalid">Strateji eklenmedi: argüman hatası</string>
+    <string name="own_delete_confirm">Strateji listeden kaldırılsın mı?</string>
     <string name="modes_diag_title">Tanı listesi</string>
     <string name="modes_diag_desc">Şifreli tanı seti (30 strateji, A1–C10). Yalnızca ağ tanısı için; çalıştırma için uygulanmaz.</string>
     <string name="modes_cmd_title">Komut satırı düzenleyici</string>

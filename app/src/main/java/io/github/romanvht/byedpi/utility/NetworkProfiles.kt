@@ -492,9 +492,15 @@ object NetworkProfiles {
     /**
      * D4fix/1: строка пула ротации профиля → команда движка. Коды паков
      * («№N» / A1..C10) — через [StrategyCodes.resolvePackCommand]; «cN» —
-     * N-я непустая строка СВОЕГО списка (так пишется пул прогона своего
+     * N-я строка СВОЕГО списка (так пишется пул прогона своего
      * списка — [writeFromUserRun]). null — код не разрешается: строка
      * пула пропускается.
+     *
+     * D-5/2: свой список читается из OwnList (включённые записи — тот же
+     * порядок, что у прогона, записавшего cN; миграция со старого ключа
+     * при первом чтении сохраняет порядок, поэтому профили до D-5/2
+     * разрешаются как раньше). Выключенные/удалённые записи пула
+     * разрешаться не должны — они исключены из прогона.
      */
     fun resolvePoolCommand(context: Context, code: String): String? {
         val trimmed = code.trim()
@@ -503,9 +509,7 @@ object NetworkProfiles {
         if (trimmed.length >= 2 && trimmed[0] == 'c') {
             val number = trimmed.substring(1).toIntOrNull() ?: return null
             if (number >= 1) {
-                val lines = context.getPreferences()
-                    .getStringNotNull(AutopilotManager.KEY_USER_COMMANDS_LIST, "")
-                    .lines().map { it.trim() }.filter { it.isNotEmpty() }
+                val lines = OwnList.enabledCommands(context.getPreferences())
                 return lines.getOrNull(number - 1)
             }
         }

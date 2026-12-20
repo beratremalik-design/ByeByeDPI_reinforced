@@ -294,7 +294,10 @@
     <string name="autopilot_state_user">Өз тізімі: %1$d-жолы — %2$d/%3$d</string>
     <string name="autopilot_user_list_empty">«Өз стратегиялар» тізімі бос: оны таңдау экранында толтырыңыз немесе «өз стратегиялар тізімін» өшіріңіз</string>
     <string name="autopilot_pick_title">Қай стратегияларды сканерлеу керек?</string>
-    <string name="autopilot_pick_message">«Өз стратегиялар» тізімінде стратегиялар бар. Кірістірілген стандартты стратегиялар бойынша (бағдарламамен келген пакт) сканерлеу әлде өз тізіміңіз бойынша ма?</string>
+    <string name="autopilot_pick_message">«Өз стратегияларды» іске қосу ма, әлде «Стандартты стратегиялар» ма?</string>
+    <!-- D-5/2: толық сәтсіздік диалогі (N/X) -->
+    <string name="autopilot_fail_title">Барлық стратегиялар сәтсіз аяқталды</string>
+    <string name="autopilot_fail_message">Ең жақсы стратегия %2$d мүмкін баллдан %1$d алды. Басқа стратегиялар құрастырып көріңіз.</string>
     <string name="autopilot_pick_standard">Стандартты стратегиялар</string>
     <string name="autopilot_pick_own">Өз стратегиялар</string>
     <string name="strategy_label_standard">Стандартты тізім: №%1$d</string>
@@ -473,6 +476,15 @@
     <string name="modes_title">Іріктеу режимдері</string>
     <string name="modes_standard_title">Стандартты тізім</string>
     <string name="modes_standard_desc">Әзірлеушінің шифрланған тізімі (22 стратегия). Желі профилін жасау үшін авто таңдау қолданады. Тесттен өткен стратегияларды қолмен қолдануға болады.</string>
+    <!-- D-5/2: өз тізімі (пайдаланушы стратегиялары) -->
+    <string name="modes_own_title">Өз тізіміңіз</string>
+    <string name="modes_own_desc">Сіздің стратегияларыңыз: қолмен қосылған немесе тәжірибе нәтижелерінен таңдалған. Олар стандарттылармен тең таңдауға қатысады.</string>
+    <string name="own_subtitle">Стратегиялар: %1$d, қосылған: %2$d</string>
+    <string name="own_empty">Тізім бос. Стратегияны қолмен қосыңыз немесе Тәжірибелік тесттерден ең жақсыларын таңдаңыз</string>
+    <string name="own_add">Стратегия қосу</string>
+    <string name="own_add_hint">Бір жол — бір стратегия (ciadpi синтаксисі, {sni} қолдау көрсетіледі)</string>
+    <string name="own_invalid">Стратегия қосылмады: аргументтерде қате</string>
+    <string name="own_delete_confirm">Стратегияны тізімнен өшіру керек пе?</string>
     <string name="modes_diag_title">Диагностикалық тізім</string>
     <string name="modes_diag_desc">Шифрланған диагностикалық жиын (30 стратегия, A1–C10). Тек желі диагностикасы үшін; жұмыс үшін қолданылмайды.</string>
     <string name="modes_cmd_title">Командалық жол редакторы</string>

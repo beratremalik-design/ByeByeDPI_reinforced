@@ -310,11 +310,15 @@
     <string name="autopilot_state_unresolved">Уверенный кандидат не найден; повтор через сутки</string>
     <string name="autopilot_state_user">Свой список: строка %1$d — %2$d/%3$d</string>
     <string name="autopilot_user_list_empty">Список «свои стратегии» пуст: заполните его на экране подбора или выключите «свой список стратегий»</string>
-    <!-- D-3: диалог выбора источника сканирования «Автоподбора» -->
+    <!-- D-3: диалог выбора источника сканирования «Автоподбора»;
+         D-5/2 (ОВ-6): формулировка сообщения сверена с ТЗ (план §2.3) -->
     <string name="autopilot_pick_title">Какие стратегии сканировать?</string>
-    <string name="autopilot_pick_message">В списке «Свои стратегии» есть стратегии. Выполнить сканирование по стандартным стратегиям (пак, идущий с программой) или по своему списку?</string>
+    <string name="autopilot_pick_message">Запустить «Свои стратегии» или «Стандартные стратегии»?</string>
     <string name="autopilot_pick_standard">Стандартные стратегии</string>
     <string name="autopilot_pick_own">Свои стратегии</string>
+    <!-- D-5/2 (план §4): диалог полного провала прогона (N/X) -->
+    <string name="autopilot_fail_title">Все стратегии провалились</string>
+    <string name="autopilot_fail_message">Самая лучшая стратегия дала %1$d баллов из %2$d возможных. Попробуйте составить другие стратегии.</string>
     <!-- D-3: единая метка активной стратегии (StrategyDisplay) -->
     <string name="strategy_label_standard">Стандартный список: №%1$d</string>
     <string name="strategy_label_own">Свой список: %1$s</string>
@@ -490,6 +494,15 @@
     <string name="modes_title">Режимы подбора</string>
     <string name="modes_standard_title">Стандартный список</string>
     <string name="modes_standard_desc">Зашифрованный список разработчика (22 стратегии). Используется автоподбором для создания профиля сети. Тестированные стратегии можно применить вручную.</string>
+    <!-- D-5/2 (план §4): «Свой список» — собственные стратегии пользователя -->
+    <string name="modes_own_title">Свой список</string>
+    <string name="modes_own_desc">Ваши стратегии: добавленные вручную или отобранные из результатов экспериментов. Участвуют в подборе наравне со стандартными.</string>
+    <string name="own_subtitle">Стратегий: %1$d, включено: %2$d</string>
+    <string name="own_empty">Список пуст. Добавьте стратегию вручную или отберите лучшие из Экспериментальных тестов</string>
+    <string name="own_add">Добавить стратегию</string>
+    <string name="own_add_hint">Одна строка — одна стратегия (синтаксис ciadpi, поддерживается {sni})</string>
+    <string name="own_invalid">Стратегия не добавлена: ошибка в аргументах</string>
+    <string name="own_delete_confirm">Удалить стратегию из списка?</string>
     <string name="modes_diag_title">Диагностический список</string>
     <string name="modes_diag_desc">Зашифрованный диагностический набор (30 стратегий, A1–C10). Только для диагностики сети; для работы не применяется.</string>
     <string name="modes_cmd_title">Редактор командной строки</string>
