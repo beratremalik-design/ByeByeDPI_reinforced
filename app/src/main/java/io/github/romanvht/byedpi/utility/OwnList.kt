@@ -104,12 +104,20 @@ object OwnList {
         return true
     }
 
-    /** Удаление записи по индексу (порядок [entries]). */
-    fun remove(prefs: SharedPreferences, index: Int) {
-        val current = entries(prefs).toMutableList()
-        if (index !in current.indices) return
-        current.removeAt(index)
-        save(prefs, current)
+    /**
+     * Пакетное удаление записей по индексам (в порядке [entries]).
+     * Один вызов обслуживает и точечное удаление (одна строка в режиме
+     * удаления), и полную очистку («Выбрать все» → все индексы).
+     * Индексы вне диапазона и дубликаты игнорируются; оставшиеся записи
+     * сохраняют свой относительный порядок.
+     */
+    fun removeAll(prefs: SharedPreferences, indices: Collection<Int>) {
+        if (indices.isEmpty()) return
+        val current = entries(prefs)
+        val doomed = indices.filter { it in current.indices }.toSet()
+        if (doomed.isEmpty()) return
+        save(prefs, current.filterIndexed { i, _ -> i !in doomed })
+        Log.i(TAG, "Own list: removed ${doomed.size} of ${current.size} entries")
     }
 
     /** Тумблер записи: выкл → прогон «Своих стратегий» её пропускает. */

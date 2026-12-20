@@ -502,7 +502,12 @@
     <string name="own_add">Добавить стратегию</string>
     <string name="own_add_hint">Одна строка — одна стратегия (синтаксис ciadpi, поддерживается {sni})</string>
     <string name="own_invalid">Стратегия не добавлена: ошибка в аргументах</string>
-    <string name="own_delete_confirm">Удалить стратегию из списка?</string>
+    <string name="own_delete_button">Удалить…</string>
+    <string name="own_delete_mode_hint">Отметьте стратегии, которые нужно удалить</string>
+    <string name="own_select_all">Выбрать все</string>
+    <string name="own_select_none">Снять выделение</string>
+    <string name="own_delete_apply">Удалить (%1$d)</string>
+    <string name="own_delete_selected_confirm">Выбранные стратегии будут удалены безвозвратно. Продолжить?</string>
     <string name="modes_diag_title">Диагностический список</string>
     <string name="modes_diag_desc">Зашифрованный диагностический набор (30 стратегий, A1–C10). Только для диагностики сети; для работы не применяется.</string>
     <string name="modes_cmd_title">Редактор командной строки</string>

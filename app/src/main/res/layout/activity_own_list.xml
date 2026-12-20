@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- D-5/2 (план v7.3 §4): «Свой список» — хранилище собственных стратегий
      пользователя. Подзаголовок «N стратегий, M включено»; записи (текст +
-     тумблер + удаление долгим тапом); кнопка «Добавить стратегию» внизу.
-     Пустое состояние — подсказка. -->
+     тумблер). D-5/2fix1: внизу две панели — обычная («Добавить стратегию»
+     + вход в режим удаления) и панель режима удаления («Выбрать все»,
+     «Отмена», «Удалить (N)» с чекбоксами на строках). Пустое состояние —
+     подсказка. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -60,14 +62,81 @@
 
     </ScrollView>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/ownAddButton"
+    <!-- Обычный режим: добавить + вход в режим удаления (D-5/2fix1). -->
+    <LinearLayout
+        android:id="@+id/ownAddBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="horizontal"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
         android:layout_marginTop="8dp"
-        android:layout_marginBottom="16dp"
-        android:text="@string/own_add" />
+        android:layout_marginBottom="16dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ownAddButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:text="@string/own_add" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ownDeleteButton"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="@string/own_delete_button" />
+
+    </LinearLayout>
+
+    <!-- Режим удаления (D-5/2fix1): выбор + подтверждённое удаление. -->
+    <LinearLayout
+        android:id="@+id/ownDeleteBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/ownSelectAllButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="@string/own_select_all" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/ownCancelDeleteButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="@android:string/cancel" />
+
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ownApplyDeleteButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:enabled="false"
+            android:text="@string/own_delete_apply" />
+
+    </LinearLayout>
 
 </LinearLayout>

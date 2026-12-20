@@ -485,7 +485,12 @@
     <string name="own_add">Thêm chiến lược</string>
     <string name="own_add_hint">Một dòng — một chiến lược (cú pháp ciadpi, hỗ trợ {sni})</string>
     <string name="own_invalid">Chưa thêm chiến lược: lỗi đối số</string>
-    <string name="own_delete_confirm">Xóa chiến lược khỏi danh sách?</string>
+    <string name="own_delete_button">Xóa…</string>
+    <string name="own_delete_mode_hint">Chọn các chiến lược cần xóa</string>
+    <string name="own_select_all">Chọn tất cả</string>
+    <string name="own_select_none">Bỏ chọn tất cả</string>
+    <string name="own_delete_apply">Xóa (%1$d)</string>
+    <string name="own_delete_selected_confirm">Các chiến lược đã chọn sẽ bị xóa vĩnh viễn. Tiếp tục?</string>
     <string name="modes_diag_title">Danh sách chẩn đoán</string>
     <string name="modes_diag_desc">Bộ chẩn đoán mã hóa (30 chiến lược, A1–C10). Chỉ dùng để chẩn đoán mạng; không dùng để vận hành.</string>
     <string name="modes_cmd_title">Trình soạn thảo dòng lệnh</string>

@@ -484,7 +484,12 @@
     <string name="own_add">Стратегия қосу</string>
     <string name="own_add_hint">Бір жол — бір стратегия (ciadpi синтаксисі, {sni} қолдау көрсетіледі)</string>
     <string name="own_invalid">Стратегия қосылмады: аргументтерде қате</string>
-    <string name="own_delete_confirm">Стратегияны тізімнен өшіру керек пе?</string>
+    <string name="own_delete_button">Өшіру…</string>
+    <string name="own_delete_mode_hint">Өшіру керек стратегияларды белгілеңіз</string>
+    <string name="own_select_all">Барлығын белгілеу</string>
+    <string name="own_select_none">Белгілеуді алып тастау</string>
+    <string name="own_delete_apply">Өшіру (%1$d)</string>
+    <string name="own_delete_selected_confirm">Белгіленген стратегиялар біржола жойылады. Жалғастыру ма?</string>
     <string name="modes_diag_title">Диагностикалық тізім</string>
     <string name="modes_diag_desc">Шифрланған диагностикалық жиын (30 стратегия, A1–C10). Тек желі диагностикасы үшін; жұмыс үшін қолданылмайды.</string>
     <string name="modes_cmd_title">Командалық жол редакторы</string>

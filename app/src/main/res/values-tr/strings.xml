@@ -484,7 +484,12 @@
     <string name="own_add">Strateji ekle</string>
     <string name="own_add_hint">Bir satır — bir strateji (ciadpi sözdizimi, {sni} desteklenir)</string>
     <string name="own_invalid">Strateji eklenmedi: argüman hatası</string>
-    <string name="own_delete_confirm">Strateji listeden kaldırılsın mı?</string>
+    <string name="own_delete_button">Sil…</string>
+    <string name="own_delete_mode_hint">Silmek istediğiniz stratejileri seçin</string>
+    <string name="own_select_all">Tümünü seç</string>
+    <string name="own_select_none">Seçimi temizle</string>
+    <string name="own_delete_apply">Sil (%1$d)</string>
+    <string name="own_delete_selected_confirm">Seçilen stratejiler kalıcı olarak silinecek. Devam edilsin mi?</string>
     <string name="modes_diag_title">Tanı listesi</string>
     <string name="modes_diag_desc">Şifreli tanı seti (30 strateji, A1–C10). Yalnızca ağ tanısı için; çalıştırma için uygulanmaz.</string>
     <string name="modes_cmd_title">Komut satırı düzenleyici</string>
