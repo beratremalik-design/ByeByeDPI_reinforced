@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- D-5/3 (план v7.3 §5 п.2): строка диалога выбора стратегий
+     «Экспериментальных тестов». Режим «Одиночная стратегия» — чекбокс
+     работает как радио (выбор одной), «Несколько стратегий» — обычный
+     чекбокс. Строка пака показывает ТОЛЬКО код «№N» (показ содержимого
+     паков запрещён — грилинг Q11); записи Своего списка — код «cN»
+     (конвенция пулов D-5/2) и моно-текст; своя строка — метка
+     «Своя строка N» и моно-текст. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/expCheck"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="4dp"
+        android:orientation="vertical">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/expLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="?android:textColorPrimary"
+            tools:text="№5"/>
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/expText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textSize="12sp"
+            android:lineSpacingExtra="2dp"
+            android:textColor="?android:textColorSecondary"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:visibility="gone"
+            tools:text="-H:\&quot;ya.ru\&quot; -d1+s -o2 -s5 -r5 -a1 -An"/>
+    </LinearLayout>
+</LinearLayout>

@@ -490,6 +490,25 @@
     <string name="own_select_none">Seçimi temizle</string>
     <string name="own_delete_apply">Sil (%1$d)</string>
     <string name="own_delete_selected_confirm">Seçilen stratejiler kalıcı olarak silinecek. Devam edilsin mi?</string>
+    <!-- D-5/3: Deneysel testler -->
+    <string name="modes_exp_title">Deneysel testler</string>
+    <string name="modes_exp_desc">Tek bir stratejiyi veya birkaçını verilen parametrelerle test edin. En iyi sonuçlar Kendi listenize eklenebilir.</string>
+    <string name="exp_title">Deneysel testler</string>
+    <string name="exp_mode_single">Tek strateji</string>
+    <string name="exp_mode_multi">Birden fazla strateji</string>
+    <string name="exp_params">Parametreler</string>
+    <string name="exp_options_title">Seçenekler</string>
+    <string name="exp_options_state">Seçenekler: %1$s</string>
+    <string name="exp_option_on">%1$s açık</string>
+    <string name="exp_option_off">%1$s kapalı</string>
+    <string name="exp_incompatible">“%1$s” seçeneği %2$s stratejisiyle uyumsuz — kapatıldı</string>
+    <string name="exp_add_selected">İşaretlenenleri Kendi listenize ekle</string>
+    <string name="exp_add_hint">Kendi satırınızı ekleyin</string>
+    <string name="own_added">Kendi listenize eklendi: %1$d</string>
+    <string name="exp_select_button">Stratejiler: %1$d</string>
+    <string name="exp_select_title">Strateji seçimi</string>
+    <string name="exp_need_selection">En az bir strateji seçin</string>
+    <string name="exp_custom_label">Kendi satır %1$d</string>
     <string name="modes_diag_title">Tanı listesi</string>
     <string name="modes_diag_desc">Şifreli tanı seti (30 strateji, A1–C10). Yalnızca ağ tanısı için; çalıştırma için uygulanmaz.</string>
     <string name="modes_cmd_title">Komut satırı düzenleyici</string>

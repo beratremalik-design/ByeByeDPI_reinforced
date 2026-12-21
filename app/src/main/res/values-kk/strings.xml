@@ -490,6 +490,25 @@
     <string name="own_select_none">Белгілеуді алып тастау</string>
     <string name="own_delete_apply">Өшіру (%1$d)</string>
     <string name="own_delete_selected_confirm">Белгіленген стратегиялар біржола жойылады. Жалғастыру ма?</string>
+    <!-- D-5/3: Эксперименталды тесттер -->
+    <string name="modes_exp_title">Эксперименталды тесттер</string>
+    <string name="modes_exp_desc">Бір стратегияны немесе бірден бірнешеуін берілген параметрлермен сынау. Үздік нәтижелерді Өз тізіміңізге қосуға болады.</string>
+    <string name="exp_title">Эксперименталды тесттер</string>
+    <string name="exp_mode_single">Жеке стратегия</string>
+    <string name="exp_mode_multi">Бірнеше стратегия</string>
+    <string name="exp_params">Параметрлер</string>
+    <string name="exp_options_title">Опциялар</string>
+    <string name="exp_options_state">Опциялар: %1$s</string>
+    <string name="exp_option_on">%1$s қосулы</string>
+    <string name="exp_option_off">%1$s өшірулі</string>
+    <string name="exp_incompatible">«%1$s» опциясы %2$s стратегиясына үйлеспейді — өшірілді</string>
+    <string name="exp_add_selected">Белгіленгенлерді Өз тізіміңізге қосу</string>
+    <string name="exp_add_hint">Өз жолыңызды қосу</string>
+    <string name="own_added">Өз тізіміңізге қосылды: %1$d</string>
+    <string name="exp_select_button">Стратегиялар: %1$d</string>
+    <string name="exp_select_title">Стратегияларды таңдау</string>
+    <string name="exp_need_selection">Кемінде бір стратегия таңдаңыз</string>
+    <string name="exp_custom_label">Өз жол %1$d</string>
     <string name="modes_diag_title">Диагностикалық тізім</string>
     <string name="modes_diag_desc">Шифрланған диагностикалық жиын (30 стратегия, A1–C10). Тек желі диагностикасы үшін; жұмыс үшін қолданылмайды.</string>
     <string name="modes_cmd_title">Командалық жол редакторы</string>

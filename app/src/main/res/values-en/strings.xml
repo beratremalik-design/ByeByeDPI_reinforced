@@ -505,6 +505,25 @@
     <string name="own_select_none">Clear selection</string>
     <string name="own_delete_apply">Delete (%1$d)</string>
     <string name="own_delete_selected_confirm">The selected strategies will be deleted permanently. Continue?</string>
+    <!-- D-5/3: Experimental tests (plan v7.3 §5/§9): hub entry + lab screen -->
+    <string name="modes_exp_title">Experimental tests</string>
+    <string name="modes_exp_desc">Test a single strategy or several at once with given parameters. The best results can be added to the Own list.</string>
+    <string name="exp_title">Experimental tests</string>
+    <string name="exp_mode_single">Single strategy</string>
+    <string name="exp_mode_multi">Multiple strategies</string>
+    <string name="exp_params">Parameters</string>
+    <string name="exp_options_title">Options</string>
+    <string name="exp_options_state">Options: %1$s</string>
+    <string name="exp_option_on">%1$s on</string>
+    <string name="exp_option_off">%1$s off</string>
+    <string name="exp_incompatible">Option “%1$s” is incompatible with strategy %2$s — disabled</string>
+    <string name="exp_add_selected">Add checked to Own list</string>
+    <string name="exp_add_hint">Add own line</string>
+    <string name="own_added">Added to Own list: %1$d</string>
+    <string name="exp_select_button">Strategies: %1$d</string>
+    <string name="exp_select_title">Strategy selection</string>
+    <string name="exp_need_selection">Select at least one strategy</string>
+    <string name="exp_custom_label">Own line %1$d</string>
     <string name="modes_diag_title">Diagnostic list</string>
     <string name="modes_diag_desc">Encrypted diagnostic set (30 strategies, A1–C10). For network diagnostics only; never used for operation.</string>
     <string name="modes_cmd_title">Command-line editor</string>

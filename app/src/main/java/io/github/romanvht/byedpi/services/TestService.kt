@@ -46,7 +46,19 @@ class TestService : Service() {
          */
         const val SOURCE_PACK = TestSettings.SOURCE_PACK
         const val SOURCE_USER = TestSettings.SOURCE_USER
+        const val SOURCE_EXPERIMENTAL = TestSettings.SOURCE_EXPERIMENTAL
         const val EXTRA_SOURCE = "extra_source"
+        /**
+         * D-5/3 (план v7.3 §2.4/§5): экспериментальный прогон — dry-run.
+         * По завершении результаты показываются только в экране тестов:
+         * применение победителя, запись профиля сети, RTT-базы и State
+         * автоподбора НЕ выполняются. Таблица результатов не персистится
+         * (журнал — вне D-5, backlog). Обычный «Автоподбор» работает
+         * как раньше. Скан-бюджет и паузы D-4 действуют штатно.
+         */
+        const val EXTRA_EXPERIMENTAL = "extra_experimental"
+        /** D-5/3: ЯВНЫЙ набор строк прогона (выбор экрана тестов). */
+        const val EXTRA_COMMANDS = "extra_commands"
         private val mutableState = MutableStateFlow(TestState())
         private val resultsLock = Any()
         val state: StateFlow<TestState> = mutableState.asStateFlow()
@@ -62,13 +74,37 @@ class TestService : Service() {
          * для автоподбора); не меняет настройки пользователя.
          */
         fun start(context: Context, sourceOverride: String?) {
+            startInternal(context, sourceOverride, experimental = false, commands = null)
+        }
+
+        /**
+         * D-5/3: экспериментальный прогон (dry-run) по ЯВНОМУ набору строк
+         * экрана «Экспериментальные тесты»: одиночная стратегия или
+         * подмножество (№N пака / записи Своего списка / своя строка).
+         * Настройки пользователя не меняются; Activity-стартер для
+         * провал-диалога D-5/2 НЕ фиксируется (dry-run диалогов
+         * автоподбора не порождает — результаты видны в экране).
+         */
+        fun start(context: Context, commands: List<String>) {
+            startInternal(context, null, experimental = true, commands = commands)
+        }
+
+        private fun startInternal(
+            context: Context,
+            sourceOverride: String?,
+            experimental: Boolean,
+            commands: List<String>?,
+        ) {
             if (isRunning) return
             // D-5/2 (план §4): запоминаем Activity, начавшую прогон, —
             // при полном провале диалог «Все стратегии провалились»
             // показывается ТОЛЬКО если прогон запущен с экрана; тихие/
             // программные пути (автозапуск, контекст не Activity) ведут
             // себя как прежде — без диалога.
-            AutopilotManager.noteRunActivity(context)
+            // D-5/3: экспериментальный прогон — dry-run, провал-диалог не
+            // его контур; стартер не фиксируется (ссылка остаётся от
+            // предыдущего полного прогона и будет погашена им же).
+            if (!experimental) AutopilotManager.noteRunActivity(context)
             ServiceManager.refresh(context)
             val previous = state.value
             mutableState.value = previous.copy(
@@ -82,6 +118,10 @@ class TestService : Service() {
             try {
                 val intent = Intent(context, TestService::class.java).setAction(START_ACTION)
                 if (sourceOverride != null) intent.putExtra(EXTRA_SOURCE, sourceOverride)
+                if (experimental) {
+                    intent.putExtra(EXTRA_EXPERIMENTAL, true)
+                    intent.putStringArrayListExtra(EXTRA_COMMANDS, ArrayList(commands ?: emptyList()))
+                }
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {
                 mutableState.value = previous.copy(failed = true)
@@ -139,6 +179,15 @@ class TestService : Service() {
     /** Источник стратегий текущего прогона (из intent extra), см. EXTRA_SOURCE. */
     private var sourceOverride: String? = null
 
+    /**
+     * D-5/3: признаки экспериментального (dry-run) прогона и его ЯВНЫЙ
+     * набор строк (см. EXTRA_EXPERIMENTAL / EXTRA_COMMANDS). Читаются на
+     * START_ACTION; экспериментальный прогон не персистит результаты и
+     * идёт мимо контура автоподбора.
+     */
+    private var experimentalRun = false
+    private var extraCommands: List<String>? = null
+
     override fun onCreate() {
         super.onCreate()
         registerNotificationChannel(this, CHANNEL, R.string.title_test)
@@ -152,6 +201,8 @@ class TestService : Service() {
             START_ACTION -> {
                 try {
                     sourceOverride = intent?.getStringExtra(EXTRA_SOURCE)
+                    experimentalRun = intent?.getBooleanExtra(EXTRA_EXPERIMENTAL, false) ?: false
+                    extraCommands = intent?.getStringArrayListExtra(EXTRA_COMMANDS)
                     startForeground()
                     if (!isRunning) {
                         @Suppress("DEPRECATION")
@@ -190,6 +241,12 @@ class TestService : Service() {
         val previous = state.value.copy(isRunning = false, isStopping = false)
         testJob = scope.launch(start = CoroutineStart.LAZY) {
             val testingJob = coroutineContext.job
+            // D-5/3: признаки экспериментального прогона фиксируются НА
+            // СТАРТЕ job (локали) — stray-intent на идущий прогон не
+            // переключает его контур (тот же паттерн, что у snapshot'а
+            // настроек ниже).
+            val isExperimentalRun = experimentalRun
+            val runExtraCommands = extraCommands
             var settings: TestSettings? = null
             var currentStrategy: StrategyResult? = null
             var prepared = false
@@ -208,13 +265,19 @@ class TestService : Service() {
                 if (state.value.isStopping) {
                     throw CancellationException("Proxy test stopped")
                 }
-                val options = withContext(Dispatchers.IO) { loadSettings() }
+                val options = withContext(Dispatchers.IO) { loadSettings(isExperimentalRun, runExtraCommands) }
                 settings = options
                 if (options.sites.isEmpty()) {
                     Toast.makeText(this@TestService, R.string.test_settings_domain_empty, Toast.LENGTH_LONG).show()
                     return@launch
                 }
-                Log.i(TAG, "Proxy test source=${options.source}, strategies=${options.commands.size}, sites=${options.sites.size}")
+                if (options.commands.isEmpty()) {
+                    // D-5/3: пустой набор экспериментального прогона — экран
+                    // обязан дать минимум одну стратегию (план §5 п.2).
+                    Toast.makeText(this@TestService, R.string.exp_need_selection, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                Log.i(TAG, "Proxy test source=${options.source}, strategies=${options.commands.size}, sites=${options.sites.size}, experimental=$isExperimentalRun")
                 strategies.addAll(options.commands.mapIndexed { index, command ->
                     StrategyResult(command = command, code = options.codes.getOrNull(index))
                 })
@@ -222,11 +285,15 @@ class TestService : Service() {
                 getPreferences().edit(commit = true) { putBoolean("is_test_running", true) }
                 publish(strategies, 0)
                 ServiceManager.waitStop()
-                val configurations = withContext(Dispatchers.IO) {
+                // D-5/3: конфигурации ЭКСПЕРИМЕНТАЛЬНОГО прогона собираются
+                // на старте КАЖДОЙ стратегии (после отщёлкивания
+                // несовместимых опций — реестр может писать pref-ключи);
+                // обычные прогоны — заранее, эталонно (как в D-4).
+                val configurations = if (!isExperimentalRun) withContext(Dispatchers.IO) {
                     options.commands.map { command ->
                         runCatching { testConfiguration(this@TestService, command, options.host, options.port) }
                     }
-                }
+                } else null
 
                 for ((index, strategy) in strategies.withIndex()) {
                     ensureActive()
@@ -234,17 +301,39 @@ class TestService : Service() {
                     // диагностики за час требует подтверждения продолжения;
                     // «Остановить» завершает прогон корректно — результаты
                     // сохраняются, pickBest по отсканированному (§1.1)
+                    // D-5/3 (риск §10 п.5): экспериментальные прогоны считаются
+                    // бюджетом так же, как автоподбор — отдельно не исключены.
                     if (!ScanBudget.gate(applicationContext)) break
                     currentStrategy = strategy
                     strategy.totalRequests = options.sites.size * options.requestsCount
                     publish(strategies, index + 1)
-                    val configuration = configurations[index].getOrNull()
+                    val configuration = if (isExperimentalRun) {
+                        // D-5/3 (план §5 п.6): перед запуском каждой стратегии
+                        // реестр проверяет совместимость; включённая
+                        // несовместимая опция «отщёлкивается» (pref OFF +
+                        // toast), прогон продолжается.
+                        val label = strategy.code
+                            ?: StrategyCodes.displayFor(
+                                strategy.command,
+                                getPreferences().getStringNotNull("byedpi_proxytest_sni", "ya.ru"),
+                            )
+                        TestOptionsRegistry.enforceCompatibility(applicationContext, label, strategy.command)
+                        runCatching {
+                            buildExperimentalConfiguration(strategy.command, options)
+                        }.getOrNull()
+                    } else {
+                        configurations!![index].getOrNull()
+                    }
                     if (configuration == null || !checkStrategy(strategy, strategies, configuration, options)) {
                         resetStrategyResult(strategy, options)
                     }
                     strategy.isCompleted = true
                     publish(strategies)
-                    saveResults(strategies)
+                    // D-5/3 (план §5 п.9): инкрементальное сохранение — только
+                    // для ОБЫЧНЫХ прогонов (защита от смерти процесса в
+                    // середине скана); таблица результатов ЭКСПЕРИМЕНТАЛЬНОГО
+                    // прогона не персистится вовсе.
+                    if (!isExperimentalRun) saveResults(strategies)
                     stopEngine()
                     currentStrategy = null
                     delay(options.delaySec * 500L)
@@ -275,11 +364,17 @@ class TestService : Service() {
                     }
                     stopEngine()
                     if (prepared) {
-                        try {
-                            saveResults(strategies)
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Failed to save proxy test results", e)
-                            failed = true
+                        // D-5/3 (план §5 п.9): таблица результатов
+                        // ЭКСПЕРИМЕНТАЛЬНОГО прогона не персистится (журнал —
+                        // backlog); общий признак прогона сбрасывается как
+                        // прежде.
+                        if (!isExperimentalRun) {
+                            try {
+                                saveResults(strategies)
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Failed to save proxy test results", e)
+                                failed = true
+                            }
                         }
                         getPreferences().edit(commit = true) { putBoolean("is_test_running", false) }
                     }
@@ -310,7 +405,7 @@ class TestService : Service() {
                     // сервиса движка открыто (Android 12+). Одиночный X2 и
                     // Проба идут мимо TestService — профиль не пишут (как и
                     // прежде, контроль здоровья ≠ подбор).
-                    if (prepared) {
+                    if (prepared && !isExperimentalRun) {
                         try {
                             AutopilotManager.onTestRunCompleted(
                                 this@TestService, snapshot(strategies), settings?.source ?: SOURCE_PACK,
@@ -326,6 +421,30 @@ class TestService : Service() {
             }
         }
         testJob?.start()
+    }
+
+    /**
+     * D-5/3 (план §5 п.4): сборка конфигурации ЭКСПЕРИМЕНТАЛЬНОГО прогона
+     * с опциями реестра — та же формула, что на рабочем старте движка
+     * (ByeDpiProxyCmdPreferences(preferences, context)): рандомизация
+     * шаблона (chaos, seed на каждый старт стратегии) + глобальные
+     * kernel-флаги (P10) + --doh (P11) в конце команды. Обычные прогоны
+     * (автоподбор, полный X2) идут мимо опций — эталонные (семантика
+     * P9/P10/P11 не меняется, приёмка D-5/3 п.8).
+     */
+    private fun buildExperimentalConfiguration(command: String, options: TestSettings): Configuration {
+        val prefs = getPreferences()
+        val template = if (StrategyChaos.isEnabled(prefs)) {
+            StrategyChaos.randomizeForStart(prefs, command)
+        } else {
+            command
+        }
+        val base = testConfiguration(this, template, options.host, options.port)
+        val extras = buildList {
+            if (StrategyChaos.isKernelEnabled(prefs)) addAll(StrategyChaos.KERNEL_ARGS)
+            DnsOverHttps.argsFor(prefs)?.let { addAll(it) }
+        }
+        return if (extras.isEmpty()) base else base.copy(args = base.args + extras)
     }
 
     private suspend fun checkStrategy(
@@ -411,7 +530,10 @@ class TestService : Service() {
         }
     }
 
-    private fun loadSettings(): TestSettings {
+    private fun loadSettings(
+        isExperimental: Boolean,
+        runExtraCommands: List<String>?,
+    ): TestSettings {
         val prefs = getPreferences()
         val userCommands = prefs.getBoolean("byedpi_proxytest_usercommands", false)
         // U5: только пак 30 или свой список пользователя; asset-список
@@ -422,7 +544,13 @@ class TestService : Service() {
         // а не тихий сбой: контур завершения (профиль / флаг автоподбора /
         // автоподключение) работает при любом источнике — см. колбэк
         // [AutopilotManager.onTestRunCompleted] в finally-блоке прогона.
-        val source = if (userCommands) SOURCE_USER else (sourceOverride ?: SOURCE_PACK)
+        // D-5/3: экспериментальный прогон — ЯВНЫЙ набор строк экрана
+        // (EXTRA_COMMANDS); тумблер «свой список» на него не влияет.
+        val source = when {
+            isExperimental -> SOURCE_EXPERIMENTAL
+            userCommands -> SOURCE_USER
+            else -> (sourceOverride ?: SOURCE_PACK)
+        }
         val sniValue = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
         val content = when (source) {
             // D-5/2 (план §4): свой список читается из OwnList (ключ
@@ -430,15 +558,22 @@ class TestService : Service() {
             // старого ключа при первом чтении, fallback-чтение — защита
             // кривых апгрейдов). {sni} подставляется ниже, как раньше.
             SOURCE_USER -> OwnList.effectiveCommands(prefs)
+            // D-5/3: ЯВНЫЙ набор строк «Экспериментальных тестов» —
+            // №N пака / записи Своего списка / своя строка экрана;
+            // {sni} подставляется на прогоне, как у остальных источников.
+            SOURCE_EXPERIMENTAL -> runExtraCommands?.joinToString("\n") ?: ""
             else -> DefaultStrategyPack.PACK.joinToString("\n")
         }
         val commands = content.replace("{sni}", "\"${sniValue}\"").lines().map { it.trim() }.filter { it.isNotEmpty() }
         // U5: коды пака (A1..C10) присваиваются по индексу — сопоставлением
         // строк больше не занимаемся (см. StrategyCodes.displayFor).
         val codes = when (source) {
-            SOURCE_PACK -> commands.map { substituted ->
+            SOURCE_PACK, SOURCE_EXPERIMENTAL -> commands.map { substituted ->
                 // U5: прямое совпадение (стратегии без {sni}), затем
                 // восстановление плейсхолдера (стратегии с {sni}).
+                // D-5/3: тот же lookup для ЯВНОГО набора — строки пака
+                // получают коды «№N», свои строки/записи списка остаются
+                // без кода (показываются как есть).
                 val index = DefaultStrategyPack.PACK.indexOf(substituted)
                     .takeIf { it >= 0 }
                     ?: DefaultStrategyPack.PACK.indexOf(substituted.replace("\"$sniValue\"", "{sni}"))
@@ -498,7 +633,9 @@ class TestService : Service() {
         val value = state.value
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.title_test))
+            // D-5/3: уведомление экспериментального прогона подписано
+            // «Экспериментальные тесты» (dry-run, профиль не пишется).
+            .setContentTitle(getString(if (experimentalRun) R.string.exp_title else R.string.title_test))
             .setContentText(getString(R.string.test_process, value.currentStrategy, value.strategies.size))
             .setProgress(value.strategies.size, value.strategies.count { it.isCompleted }, value.currentStrategy == 0)
             .setOngoing(true)

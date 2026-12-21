@@ -12,6 +12,9 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.color.MaterialColors
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.data.StrategyResult
@@ -23,18 +26,33 @@ import io.github.romanvht.byedpi.utility.getPreferences
 
 class StrategyResultAdapter(
     private val context: Context,
-    private val onApply: (String) -> Unit
+    private val onApply: (String) -> Unit,
+    /**
+     * D-5/3: колбэк изменения отметок «в Свой список» — экран обновляет
+     * доступность кнопки «Добавить отмеченные в Свой список».
+     */
+    private val onOwnChecksChanged: (() -> Unit)? = null,
 ) : RecyclerView.Adapter<StrategyResultAdapter.StrategyViewHolder>() {
 
     private var isTesting = false
     private val strategies = mutableListOf<StrategyResult>()
+
+    /**
+     * D-5/3 (план v7.3 §5 п.7): команды, отмеченные чекбоксом
+     * «в Свой список». Ключ — СТРОКА команды (уникальна в таблице:
+     * пак не содержит дубликатов, OwnList и набор экрана дедупируют);
+     * переживает переупорядочивание таблицы.
+     */
+    private val ownChecked = mutableSetOf<String>()
 
     // U2: стратегии пака показываются кодами A1..C10, не сырыми строками.
     private val testSni: String =
         context.getPreferences().getStringNotNull("byedpi_proxytest_sni", "ya.ru")
 
     class StrategyViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val resultCard: MaterialCardView = view.findViewById(R.id.resultCard)
         val commandTextView: TextView = view.findViewById(R.id.commandTextView)
+        val ownCheck: MaterialCheckBox = view.findViewById(R.id.addToOwnCheck)
         val progressLayout: LinearLayout = view.findViewById(R.id.progressLayout)
         val progressBar: ProgressBar = view.findViewById(R.id.progressBar)
         val progressTextView: TextView = view.findViewById(R.id.progressTextView)
@@ -66,6 +84,12 @@ class StrategyResultAdapter(
         return holder
     }
 
+    /** D-5/3: лучший результат — максимум баллов среди завершённых строк. */
+    private fun bestCommand(): String? = strategies
+        .filter { it.isCompleted && it.totalRequests > 0 }
+        .maxByOrNull { it.successCount }
+        ?.command
+
     @SuppressLint("SetTextI18n")
     override fun onBindViewHolder(holder: StrategyViewHolder, position: Int) {
         val strategy = strategies[position]
@@ -74,6 +98,25 @@ class StrategyResultAdapter(
         // код берётся из прогона (по индексу пака), строковое сопоставление — запасной путь
         holder.commandTextView.text = strategy.code
             ?: StrategyCodes.displayFor(strategy.command, testSni)
+
+        // D-5/3: чекбокс «в Свой список» — у ЗАВЕРШЁННЫХ строк.
+        holder.ownCheck.setOnCheckedChangeListener(null)
+        holder.ownCheck.isVisible = strategy.isCompleted
+        holder.ownCheck.isChecked = strategy.command in ownChecked
+        holder.ownCheck.setOnCheckedChangeListener { _, checked ->
+            if (checked) ownChecked.add(strategy.command) else ownChecked.remove(strategy.command)
+            onOwnChecksChanged?.invoke()
+        }
+
+        // D-5/3: лучший результат подсвечен обводкой карточки.
+        if (strategy.isCompleted && strategy.command == bestCommand()) {
+            holder.resultCard.strokeWidth = (2 * holder.resultCard.resources.displayMetrics.density).toInt()
+            holder.resultCard.strokeColor = MaterialColors.getColor(
+                holder.resultCard, androidx.appcompat.R.attr.colorPrimary,
+            )
+        } else {
+            holder.resultCard.strokeWidth = 0
+        }
 
         if (strategy.totalRequests > 0) {
             holder.progressLayout.visibility = View.VISIBLE
@@ -180,6 +223,24 @@ class StrategyResultAdapter(
 
         strategies.addAll(sorted)
         notifyDataSetChanged()
+    }
+
+    /**
+     * D-5/3: отмеченные команды в ПОРЯДКЕ ТАБЛИЦЫ (лучшая — выше).
+     * Порядок сохраняется в OwnList (порядок добавления).
+     */
+    fun getOwnCheckedCommands(): List<String> =
+        strategies.filter { it.command in ownChecked }.map { it.command }
+
+    fun hasOwnChecks(): Boolean = ownChecked.isNotEmpty()
+
+    /** Сброс отметок (новый прогон на экране / после добавления). */
+    @SuppressLint("NotifyDataSetChanged")
+    fun clearOwnChecks() {
+        if (ownChecked.isEmpty()) return
+        ownChecked.clear()
+        notifyDataSetChanged()
+        onOwnChecksChanged?.invoke()
     }
 
     private fun showCommandMenu(command: String) {

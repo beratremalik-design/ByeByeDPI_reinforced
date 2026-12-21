@@ -17,5 +17,11 @@ data class TestSettings(
     companion object {
         const val SOURCE_PACK = "pack"
         const val SOURCE_USER = "user"
+        /**
+         * D-5/3 (план v7.3 §5): экспериментальный прогон «Экспериментальных
+         * тестов» — ЯВНЫЙ набор строк экрана, dry-run (dry-run контур в
+         * TestService; стратегия/профиль/RTT-база/State не затрагиваются).
+         */
+        const val SOURCE_EXPERIMENTAL = "experimental"
     }
 }

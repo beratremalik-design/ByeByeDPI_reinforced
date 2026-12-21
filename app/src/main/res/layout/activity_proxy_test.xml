@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- D-5/3 (план v7.3 §5): экран «Подбор стратегий» модифицирован в
+     «Экспериментальные тесты» (грилинг Q3 — развитие, не новый экран).
+     Сверху вниз:
+     - переключатель режима прогона «Одиночная стратегия»/«Несколько
+       стратегий» (expModeToggle);
+     - кнопки набора стратегий (диалог выбора) и «Параметры» (существующий
+       экран настроек теста — Q2, параметры как в автоподборе);
+     - карточка «Опции» — тумблеры строятся из TestOptionsRegistry
+       (реальные pref-ключи; новые опции добавляются одной записью);
+     - кнопка старта, индикатор активных опций НАД прогрессом (план §5 п.5,
+       живой до и во время прогона) и строка прогресса;
+     - таблица результатов (существующий адаптер) + чекбоксы
+       «в Свой список» у каждой строки и кнопка «Добавить отмеченные…»;
+     - дисклеймер.
+     Тематика — панк-оверлей BaseActivity (W11). -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -15,34 +30,164 @@
         android:orientation="vertical"
         android:background="?android:attr/colorBackground">
 
+        <!-- Режим прогона (план §5 п.2): Одиночная / Несколько. -->
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/expModeToggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="12dp"
+            app:singleSelection="true"
+            app:selectionRequired="true">
+
+            <Button
+                android:id="@+id/expModeSingle"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/exp_mode_single" />
+
+            <Button
+                android:id="@+id/expModeMulti"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/exp_mode_multi" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <!-- Набор стратегий (диалог выбора) + Параметры (Q2). -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingTop="16dp"
-            android:paddingBottom="12dp">
+            android:orientation="horizontal"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="12dp">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/startStopButton"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:layout_gravity="center_horizontal"
+                android:id="@+id/expSelectButton"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:paddingLeft="10pt"
-                android:paddingRight="10pt"
-                android:textAllCaps="true"
-                android:focusable="true"
-                app:strokeWidth="0dp"
-                android:text="@string/test_start" />
+                android:text="@string/exp_select_button" />
 
-            <TextView
-                android:id="@+id/progressTextView"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/expParamsButton"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/exp_params" />
+        </LinearLayout>
+
+        <!-- Опции (план §5 п.4): сворачиваемая карточка, тумблеры
+             достраиваются из TestOptionsRegistry на onCreate. -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/expOptionsCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="12dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="1dp"
+            app:strokeWidth="0dp">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAlignment="center"
-                android:paddingTop="6dp"/>
-        </LinearLayout>
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <LinearLayout
+                    android:id="@+id/expOptionsHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp">
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/expOptionsTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/exp_options_title"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="?android:textColorPrimary" />
+
+                    <ImageView
+                        android:id="@+id/expOptionsExpandIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_arrow_down"
+                        android:contentDescription="@string/exp_options_title" />
+                </LinearLayout>
+
+                <!-- Строки-тумблеры добавляются программно из реестра. -->
+                <LinearLayout
+                    android:id="@+id/expOptionsContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="6dp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/startStopButton"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingLeft="10pt"
+            android:paddingRight="10pt"
+            android:textAllCaps="true"
+            android:focusable="true"
+            app:strokeWidth="0dp"
+            android:text="@string/test_start" />
+
+        <!-- Индикатор активных опций — строка НАД прогрессом (план §5 п.5). -->
+        <TextView
+            android:id="@+id/expOptionsIndicator"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:textAlignment="center"
+            android:textSize="12sp"
+            android:textColor="?android:textColorSecondary"
+            android:paddingTop="6dp"/>
+
+        <TextView
+            android:id="@+id/progressTextView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAlignment="center"
+            android:paddingTop="6dp"/>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/strategiesRecyclerView"
@@ -52,6 +197,19 @@
             android:clipToPadding="false"
             android:paddingTop="0dp"
             android:paddingBottom="4dp" />
+
+        <!-- D-5/3 (план §5 п.7): добавление отмеченных результатов
+             в «Свой список» (OwnList.add, дедуп). -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/expAddSelectedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="@string/exp_add_selected"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/disclaimerTextView"

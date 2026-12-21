@@ -491,6 +491,25 @@
     <string name="own_select_none">Bỏ chọn tất cả</string>
     <string name="own_delete_apply">Xóa (%1$d)</string>
     <string name="own_delete_selected_confirm">Các chiến lược đã chọn sẽ bị xóa vĩnh viễn. Tiếp tục?</string>
+    <!-- D-5/3: Kiểm thử thực nghiệm -->
+    <string name="modes_exp_title">Kiểm thử thực nghiệm</string>
+    <string name="modes_exp_desc">Kiểm thử một chiến lược hoặc nhiều chiến lược cùng lúc với các tham số đã đặt. Có thể thêm kết quả tốt nhất vào Danh sách của bạn.</string>
+    <string name="exp_title">Kiểm thử thực nghiệm</string>
+    <string name="exp_mode_single">Một chiến lược</string>
+    <string name="exp_mode_multi">Nhiều chiến lược</string>
+    <string name="exp_params">Tham số</string>
+    <string name="exp_options_title">Tùy chọn</string>
+    <string name="exp_options_state">Tùy chọn: %1$s</string>
+    <string name="exp_option_on">%1$s bật</string>
+    <string name="exp_option_off">%1$s tắt</string>
+    <string name="exp_incompatible">Tùy chọn “%1$s” không tương thích với chiến lược %2$s — đã tắt</string>
+    <string name="exp_add_selected">Thêm các mục đã chọn vào Danh sách của bạn</string>
+    <string name="exp_add_hint">Thêm dòng riêng của bạn</string>
+    <string name="own_added">Đã thêm vào Danh sách của bạn: %1$d</string>
+    <string name="exp_select_button">Chiến lược: %1$d</string>
+    <string name="exp_select_title">Chọn chiến lược</string>
+    <string name="exp_need_selection">Hãy chọn ít nhất một chiến lược</string>
+    <string name="exp_custom_label">Dòng riêng %1$d</string>
     <string name="modes_diag_title">Danh sách chẩn đoán</string>
     <string name="modes_diag_desc">Bộ chẩn đoán mã hóa (30 chiến lược, A1–C10). Chỉ dùng để chẩn đoán mạng; không dùng để vận hành.</string>
     <string name="modes_cmd_title">Trình soạn thảo dòng lệnh</string>
