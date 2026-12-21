@@ -528,6 +528,7 @@
     <string name="exp_select_title">Выбор стратегий</string>
     <string name="exp_need_selection">Выберите хотя бы одну стратегию</string>
     <string name="exp_custom_label">Своя строка %1$d</string>
+    <string name="exp_empty_hint">Набор пуст. Добавьте свою строку или выберите включённые записи в «Своём списке».</string>
     <string name="modes_diag_title">Диагностический список</string>
     <string name="modes_diag_desc">Зашифрованный диагностический набор (30 стратегий, A1–C10). Только для диагностики сети; для работы не применяется.</string>
     <string name="modes_cmd_title">Редактор командной строки</string>

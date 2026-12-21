@@ -2,10 +2,12 @@
 <!-- D-5/3 (план v7.3 §5 п.2): строка диалога выбора стратегий
      «Экспериментальных тестов». Режим «Одиночная стратегия» — чекбокс
      работает как радио (выбор одной), «Несколько стратегий» — обычный
-     чекбокс. Строка пака показывает ТОЛЬКО код «№N» (показ содержимого
-     паков запрещён — грилинг Q11); записи Своего списка — код «cN»
-     (конвенция пулов D-5/2) и моно-текст; своя строка — метка
-     «Своя строка N» и моно-текст. -->
+     чекбокс. Записи Своего списка — код «cN» (конвенция пулов D-5/2)
+     и моно-текст; своя строка — метка «Своя строка N» и моно-текст.
+     D-5/3fix1: паковык «только код» ушли вместе с паком из набора —
+     свой текст показывается у КАЖДОЙ строки (gone снят).
+     В режиме удаления (D-5/3fix1) коды maxLines/ellipsize снимаются
+     кодом — текст развёрнут полностью (видно, ЧТО удаляется). -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -40,7 +42,7 @@
             android:textSize="14sp"
             android:textStyle="bold"
             android:textColor="?android:textColorPrimary"
-            tools:text="№5"/>
+            tools:text="c1"/>
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/expText"
@@ -52,7 +54,6 @@
             android:textColor="?android:textColorSecondary"
             android:maxLines="2"
             android:ellipsize="end"
-            android:visibility="gone"
             tools:text="-H:\&quot;ya.ru\&quot; -d1+s -o2 -s5 -r5 -a1 -An"/>
     </LinearLayout>
 </LinearLayout>

@@ -510,6 +510,7 @@
     <string name="exp_select_title">Chọn chiến lược</string>
     <string name="exp_need_selection">Hãy chọn ít nhất một chiến lược</string>
     <string name="exp_custom_label">Dòng riêng %1$d</string>
+    <string name="exp_empty_hint">Tập hợp trống. Thêm dòng riêng của bạn hoặc chọn các mục đang bật trong Danh sách của bạn.</string>
     <string name="modes_diag_title">Danh sách chẩn đoán</string>
     <string name="modes_diag_desc">Bộ chẩn đoán mã hóa (30 chiến lược, A1–C10). Chỉ dùng để chẩn đoán mạng; không dùng để vận hành.</string>
     <string name="modes_cmd_title">Trình soạn thảo dòng lệnh</string>

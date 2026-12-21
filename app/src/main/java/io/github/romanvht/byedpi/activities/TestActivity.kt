@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.net.VpnService
 import android.os.Bundle
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -33,7 +34,6 @@ import com.google.android.material.textview.MaterialTextView
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.adapters.StrategyResultAdapter
 import io.github.romanvht.byedpi.data.AppStatus
-import io.github.romanvht.byedpi.data.DefaultStrategyPack
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.data.StrategyResult
@@ -57,9 +57,21 @@ import kotlinx.coroutines.withContext
  * D-5/3 (план v7.3 §5): экран «Подбор стратегий» (W5) модифицирован в
  * «Экспериментальные тесты» (грилинг Q3 — развитие, не новый экран).
  * Лаборатория пользователя: прогон одиночной стратегии или набора
- * (№N пака / записи Своего списка / своя строка) с полным набором опций
- * и индикатором их состояния; результаты — поставщик Своего списка
- * (чекбоксы «в Свой список» + «Добавить отмеченные», дедуп OwnList.add).
+ * (ВКЛЮЧЕННЫЕ записи Своего списка «cN» / свои строки экрана) с полным
+ * набором опций и индикатором их состояния; результаты — поставщик
+ * Своего списка (чекбоксы «в Свой список» + «Добавить отмеченные»,
+ * дедуп OwnList.add).
+ *
+ * D-5/3fix1 (отчёт пользователя 2026-12-22): пак «Стандартный список»
+ * (№1..№22) из набора УБРАН — не отображается и не задействуется:
+ * экспериментальный прогон — методика ручного подбора и тестирования
+ * ТОЛЬКО стратегий, придуманных самим пользователем; набор по умолчанию
+ * ПУСТ (минимум 1 выбирается на экране, guard остался). Свои строки
+ * экрана удаляются ЯВНЫМ режимом с чекбоксами — механика D-5/2fix1
+ * «Своего списка»: «Удалить…» → отметки (текст развёрнут полностью) →
+ * «Выбрать все»/«Отмена»/«Удалить (N)» → подтверждение; Back в режиме
+ * выходит из режима, а не закрывает диалог; записи Своего списка в
+ * режиме не участвуют (управляются на своём экране).
  *
  * Dry-run (план §2.4): прогон идёт с флагом EXPERIMENTAL — по завершении
  * НЕ применяет стратегию, НЕ пишет профиль сети и RTT-базу, НЕ обновляет
@@ -113,6 +125,25 @@ class TestActivity : BaseActivity() {
     /** Свои строки набора (добавлены на экране; в OwnList не пишутся). */
     private val customItems = mutableListOf<String>()
 
+    // ---------- D-5/3fix1: режим удаления своих строк (механика D-5/2fix1) ----------
+
+    /**
+     * Режим удаления в диалоге набора: строки своих строк показывают
+     * чекбоксы-отметки, записи Своего списка скрыты (удаляются на своём
+     * экране), удаление — после подтверждения.
+     */
+    private var selectDeleteMode = false
+
+    /** Отмеченные к удалению ключи своих строк (валидны только в режиме). */
+    private val deleteMarks = mutableSetOf<String>()
+
+    /** Панели/кнопки диалога набора (перестраиваются на каждое открытие). */
+    private var selectAddBar: View? = null
+    private var selectDeleteBar: View? = null
+    private var selectDeleteButton: MaterialButton? = null
+    private var selectAllMarksButton: MaterialButton? = null
+    private var applyDeleteMarksButton: MaterialButton? = null
+
     /** Карточка опций развёрнута (сворачиваемая, старт — свёрнута). */
     private var optionsExpanded = false
 
@@ -126,11 +157,15 @@ class TestActivity : BaseActivity() {
      */
     private var syncingOptions = false
 
-    /** Элемент набора прогона. Команда — КАК В OwnList ({sni} не тронут). */
+    /**
+     * Элемент набора прогона. Команда — КАК В OwnList ({sni} не тронут).
+     * D-5/3fix1: detail непустой всегда — паковык «только код» ушли вместе
+     * с паком из набора, у всех элементов показывается свой текст.
+     */
     private data class RunItem(
         val key: String,
         val label: String,
-        val detail: String?,
+        val detail: String,
         val command: String,
     )
 
@@ -140,7 +175,6 @@ class TestActivity : BaseActivity() {
     private var selectItems: List<RunItem> = emptyList()
 
     companion object {
-        private const val PACK_KEY_PREFIX = "p:"
         private const val OWN_KEY_PREFIX = "o:"
         private const val CUSTOM_KEY_PREFIX = "x:"
     }
@@ -189,8 +223,8 @@ class TestActivity : BaseActivity() {
         // 1500 соединений/час) — экран Экспериментальных тестов участвует
         ScanBudget.observeDialog(this)
 
-        // D-5/3: дефолт набора — одиночный прогон №1 (сразу можно Старт).
-        if (selectedKeys.isEmpty()) selectedKeys.add(PACK_KEY_PREFIX + 0)
+        // D-5/3fix1: набор по умолчанию ПУСТ — методика ручного подбора
+        // (стратегии выбираются на экране; минимум 1 проверяет Старт).
 
         buildOptionsControls()
         findViewById<View>(R.id.expOptionsHeader).setOnClickListener { toggleOptionsExpanded() }
@@ -271,22 +305,15 @@ class TestActivity : BaseActivity() {
     // ---------- набор прогона ----------
 
     /**
-     * Элементы набора на текущем состоянии списков: №1..№22 пака
-     * (только коды — содержимое паков не показывается, Q11), ВКЛЮЧЕННЫЕ
-     * записи Своего списка (код «cN» — конвенция пулов D-5/2; выключенные
-     * записи исключены прогоном «Своих стратегий» и здесь), свои строки
-     * экрана. Команды — как в OwnList: {sni} подставляет TestService.
+     * Элементы набора на текущем состоянии списков: ВКЛЮЧЕННЫЕ записи
+     * Своего списка (код «cN» — конвенция пулов D-5/2; выключенные записи
+     * исключены прогоном «Своих стратегий» и здесь) и свои строки экрана.
+     * D-5/3fix1: пак «Стандартный список» НЕ входит — не отображается и не
+     * задействуется (методика ручного подбора СВОИХ стратегий).
+     * Команды — как в OwnList: {sni} подставляет TestService.
      */
     private fun selectionItems(): List<RunItem> {
         val items = mutableListOf<RunItem>()
-        DefaultStrategyPack.PACK.indices.forEach { index ->
-            items.add(RunItem(
-                key = PACK_KEY_PREFIX + index,
-                label = StrategyCodes.codeFor(index),
-                detail = null,
-                command = DefaultStrategyPack.PACK[index],
-            ))
-        }
         OwnList.enabledCommands(prefs).forEachIndexed { index, text ->
             items.add(RunItem(
                 key = OWN_KEY_PREFIX + index,
@@ -336,34 +363,42 @@ class TestActivity : BaseActivity() {
 
     /**
      * Диалог набора: строки с чекбоксами (одиночный режим — радио-выбор:
-     * отметка одной снимает остальные) + «Добавить свою строку»
-     * (валидация как в OwnList.add, дедуп по точному тексту).
+     * отметка одной снимает остальные) + панели «Добавить свою строку»/
+     * «Удалить…» и режима удаления (D-5/3fix1 — механика D-5/2fix1;
+     * валидация добавления как в OwnList.add, дедуп по точному тексту).
      */
     private fun showSelectDialog() {
         selectItems = selectionItems()
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         selectRowsContainer = rows
         val scroll = ScrollView(this).apply { addView(rows) }
-        val addButton = MaterialButton(this).apply {
-            text = getString(R.string.exp_add_hint)
-            insetTop = 0
-            insetBottom = 0
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-        }
-        addButton.setOnClickListener { showAddCustomDialog() }
+
+        val bars = LayoutInflater.from(this)
+            .inflate(R.layout.view_exp_dialog_bars, null, false) as LinearLayout
+        selectAddBar = bars.findViewById(R.id.expDialogAddBar)
+        selectDeleteBar = bars.findViewById(R.id.expDialogDeleteBar)
+        selectDeleteButton = bars.findViewById<MaterialButton>(R.id.expDialogDeleteButton)
+            .apply { setOnClickListener { enterSelectDeleteMode() } }
+        bars.findViewById<MaterialButton>(R.id.expDialogAddButton)
+            .apply { setOnClickListener { showAddCustomDialog() } }
+        selectAllMarksButton = bars.findViewById<MaterialButton>(R.id.expDialogSelectAllButton)
+            .apply { setOnClickListener { toggleSelectAllMarks() } }
+        bars.findViewById<MaterialButton>(R.id.expDialogCancelButton)
+            .apply { setOnClickListener { exitSelectDeleteMode() } }
+        applyDeleteMarksButton = bars.findViewById<MaterialButton>(R.id.expDialogApplyDeleteButton)
+            .apply { setOnClickListener { confirmDeleteMarked() } }
+
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
         container.addView(scroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(300)))
-        container.addView(addButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(dp(12), dp(4), dp(12), dp(8))
-        })
+        container.addView(bars, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         renderSelectRows()
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(getString(R.string.exp_select_title))
             .setView(container)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -375,16 +410,63 @@ class TestActivity : BaseActivity() {
             }
             .setOnDismissListener {
                 selectRowsContainer = null
+                // Любое закрытие диалога сбрасывает режим удаления
+                // (открытие заново начинается с обычного вида).
+                selectDeleteMode = false
+                deleteMarks.clear()
                 refreshSelectionSummary()
             }
             .show()
+        // Back в режиме удаления — выход из режима, а не закрытие диалога
+        // (механика D-5/2fix1, адаптированная для диалога: свой key-listener,
+        // OnBackPressedCallback диалогу недоступен).
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_BACK &&
+                event.action == KeyEvent.ACTION_UP && selectDeleteMode
+            ) {
+                exitSelectDeleteMode()
+                true
+            } else false
+        }
     }
 
-    /** Пересборка строк диалога по текущим selectItems/selectedKeys. */
+    /**
+     * Строки диалога: обычный режим — весь набор; режим удаления — ТОЛЬКО
+     * свои строки экрана (записи Своего списка не удаляются здесь —
+     * ими управляет экран «Свой список», D-5/3fix1).
+     */
+    private fun renderedItems(): List<RunItem> =
+        if (selectDeleteMode) selectItems.filter { it.key.startsWith(CUSTOM_KEY_PREFIX) }
+        else selectItems
+
+    /** Пересборка строк диалога по текущим renderedItems/selectedKeys. */
     private fun renderSelectRows() {
         val container = selectRowsContainer ?: return
         container.removeAllViews()
-        selectItems.forEach { item -> container.addView(buildSelectRow(item)) }
+        val items = renderedItems()
+        if (selectDeleteMode && items.isNotEmpty()) {
+            // Подсказка режима — тот же текст, что подзаголовок режима
+            // удаления в «Своём списке» (own_delete_mode_hint).
+            container.addView(MaterialTextView(this).apply {
+                text = getString(R.string.own_delete_mode_hint)
+                setTextSize(13f)
+                setPadding(dp(12), dp(8), dp(12), dp(4))
+            })
+        }
+        items.forEach { item -> container.addView(buildSelectRow(item)) }
+        if (items.isEmpty()) {
+            // Пустой набор — подсказка (D-5/3fix1: по умолчанию набор пуст).
+            container.addView(MaterialTextView(this).apply {
+                text = getString(R.string.exp_empty_hint)
+                setTextSize(13f)
+                setPadding(dp(12), dp(16), dp(12), dp(16))
+            })
+        }
+        // Панели: обычная («Добавить» + «Удалить…») ⇄ режима удаления.
+        selectAddBar?.isVisible = !selectDeleteMode
+        selectDeleteButton?.isVisible = customItems.isNotEmpty()
+        selectDeleteBar?.isVisible = selectDeleteMode
+        if (selectDeleteMode) updateDeleteMarksBar()
     }
 
     private fun buildSelectRow(item: RunItem): View {
@@ -396,13 +478,25 @@ class TestActivity : BaseActivity() {
         val detail = view.findViewById<MaterialTextView>(R.id.expText)
 
         label.text = item.label
-        if (item.detail == null) {
-            // Строка пака: ТОЛЬКО код «№N» (Q11 — содержимое не показывается).
-            detail.isVisible = false
-        } else {
-            detail.isVisible = true
-            detail.text = item.detail
+        detail.text = item.detail
+
+        if (selectDeleteMode) {
+            // Режим удаления: чекбокс-отметка, текст развёрнут ПОЛНОСТЬЮ —
+            // пользователь видит, ЧТО удаляет (механика D-5/2fix1).
+            detail.maxLines = Int.MAX_VALUE
+            detail.ellipsize = null
+            check.isChecked = item.key in deleteMarks
+            val toggleMark = {
+                if (item.key in deleteMarks) deleteMarks.remove(item.key)
+                else deleteMarks.add(item.key)
+                check.isChecked = item.key in deleteMarks
+                updateDeleteMarksBar()
+            }
+            view.setOnClickListener { toggleMark() }
+            check.setOnClickListener { toggleMark() }
+            return view
         }
+
         check.isChecked = item.key in selectedKeys
 
         val toggle = {
@@ -425,7 +519,7 @@ class TestActivity : BaseActivity() {
     /** Синхронизация чекбоксов диалога с selectedKeys (радио-режим). */
     private fun refreshSelectChecks() {
         val container = selectRowsContainer ?: return
-        selectItems.forEachIndexed { index, item ->
+        renderedItems().forEachIndexed { index, item ->
             container.getChildAt(index)?.findViewById<MaterialCheckBox>(R.id.expCheck)
                 ?.isChecked = item.key in selectedKeys
         }
@@ -435,7 +529,8 @@ class TestActivity : BaseActivity() {
      * «Добавить свою строку» в набор: одна строка = одна стратегия
      * (валидация как в OwnList.add); дубликат по точному тексту — тихо
      * пропускается. Строка живёт только в наборе экрана (в OwnList
-     * попадает отдельно — через «Добавить отмеченные» по результатам).
+     * попадает отдельно — через «Добавить отмеченные» по результатам);
+     * удаление — явным режимом «Удалить…» (D-5/3fix1).
      */
     private fun showAddCustomDialog() {
         val input = EditText(this).apply {
@@ -464,6 +559,62 @@ class TestActivity : BaseActivity() {
                         renderSelectRows()
                     }
                 }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // ---------- D-5/3fix1: режим удаления своих строк (механика D-5/2fix1) ----------
+
+    /** Вход в режим удаления: пустые отметки, чекбоксы на строках. */
+    private fun enterSelectDeleteMode() {
+        selectDeleteMode = true
+        deleteMarks.clear()
+        renderSelectRows()
+    }
+
+    /** Выход из режима удаления (также после подтверждённого удаления). */
+    private fun exitSelectDeleteMode() {
+        selectDeleteMode = false
+        deleteMarks.clear()
+        renderSelectRows()
+    }
+
+    /** Панель режима: «Удалить (N)» и «Выбрать все»/«Снять выделение». */
+    private fun updateDeleteMarksBar() {
+        val total = customItems.size
+        applyDeleteMarksButton?.text = getString(R.string.own_delete_apply, deleteMarks.size)
+        applyDeleteMarksButton?.isEnabled = deleteMarks.isNotEmpty()
+        selectAllMarksButton?.setText(
+            if (total > 0 && deleteMarks.size == total) R.string.own_select_none
+            else R.string.own_select_all,
+        )
+    }
+
+    /** «Выбрать все» ⇄ «Снять выделение» (двойное назначение кнопки). */
+    private fun toggleSelectAllMarks() {
+        val wasAll = customItems.isNotEmpty() && deleteMarks.size == customItems.size
+        deleteMarks.clear()
+        if (!wasAll) customItems.forEach { deleteMarks.add(CUSTOM_KEY_PREFIX + it) }
+        renderSelectRows()
+    }
+
+    /** Подтверждение: отмеченные свои строки удаляются из набора. */
+    private fun confirmDeleteMarked() {
+        val doomed = deleteMarks.toList()
+        if (doomed.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setMessage(R.string.own_delete_selected_confirm)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val texts = doomed.map { it.removePrefix(CUSTOM_KEY_PREFIX) }.toSet()
+                customItems.removeAll { it in texts }
+                // Строка исчезла из набора — её выбор прогона снимается.
+                selectedKeys.removeAll(doomed.toSet())
+                deleteMarks.clear()
+                // Свои строки опустели — тихий выход из режима (как в D-5/2fix1).
+                if (customItems.isEmpty()) selectDeleteMode = false
+                renderSelectRows()
+                refreshSelectionSummary()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

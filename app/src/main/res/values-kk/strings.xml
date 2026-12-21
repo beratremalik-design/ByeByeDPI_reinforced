@@ -509,6 +509,7 @@
     <string name="exp_select_title">Стратегияларды таңдау</string>
     <string name="exp_need_selection">Кемінде бір стратегия таңдаңыз</string>
     <string name="exp_custom_label">Өз жол %1$d</string>
+    <string name="exp_empty_hint">Жиым бос. Өз жолыңызды қосыңыз немесе «Өз тізіміңізде» қосулы жазбаларды таңдаңыз.</string>
     <string name="modes_diag_title">Диагностикалық тізім</string>
     <string name="modes_diag_desc">Шифрланған диагностикалық жиын (30 стратегия, A1–C10). Тек желі диагностикасы үшін; жұмыс үшін қолданылмайды.</string>
     <string name="modes_cmd_title">Командалық жол редакторы</string>

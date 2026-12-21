@@ -524,6 +524,7 @@
     <string name="exp_select_title">Strategy selection</string>
     <string name="exp_need_selection">Select at least one strategy</string>
     <string name="exp_custom_label">Own line %1$d</string>
+    <string name="exp_empty_hint">The set is empty. Add your own line or pick enabled entries in Own list.</string>
     <string name="modes_diag_title">Diagnostic list</string>
     <string name="modes_diag_desc">Encrypted diagnostic set (30 strategies, A1–C10). For network diagnostics only; never used for operation.</string>
     <string name="modes_cmd_title">Command-line editor</string>
