@@ -115,6 +115,8 @@ class TestActivity : BaseActivity() {
     private lateinit var modeToggle: MaterialButtonToggleGroup
     private lateinit var optionsExpandIcon: ImageView
     private lateinit var optionsContainer: LinearLayout
+    /** D-5/3fix3: подсказка в карточке «Опции» (видна в раскрытом виде). */
+    private lateinit var optionsHintTextView: TextView
     private lateinit var strategyAdapter: StrategyResultAdapter
     private lateinit var cmdHistoryUtils: HistoryUtils
 
@@ -208,6 +210,7 @@ class TestActivity : BaseActivity() {
         modeToggle = findViewById(R.id.expModeToggle)
         optionsExpandIcon = findViewById(R.id.expOptionsExpandIcon)
         optionsContainer = findViewById(R.id.expOptionsContainer)
+        optionsHintTextView = findViewById(R.id.expOptionsHint)
 
         strategyAdapter = StrategyResultAdapter(this,
             onApply = { command ->
@@ -694,6 +697,9 @@ class TestActivity : BaseActivity() {
     private fun toggleOptionsExpanded() {
         optionsExpanded = !optionsExpanded
         optionsContainer.isVisible = optionsExpanded
+        // D-5/3fix3: подсказка раскрывается вместе с тумблерами — объясняет,
+        // ПОЧЕМУ баллы с генерирующими опциями отличаются от эталонного скана.
+        optionsHintTextView.isVisible = optionsExpanded
         optionsExpandIcon.rotation = if (optionsExpanded) 180f else 0f
     }
 

@@ -98,10 +98,24 @@ object StrategyChaos {
      * Сессионная рандомизация шаблона для старта движка. При выключенном
      * тумблере (или ошибке валидации) возвращает шаблон дословно —
      * поведение байт-в-байт прежнее.
+     *
+     * D-5/3fix3: параметр persistSeed — запись seed в ГЛОБАЛЬНЫЙ ключ
+     * byedpi_chaos_last_seed. Рабочий старт (ByeDpiProxyPreferences) пишет
+     * seed как прежде (воспроизводимость отчёта одиночного X2-теста §2.3);
+     * прогон лаборатории (TestService.buildExperimentalConfiguration)
+     * передаёт persistSeed=false — принцип D-5/3fix2 «lab-прогон не пишет
+     * глобальные ключи»: последний seed РАБОЧЕЙ сессии не затирается
+     * лабораторным.
      */
-    fun randomizeForStart(prefs: SharedPreferences, template: String): String {
+    fun randomizeForStart(
+        prefs: SharedPreferences,
+        template: String,
+        persistSeed: Boolean = true,
+    ): String {
         val seed = SecureRandom().nextLong()
-        prefs.edit { putString(KEY_LAST_SEED, seed.toString()) }
+        if (persistSeed) {
+            prefs.edit { putString(KEY_LAST_SEED, seed.toString()) }
+        }
         val result = StrategyRandomizer.apply(template, seed)
         if (!result.ok) {
             Log.w(TAG, "chaos: randomization failed (${result.error}) — template used as is")

@@ -5,14 +5,22 @@
      - переключатель режима прогона «Одиночная стратегия»/«Несколько
        стратегий» (expModeToggle);
      - кнопки набора стратегий (диалог выбора) и «Параметры» (существующий
-       экран настроек теста — Q2, параметры как в автоподборе);
+       экран настроек теста — Q2, параметры как в автоподбор);
      - карточка «Опции» — тумблеры строятся из TestOptionsRegistry
-       (реальные pref-ключи; новые опции добавляются одной записью);
+       (реальные pref-ключи; новые опции добавляются одной записью) +
+       подсказка expOptionsHint (D-5/3fix3);
      - кнопка старта, индикатор активных опций НАД прогрессом (план §5 п.5,
        живой до и во время прогона) и строка прогресса;
      - таблица результатов (существующий адаптер) + чекбоксы
        «в Свой список» у каждой строки и кнопка «Добавить отмеченные…»;
      - дисклеймер.
+     D-5/3fix3 (отчёт пользователя: при раскрытых «Опциях» и «Показать
+     детали» результатов информация за экраном): ВСЁ содержимое под
+     тулбаром живёт в NestedScrollView — страница скроллится целиком;
+     таблица результатов (RecyclerView) раскрыта в полную высоту
+     (wrap_content + nestedScrollingEnabled=false) и скроллится вместе со
+     страницей вместо сжатия layout_weight=1. fillViewport — при коротком
+     содержимом страница тянется до полной высоты, как раньше.
      Тематика — панк-оверлей BaseActivity (W11). -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -23,12 +31,17 @@
 
     <include layout="@layout/app_toolbar" />
 
-    <LinearLayout
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical"
+        android:fillViewport="true"
         android:background="?android:attr/colorBackground">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
         <!-- Режим прогона (план §5 п.2): Одиночная / Несколько. -->
         <com.google.android.material.button.MaterialButtonToggleGroup
@@ -152,6 +165,19 @@
                     android:orientation="vertical"
                     android:paddingBottom="6dp"
                     android:visibility="gone" />
+
+                <!-- D-5/3fix3: подсказка, ПОЧЕМУ баллы с включёнными
+                     генерирующими опциями отличаются от эталонного скана
+                     (раскрывается вместе с тумблерами). -->
+                <TextView
+                    android:id="@+id/expOptionsHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingBottom="6dp"
+                    android:text="@string/exp_options_hint"
+                    android:textSize="12sp"
+                    android:textColor="?android:textColorSecondary"
+                    android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -189,11 +215,14 @@
             android:textAlignment="center"
             android:paddingTop="6dp"/>
 
+        <!-- D-5/3fix3: полная высота внутри NestedScrollView (wrap_content
+             + nestedScrollingEnabled=false) — страница скроллится целиком,
+             таблица не сжимается при раскрытых «Опциях»/«Показать детали». -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/strategiesRecyclerView"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:nestedScrollingEnabled="false"
             android:clipToPadding="false"
             android:paddingTop="0dp"
             android:paddingBottom="4dp" />
@@ -220,5 +249,7 @@
             android:textSize="12sp" />
 
     </LinearLayout>
+
+    </androidx.core.widget.NestedScrollView>
 
 </LinearLayout>

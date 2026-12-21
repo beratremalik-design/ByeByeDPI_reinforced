@@ -284,6 +284,27 @@ class TestService : Service() {
                 if (isExperimentalRun) {
                     val lab = TestOptionsRegistry.effective(getPreferences())
                     Log.i(TAG, "Experimental options (lab keys): chaos=${lab.chaos}, kernel=${lab.kernel}, doh=${lab.doh}, scanPauses=${lab.scanPauses}")
+                    // D-5/3fix3 (отчет «может не работать при включенном
+                    // DoH»): проба живости DoH-эндпоинта ДО прогона.
+                    // Недоступный эндпоинт не ломает движок, но деградирует
+                    // проверку — ядро на каждое соединение ждет DoH-дедлайн
+                    // (~3 с), откатывается на getaddrinfo, и строгий чеклист
+                    // скана проваливается целиком, при том что повседневный
+                    // браузинг выживает тем же fallback. Проба
+                    // диагностическая — прогон НЕ блокирует (пользователь
+                    // явно включил опцию); toast объясняет низкие баллы.
+                    if (lab.doh) {
+                        val endpoint = DnsOverHttps.endpoint(getPreferences())
+                        val reachable = withContext(Dispatchers.IO) { DnsOverHttps.probe(endpoint) }
+                        if (!reachable) {
+                            Log.w(TAG, "DoH endpoint unreachable: $endpoint — scan scores may be degraded")
+                            Toast.makeText(
+                                this@TestService,
+                                getString(R.string.exp_doh_unreachable, endpoint),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
                 }
                 strategies.addAll(options.commands.mapIndexed { index, command ->
                     StrategyResult(command = command, code = options.codes.getOrNull(index))
@@ -461,7 +482,11 @@ class TestService : Service() {
         val prefs = getPreferences()
         val labOptions = TestOptionsRegistry.effective(prefs)
         val template = if (labOptions.chaos) {
-            StrategyChaos.randomizeForStart(prefs, command)
+            // D-5/3fix3: persistSeed=false — лаборатория не пишет глобальный
+            // byedpi_chaos_last_seed (принцип D-5/3fix2 «lab-прогон не
+            // пишет глобальные ключи»): последний seed РАБОЧЕЙ сессии
+            // остается в pref-ключе для воспроизводимости отчета X2.
+            StrategyChaos.randomizeForStart(prefs, command, persistSeed = false)
         } else {
             command
         }
@@ -531,6 +556,33 @@ class TestService : Service() {
     }
 
     private suspend fun startEngine(configuration: Configuration): NativeEngine {
+        // D-5/3fix3 (отчет «может не работать при включенном джиттере
+        // ядра»): P10-fallback ЛАБОРАТОРИИ — тот же контур, что у рабочего
+        // старта (ServiceManager.startSession): если старт с kernel-флагами
+        // джиттера не прошел («ядро не поддерживает»), ОДНА повторная
+        // попытка БЕЗ флагов + lab-ключ джиттера OFF + toast. До фикса у
+        // прогона fallback-повтора не было: на ядрах без поддержки флагов
+        // КАЖДАЯ стратегия лаборатории падала («Failed to start» → 0),
+        // тогда как рабочий движок переживал ту же ситуацию через retry.
+        // Обычные прогоны идут мимо (эталонная формула testConfiguration
+        // без kernel-флагов) — путь неактивен; повторная попытка
+        // собирает конфигурацию копированием, а не из prefs — после
+        // отщелкивания реестра (enforceCompatibility) флаги могли быть
+        // только в переданных args.
+        return try {
+            startEngineDirect(configuration)
+        } catch (e: Exception) {
+            if (state.value.isStopping) throw e
+            if (e is CancellationException && e !is TimeoutCancellationException) throw e
+            if (!StrategyChaos.hasKernelFlags(configuration.args)) throw e
+            Log.w(TAG, "P10 fallback: lab start failed with kernel jitter flags — one retry without them")
+            stopEngine()
+            TestOptionsRegistry.disableKernelJitter(applicationContext)
+            startEngineDirect(configuration.copy(args = StrategyChaos.stripKernelFlags(configuration.args)))
+        }
+    }
+
+    private suspend fun startEngineDirect(configuration: Configuration): NativeEngine {
         if (state.value.isStopping) throw CancellationException("Proxy test stopped")
         val current = NativeEngine(applicationContext, Mode.Proxy, foreground = false)
         engine = current

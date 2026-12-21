@@ -525,6 +525,9 @@
     <string name="exp_need_selection">Select at least one strategy</string>
     <string name="exp_custom_label">Own line %1$d</string>
     <string name="exp_empty_hint">The set is empty. Add your own line or pick enabled entries in Own list.</string>
+    <string name="exp_options_hint">Options govern the lab run. Randomization, DoH resolver and kernel jitter are experimental engine modifiers: they change the check configuration, so scores differ from the reference scan.</string>
+    <string name="exp_doh_unreachable">DoH endpoint %1$s is unreachable — the kernel falls back to plain DNS (~3 s per connection); scores may be degraded</string>
+    <string name="exp_kernel_unsupported">Kernel without jitter support — option disabled, the check continues without kernel flags</string>
     <string name="modes_diag_title">Diagnostic list</string>
     <string name="modes_diag_desc">Encrypted diagnostic set (30 strategies, A1–C10). For network diagnostics only; never used for operation.</string>
     <string name="modes_cmd_title">Command-line editor</string>

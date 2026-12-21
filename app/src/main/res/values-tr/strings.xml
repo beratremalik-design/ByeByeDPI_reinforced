@@ -510,6 +510,9 @@
     <string name="exp_need_selection">En az bir strateji seçin</string>
     <string name="exp_custom_label">Kendi satır %1$d</string>
     <string name="exp_empty_hint">Set boş. Kendi satırınızı ekleyin veya Kendi listenizde etkin girişleri seçin.</string>
+    <string name="exp_options_hint">Seçenekler laboratuvar çalıştırmasını yönetir. Rastgeleleştirme, DoH çözücü ve çekirdek jitter’i deneysel motor değiştiricileridir: kontrol yapılandırmasını değiştirirler, bu yüzden puanlar referans taramadan farklı olur.</string>
+    <string name="exp_doh_unreachable">DoH uç noktası %1$s erişilemez — çekirdek düz DNS’e geri döner (bağlantı başına ~3 sn); puanlar düşük olabilir</string>
+    <string name="exp_kernel_unsupported">Çekirdekte jitter desteği yok — seçenek kapatıldı, kontrol kernel bayrakları olmadan devam eder</string>
     <string name="modes_diag_title">Tanı listesi</string>
     <string name="modes_diag_desc">Şifreli tanı seti (30 strateji, A1–C10). Yalnızca ağ tanısı için; çalıştırma için uygulanmaz.</string>
     <string name="modes_cmd_title">Komut satırı düzenleyici</string>

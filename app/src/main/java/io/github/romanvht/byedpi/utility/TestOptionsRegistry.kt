@@ -202,4 +202,18 @@ object TestOptionsRegistry {
         }
         return flipped
     }
+
+    /**
+     * D-5/3fix3: P10-fallback ЛАБОРАТОРИИ — тот же контур, что у рабочего
+     * старта (ServiceManager.startSession): если старт движка с
+     * kernel-флагами джиттера не прошёл («ядро не поддерживает»), одна
+     * повторная попытка идёт БЕЗ флагов, а lab-ключ джиттера выключается
+     * сам (следующие стратегии прогона собираются уже без флагов —
+     * [effective] перечитывается на каждой) + toast. Глобальные ключи
+     * «Настроек» не затрагиваются (принцип D-5/3fix2).
+     */
+    fun disableKernelJitter(context: Context) {
+        setEnabled(context.getPreferences(), CHAOS_KERNEL, false)
+        Toast.makeText(context, R.string.exp_kernel_unsupported, Toast.LENGTH_LONG).show()
+    }
 }
