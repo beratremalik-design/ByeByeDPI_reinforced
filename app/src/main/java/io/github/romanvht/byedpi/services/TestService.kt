@@ -278,6 +278,13 @@ class TestService : Service() {
                     return@launch
                 }
                 Log.i(TAG, "Proxy test source=${options.source}, strategies=${options.commands.size}, sites=${options.sites.size}, experimental=$isExperimentalRun")
+                // D-5/3fix2: диагностичность отчёта пользователя «все 0» —
+                // в лог пишутся ПРИМЕНЁННЫЕ опции лаборатории (lab-ключи;
+                // эталонный прогон — chaos/kernel/doh = false).
+                if (isExperimentalRun) {
+                    val lab = TestOptionsRegistry.effective(getPreferences())
+                    Log.i(TAG, "Experimental options (lab keys): chaos=${lab.chaos}, kernel=${lab.kernel}, doh=${lab.doh}, scanPauses=${lab.scanPauses}")
+                }
                 strategies.addAll(options.commands.mapIndexed { index, command ->
                     StrategyResult(command = command, code = options.codes.getOrNull(index))
                 })
@@ -341,8 +348,14 @@ class TestService : Service() {
                     // скана — default ON (тумблер «Паузы между стратегиями
                     // скана»); живой кейс скан-бана 40-стратегийного теста
                     // (план §1.4). Эталонная диагностика идёт мимо (см. ниже)
+                    // D-5/3fix2: у лаборатории — СВОЙ lab-ключ пауз (реестр,
+                    // default ON), у обычных прогонов — общий с «Настройками».
                     if (index < strategies.lastIndex &&
-                        getPreferences().getBoolean(ScanBudget.KEY_SCAN_PAUSES, true)
+                        (if (isExperimentalRun) {
+                            TestOptionsRegistry.effective(getPreferences()).scanPauses
+                        } else {
+                            getPreferences().getBoolean(ScanBudget.KEY_SCAN_PAUSES, true)
+                        })
                     ) {
                         delay(Random.nextLong(ScanBudget.PAUSE_MIN_MS, ScanBudget.PAUSE_MAX_EXCLUSIVE_MS))
                     }
@@ -424,25 +437,38 @@ class TestService : Service() {
     }
 
     /**
-     * D-5/3 (план §5 п.4): сборка конфигурации ЭКСПЕРИМЕНТАЛЬНОГО прогона
-     * с опциями реестра — та же формула, что на рабочем старте движка
-     * (ByeDpiProxyCmdPreferences(preferences, context)): рандомизация
-     * шаблона (chaos, seed на каждый старт стратегии) + глобальные
-     * kernel-флаги (P10) + --doh (P11) в конце команды. Обычные прогоны
-     * (автоподбор, полный X2) идут мимо опций — эталонные (семантика
-     * P9/P10/P11 не меняется, приёмка D-5/3 п.8).
+     * D-5/3 (план §5 п.4): сборка конфигурации ЭКСПЕРИМЕНТАЛЬНОГО прогона.
+     *
+     * D-5/3fix2 (отчёт пользователя 2026-12-22: все стратегии лаборатории
+     * дают 0, эталонный «Автоподбор» — 25/27): опции читаются из
+     * СОБСТВЕННЫХ lab-ключей реестра ([TestOptionsRegistry.effective]), а
+     * НЕ из глобальных ключей «Настроек». В D-5/3 здесь читались
+     * StrategyChaos.isEnabled / DnsOverHttps.argsFor / isKernelEnabled —
+     * активный профиль сети молча наследовался лабораторией, прогон терял
+     * эталонность: рандомизация (P9) джиттерила tuned-стратегии со свежим
+     * seed, DoH (P11) добавлял --doh ко всем проверкам, kernel-джиттер
+     * (P10) добавлялся без fallback-повтора рабочего старта. Теперь:
+     * по умолчанию (lab-тумблеры выкл) конфигурация БАЙТ-В-БАЙТ равна
+     * эталонной формуле обычных прогонов testConfiguration(command) —
+     * лаборатория тестирует стратегии КАК ЕСТЬ; рандомизация шаблона
+     * (chaos, seed на каждый старт стратегии) / kernel-флаги (P10) /
+     * --doh (P11, endpoint — глобальный ключ выбора из «Настроек»)
+     * применяются только при ЯВНО включённом lab-тумблере экрана.
+     * Обычные прогоны (автоподбор, полный X2) идут мимо опций —
+     * эталонные (семантика P9/P10/P11 не меняется, приёмка D-5/3 п.8).
      */
     private fun buildExperimentalConfiguration(command: String, options: TestSettings): Configuration {
         val prefs = getPreferences()
-        val template = if (StrategyChaos.isEnabled(prefs)) {
+        val labOptions = TestOptionsRegistry.effective(prefs)
+        val template = if (labOptions.chaos) {
             StrategyChaos.randomizeForStart(prefs, command)
         } else {
             command
         }
         val base = testConfiguration(this, template, options.host, options.port)
         val extras = buildList {
-            if (StrategyChaos.isKernelEnabled(prefs)) addAll(StrategyChaos.KERNEL_ARGS)
-            DnsOverHttps.argsFor(prefs)?.let { addAll(it) }
+            if (labOptions.kernel) addAll(StrategyChaos.KERNEL_ARGS)
+            if (labOptions.doh) addAll(listOf("--doh", DnsOverHttps.endpoint(prefs)))
         }
         return if (extras.isEmpty()) base else base.copy(args = base.args + extras)
     }

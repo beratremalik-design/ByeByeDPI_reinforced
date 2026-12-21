@@ -11,16 +11,38 @@ import io.github.romanvht.byedpi.R
  * D-5/3 (план v7.3 §5): реестр опций «Экспериментальных тестов».
  *
  * Одна запись = один тумблер экрана: (id, заголовок, prefKey, isCompatible).
- * Значения читаются/пишутся в ТЕ ЖЕ pref-ключи, что и в «Настройках», —
- * индикатор, тумблеры экрана и движок всегда согласованы (риск §10 п.7:
- * сброс опции пишет в ключ, не только в UI). Новая опция добавляется ОДНОЙ
- * записью в [ALL] — тумблеры экрана и индикатор подхватят автоматически
- * (требование ТЗ «список пополнится»).
+ *
+ * D-5/3fix2 (отчёт пользователя 2026-12-22: «та же стратегия, которая
+ * показывает 25/27 баллов по результатам нажатия кнопки "Автоподбор", в
+ * "Экспериментальные тесты" показывает 0. И другие стратегии так же
+ * показывают 0»): в D-5/3 опции лаборатории читали/писали ГЛОБАЛЬНЫЕ
+ * pref-ключи «Настроек» (byedpi_chaos_enabled / byedpi_doh_enabled /
+ * byedpi_chaos_kernel_flags) — активный профиль сети пользователя
+ * (NetworkProfiles.applyToPrefs пишет profile.chaos/doh/kernel_jitter в
+ * эти ключи) молча наследовался лабораторией, и прогон переставал быть
+ * эталонным: рандомизация (P9) на каждом старте стратегии лаборатории
+ * джиттерила/прореживала tuned-стратегии со свежим seed (эталонный
+ * «Автоподбор» идёт мимо опций — user 25/27, лаборатория 0); DoH (P11)
+ * добавлял --doh ко ВСЕМ проверкам; kernel-джиттер (P10) добавлялся БЕЗ
+ * fallback-повтора, который есть у рабочего старта
+ * (ServiceManager.startSession) — движок проверки мог не стартовать
+ * вовсе. Обратное тоже верно: отщёлкивание несовместимой опции писало
+ * ГЛОБАЛЬНЫЙ ключ — прогон лаборатории молча менял настройки рабочего
+ * движка пользователя.
+ *
+ * Фикс: опции лаборатории — СОБСТВЕННЫЕ ключи (byedpi_exp_opt_*) с
+ * эталонными дефолтами (рандомизация/DoH/джиттер — выкл, паузы — вкл).
+ * Прогон лаборатории по умолчанию ЭТАЛОННЫЙ (тот же эталон, что у
+ * «Автоподбора»/полного X2) и тестирует стратегии пользователя КАК ЕСТЬ
+ * — методика ручного подбора; опция применяется, только если включена
+ * ЯВНО тумблером экрана. Глобальные ключи не читаются и не пишутся:
+ * состояние рабочего движка не наследуется и не мутируется прогоном;
+ * тумблеры «Настроек» и профили сетей работают как прежде.
  *
  * Совместимость (ОВ-1, план §5 п.6): перед запуском каждой стратегии
- * прогон вызывает [enforceCompatibility] — включённая несовместимая опция
- * программно «отщёлкивается» (OFF, запись в pref-ключ) + toast, прогон
- * продолжается. Начальная таблица правил (сверена с кодом StrategyChaos /
+ * прогон вызывает [enforceCompatibility] — включённая несовместимая
+ * опция программно «отщёлкивается» (OFF в СВОЙ lab-ключ) + toast, прогон
+ * продолжается. Таблица правил (сверена с кодом StrategyChaos /
  * StrategyRandomizer / валидатором):
  *
  * | Опция          | Правило                                                   |
@@ -33,14 +55,14 @@ import io.github.romanvht.byedpi.R
  * Рандомизация: probe — StrategyRandomizer.apply(шаблон, seed=0).ok (чистая
  * функция, детерминированная проверка структуры). Пакеты S (№1..№22) и
  * валидированные строки «Своего списка» её проходят; битые строки
- * (кавычки/структура) — нет. Dependency джиттера — тот же код, что на
- * рабочем старте: StrategyChaos.isKernelEnabled = chaos && pref.
+ * (кавычки/структура) — нет. Dependency джиттера — та же связь, что у
+ * тумблеров «Настроек»: lab-версия StrategyChaos.isKernelEnabled.
  *
  * Отображаемое состояние опции — ЭФФЕКТИВНОЕ ([isEnabled] учитывает
  * зависимость): джиттер с выключенной рандомизацией показывается «выкл»,
- * при этом pref-ключ сохраняется (семантика dependency «Настроек»).
- * В ЭТОМ прогоне такая опция не применяется (конфигурация строится по
- * эффективным значениям).
+ * при этом lab-ключ сохраняется. В ЭТОМ прогоне такая опция не
+ * применяется (конфигурация строится по эффективным значениям —
+ * [effective]).
  */
 object TestOptionsRegistry {
 
@@ -56,10 +78,17 @@ object TestOptionsRegistry {
         val isCompatible: (command: String) -> Boolean,
     )
 
+    /**
+     * D-5/3fix2: собственные ключи лаборатории (namespace byedpi_exp_opt_*)
+     * — изолированы от глобальных ключей «Настроек»; наследования и
+     * мутаций нет (см. KDoc класса).
+     */
+    private const val LAB_KEY_PREFIX = "byedpi_exp_opt_"
+
     private val DOH = Option(
         id = "doh",
         titleRes = R.string.doh_toggle_title,
-        prefKey = DnsOverHttps.KEY_ENABLED,
+        prefKey = LAB_KEY_PREFIX + "doh",
         defaultValue = false,
         isCompatible = { true },
     )
@@ -67,7 +96,7 @@ object TestOptionsRegistry {
     private val SCAN_PAUSES = Option(
         id = "scan_pauses",
         titleRes = R.string.scan_pauses_title,
-        prefKey = ScanBudget.KEY_SCAN_PAUSES,
+        prefKey = LAB_KEY_PREFIX + "scan_pauses",
         defaultValue = true,
         isCompatible = { true },
     )
@@ -75,7 +104,7 @@ object TestOptionsRegistry {
     private val CHAOS = Option(
         id = "chaos",
         titleRes = R.string.chaos_toggle_title,
-        prefKey = StrategyChaos.KEY_ENABLED,
+        prefKey = LAB_KEY_PREFIX + "chaos",
         defaultValue = false,
         // ОВ-1: рандомизация несовместима со стратегиями, шаблон которых
         // не проходит проверку рандомизатора (детерминированный probe).
@@ -85,7 +114,7 @@ object TestOptionsRegistry {
     private val CHAOS_KERNEL = Option(
         id = "chaos_kernel",
         titleRes = R.string.chaos_kernel_toggle_title,
-        prefKey = StrategyChaos.KEY_KERNEL_FLAGS,
+        prefKey = LAB_KEY_PREFIX + "chaos_kernel",
         defaultValue = false,
         dependsOn = CHAOS.id,
         // ОВ-1 (минимум, план §5 п.6): джиттер без рандомизации запрещён
@@ -98,7 +127,23 @@ object TestOptionsRegistry {
 
     fun find(id: String): Option? = ALL.firstOrNull { it.id == id }
 
-    // ---------- чтение/запись (реальные pref-ключи) ----------
+    /** Снимок ЭФФЕКТИВНЫХ опций лаборатории (для сборки конфигурации прогона). */
+    data class Effective(
+        val doh: Boolean,
+        val scanPauses: Boolean,
+        val chaos: Boolean,
+        val kernel: Boolean,
+    )
+
+    /** D-5/3fix2: читает lab-ключи; эталонный прогон — все генерирующие опции выкл. */
+    fun effective(prefs: SharedPreferences): Effective = Effective(
+        doh = isEnabled(prefs, DOH),
+        scanPauses = isEnabled(prefs, SCAN_PAUSES),
+        chaos = isEnabled(prefs, CHAOS),
+        kernel = isEnabled(prefs, CHAOS_KERNEL),
+    )
+
+    // ---------- чтение/запись (lab-ключи лаборатории, D-5/3fix2) ----------
 
     /** ЭФФЕКТИВНОЕ состояние: тумблер + выполненная зависимость. */
     fun isEnabled(prefs: SharedPreferences, option: Option): Boolean {
@@ -107,7 +152,7 @@ object TestOptionsRegistry {
         return isEnabled(prefs, dep)
     }
 
-    /** Запись тумблера в pref-ключ (риск §10 п.7: сброс — в ключ). */
+    /** Запись тумблера в lab-ключ лаборатории (глобальные ключи не затрагиваются). */
     fun setEnabled(prefs: SharedPreferences, option: Option, enabled: Boolean) {
         prefs.edit { putBoolean(option.prefKey, enabled) }
     }
@@ -133,9 +178,11 @@ object TestOptionsRegistry {
 
     /**
      * Отщёлкивание несовместимых опций перед запуском СТРАТЕГИИ: для каждой
-     * ЭФФЕКТИВНО включённой несовместимой опции — pref OFF + toast
+     * ЭФФЕКТИВНО включённой несовместимой опции — OFF в СВОЙ lab-ключ + toast
      * «Опция „X“ несовместима со стратегией Y — отключена»; прогон
-     * продолжается. @return число отщёлкнутых опций.
+     * продолжается. D-5/3fix2: глобальные ключи НЕ пишутся — прогон
+     * лаборатории больше не меняет настройки рабочего движка.
+     * @return число отщёлкнутых опций.
      */
     fun enforceCompatibility(context: Context, label: String, command: String): Int {
         val prefs = context.getPreferences()

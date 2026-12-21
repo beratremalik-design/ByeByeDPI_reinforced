@@ -38,6 +38,7 @@ import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.data.StrategyResult
 import io.github.romanvht.byedpi.data.TestState
+import io.github.romanvht.byedpi.services.NativeEngine
 import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
@@ -83,10 +84,18 @@ import kotlinx.coroutines.withContext
  * (ярлык с W5 — одиночная view, урок D-5/2fix1 §3.2 соблюдён).
  * Обычный «Автоподбор» (тап) не меняется (приёмка D-5/3 п.8).
  *
- * Опции — TestOptionsRegistry: тумблеры экрана читают/пишут ТЕ ЖЕ
- * pref-ключи, что и «Настройки»; индикатор над прогрессом живой (до и
- * во время прогона); несовместимая опция на прогоне «отщёлкивается»
- * с toast (ОВ-1), прогон продолжается.
+ * Опции — TestOptionsRegistry: тумблеры экрана читают/пишут СОБСТВЕННЫЕ
+ * lab-ключи реестра (byedpi_exp_opt_*), НЕ глобальные ключи «Настроек»
+ * (D-5/3fix2: глобальное состояние профиля сети — рандомизация/DoH/
+ * джиттер — молча наследовалось лабораторией, прогон терял эталонность
+ * («Автоподбор» 25/27, лаборатория 0), и мутировало настройки рабочего
+ * движка при отщёлкивании). Прогон по умолчанию ЭТАЛОННЫЙ (стратегии
+ * тестируются как есть); опция применяется только при явном включении.
+ * Индикатор над прогрессом живой (до и во время прогона); несовместимая
+ * опция на прогоне «отщёлкивается» в свой lab-ключ с toast (ОВ-1),
+ * прогон продолжается. Старт при работающем движке запрещён
+ * (diag_stop_engine_first — как у «Автоподбора»); dry-run движок
+ * пользователя не трогает.
  *
  * Таблица результатов не персистится (dry-run в TestService не вызывает
  * saveResults; журнал — вне D-5, backlog).
@@ -272,8 +281,9 @@ class TestActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         // D-5/3: возврат с «Своего списка»/настроек — счётчик набора,
-        // тумблеры и индикатор опций пересинхронизируются с pref-ключами
-        // (набор и опции — реальные ключи; экран отражает чужие правки).
+        // тумблеры и индикатор опций пересинхронизируются (D-5/3fix2:
+        // опции — lab-ключи лаборатории; состояние переживает рестарт
+        // процесса, но НЕ наследует правки «Настроек» и профилей сетей).
         refreshSelectionSummary()
         refreshOptionsControls()
         refreshOptionsIndicator()
@@ -354,6 +364,19 @@ class TestActivity : BaseActivity() {
         if (commands == null) {
             // Минимум 1 выбранная стратегия (план §5 п.2).
             Toast.makeText(this, R.string.exp_need_selection, Toast.LENGTH_LONG).show()
+            return
+        }
+        // D-5/3fix2 (отчёт пользователя 2026-12-22: все стратегии дают 0):
+        // в D-5/3 прогон лаборатории стартовал при работающем движке —
+        // ServiceManager.waitStop() молча гасил ЕГО (dry-run, который
+        // «не применяет стратегию», выключал пользователю VPN/Прокси и
+        // после прогона не возвращал; осиротевший движок — редкий кейс —
+        // вообще не останавливался и занимал порт: все стратегии падали
+        // в 0 без видимой причины). Теперь — то же правило, что у
+        // эталонного «Автоподбора» (AutopilotManager.runFullCycle):
+        // движок должен быть остановлен, прогон поднимет его сам.
+        if (NativeEngine.running(this) != null) {
+            Toast.makeText(this, R.string.diag_stop_engine_first, Toast.LENGTH_LONG).show()
             return
         }
         TestService.start(this, commands)
