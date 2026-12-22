@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
 import androidx.core.os.LocaleListCompat
@@ -13,6 +14,7 @@ import com.google.gson.Gson
 import io.github.romanvht.byedpi.BuildConfig
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.AppSettings
+import io.github.romanvht.byedpi.data.StrategyCodes
 import java.io.File
 
 object SettingsUtils {
@@ -36,7 +38,8 @@ object SettingsUtils {
         SETTINGS,
         HISTORY,
         APPS,
-        DOMAIN_LISTS
+        DOMAIN_LISTS,
+        PROFILES
     }
 
     fun getCurrentLanguage(context: Context): String {
@@ -159,12 +162,17 @@ object SettingsUtils {
                 prefs.all
                     .filterKeys { it !in separatePreferenceKeys }
                     .mapValues { (key, value) ->
-                        // W3: текущая стратегия и применённая автоподбором —
-                        // в кодированном виде
-                        if (key in strategySettingKeys && value is String && value.isNotBlank()) {
-                            StrategyMask.mask(value) ?: value
-                        } else {
-                            value
+                        when {
+                            // D-5/4 (ОВ-5, решение пользователя): в State
+                            // автоподбора маскируются ТОЛЬКО строки
+                            // Стандартного списка в pool; прочие поля — как есть
+                            key == AutopilotManager.KEY_STATE && value is String && value.isNotBlank() ->
+                                maskStatePool(context)
+                            // W3: текущая стратегия и применённая автоподбором —
+                            // в кодированном виде
+                            key in strategySettingKeys && value is String && value.isNotBlank() ->
+                                StrategyMask.mask(value) ?: value
+                            else -> value
                         }
                     }
             } else {
@@ -172,6 +180,11 @@ object SettingsUtils {
             },
             dns_system = dnsLabel,
             fake_sni = fakeSni,
+            profiles = if (Section.PROFILES in sections) {
+                ProfilesTransfer.exportProfiles(context)
+            } else {
+                null
+            },
         )
         return Gson().toJson(export)
     }
@@ -205,6 +218,49 @@ object SettingsUtils {
         if (settings.history != null) add(Section.HISTORY)
         if (settings.apps != null) add(Section.APPS)
         if (settings.domainLists != null) add(Section.DOMAIN_LISTS)
+        if (settings.profiles != null) add(Section.PROFILES)
+    }
+
+    /**
+     * D-5/4 (ОВ-5, решение пользователя): в экспортируемом State автоподбора
+     * (byedpi_autopilot_state) маскируются ТОЛЬКО строки СТАНДАРТНОГО списка
+     * (State.pool содержит СЫРЫЕ строки стратегий — прогон пака даёт строки
+     * пака S); свои строки пользователя и прочие поля State — как есть.
+     * Строки прежнего пака 30 (A1..C10) не маскируются — открытый эталон.
+     */
+    private fun maskStatePool(context: Context): String {
+        val prefs = context.getPreferences()
+        val raw = prefs.getStringNotNull(AutopilotManager.KEY_STATE, "")
+        if (raw.isBlank()) return raw
+        return try {
+            val state = AutopilotManager.getState(prefs) ?: return raw
+            val pool = state.pool ?: return raw
+            val sni = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
+            val masked = pool.map { value ->
+                if (StrategyCodes.indexForCommand(value, sni) != null) {
+                    StrategyMask.mask(value) ?: value
+                } else {
+                    value
+                }
+            }
+            Gson().toJson(state.copy(pool = masked))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to mask autopilot state pool", e)
+            raw
+        }
+    }
+
+    /** Обратное преобразование State при импорте (понимает оба формата). */
+    private fun unmaskStatePool(raw: String): String {
+        if (raw.isBlank()) return raw
+        return try {
+            val state = Gson().fromJson(raw, AutopilotManager.State::class.java) ?: return raw
+            val pool = state.pool ?: return raw
+            Gson().toJson(state.copy(pool = pool.map { StrategyMask.unmaskOrRaw(it) }))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to unmask autopilot state pool", e)
+            raw
+        }
     }
 
     fun importSettings(
@@ -213,104 +269,135 @@ object SettingsUtils {
         sections: Set<Section>,
         onRestart: () -> Unit
     ) {
-        try {
-            val prefs = context.getPreferences()
+        // D-5/4 (план §6 п.2): секция «Профили сетей» решается ПЕРВОЙ —
+        // конфликты ключей через диалог Q9 (Перезаписать / Пропустить),
+        // записи идут в filesDir/network_profiles.json и prefs не касаются.
+        // Остальные секции применяются после последнего решения.
+        val profilesPayloads = if (Section.PROFILES in sections) {
+            import.profiles.orEmpty()
+        } else {
+            emptyList()
+        }
 
-            if (Section.SETTINGS in sections && import.settings != null) {
-                prefs.edit(commit = true) {
-                    prefs.all.keys
-                        .filter { it !in separatePreferenceKeys }
-                        .forEach { remove(it) }
+        fun applySections() {
+            try {
+                val prefs = context.getPreferences()
 
-                    import.settings
-                        .filterKeys { it !in separatePreferenceKeys }
-                        .forEach { (key, value) ->
-                            when (value) {
-                                is Int -> putInt(key, value)
-                                is Boolean -> putBoolean(key, value)
-                                is String -> putString(
-                                    key,
-                                    // W3: strategy-строки — расшифровка «enc1:»,
-                                    // сырые значения (экспорты v1.9.9) — как есть
-                                    if (key in strategySettingKeys) {
-                                        StrategyMask.unmaskOrRaw(value)
-                                    } else {
-                                        value
+                if (Section.SETTINGS in sections && import.settings != null) {
+                    prefs.edit(commit = true) {
+                        prefs.all.keys
+                            .filter { it !in separatePreferenceKeys }
+                            .forEach { remove(it) }
+
+                        import.settings
+                            .filterKeys { it !in separatePreferenceKeys }
+                            .forEach { (key, value) ->
+                                when (value) {
+                                    is Int -> putInt(key, value)
+                                    is Boolean -> putBoolean(key, value)
+                                    is String -> putString(
+                                        key,
+                                        when {
+                                            // D-5/4 (ОВ-5): State автоподбора —
+                                            // расшифровка строк пака в pool,
+                                            // прочие поля как есть
+                                            key == AutopilotManager.KEY_STATE ->
+                                                unmaskStatePool(value)
+                                            // W3: strategy-строки — расшифровка «enc1:»,
+                                            // сырые значения (экспорты v1.9.9) — как есть
+                                            key in strategySettingKeys ->
+                                                StrategyMask.unmaskOrRaw(value)
+                                            else -> value
+                                        }
+                                    )
+                                    is Float -> putFloat(key, value)
+                                    is Long -> putLong(key, value)
+                                    is Double -> {
+                                        when (value) {
+                                            value.toInt().toDouble() -> {
+                                                putInt(key, value.toInt())
+                                            }
+                                            value.toLong().toDouble() -> {
+                                                putLong(key, value.toLong())
+                                            }
+                                            else -> {
+                                                putFloat(key, value.toFloat())
+                                            }
+                                        }
                                     }
-                                )
-                                is Float -> putFloat(key, value)
-                                is Long -> putLong(key, value)
-                                is Double -> {
-                                    when (value) {
-                                        value.toInt().toDouble() -> {
-                                            putInt(key, value.toInt())
+                                    is Collection<*> -> {
+                                        if (value.all { it is String }) {
+                                            @Suppress("UNCHECKED_CAST")
+                                            putStringSet(key, (value as Collection<String>).toSet())
                                         }
-                                        value.toLong().toDouble() -> {
-                                            putLong(key, value.toLong())
-                                        }
-                                        else -> {
-                                            putFloat(key, value.toFloat())
-                                        }
-                                    }
-                                }
-                                is Collection<*> -> {
-                                    if (value.all { it is String }) {
-                                        @Suppress("UNCHECKED_CAST")
-                                        putStringSet(key, (value as Collection<String>).toSet())
                                     }
                                 }
                             }
+                    }
+                }
+
+                if (Section.APPS in sections && import.apps != null) {
+                    prefs.edit(commit = true) { putStringSet("selected_apps", import.apps.toSet()) }
+                }
+
+                if (Section.HISTORY in sections && import.history != null) {
+                    // W3: strategy-строки истории — расшифровка «enc1:»,
+                    // сырые значения (экспорты v1.9.9) — как есть
+                    HistoryUtils(context).saveHistory(
+                        import.history.map { command ->
+                            command.copy(text = StrategyMask.unmaskOrRaw(command.text))
                         }
-                }
-            }
-
-            if (Section.APPS in sections && import.apps != null) {
-                prefs.edit(commit = true) { putStringSet("selected_apps", import.apps.toSet()) }
-            }
-
-            if (Section.HISTORY in sections && import.history != null) {
-                // W3: strategy-строки истории — расшифровка «enc1:»,
-                // сырые значения (экспорты v1.9.9) — как есть
-                HistoryUtils(context).saveHistory(
-                    import.history.map { command ->
-                        command.copy(text = StrategyMask.unmaskOrRaw(command.text))
-                    }
-                )
-            }
-
-            if (Section.DOMAIN_LISTS in sections && import.domainLists != null) {
-                val normalized = import.domainLists.map {
-                    if (it.isBuiltIn) {
-                        it.copy(
-                            isModified = it.isModified,
-                            isDeleted = it.isDeleted
-                        )
-                    } else {
-                        it.copy(
-                            isModified = false,
-                            isDeleted = false
-                        )
-                    }
+                    )
                 }
 
-                DomainListUtils.saveLists(context, normalized)
-            }
+                if (Section.DOMAIN_LISTS in sections && import.domainLists != null) {
+                    val normalized = import.domainLists.map {
+                        if (it.isBuiltIn) {
+                            it.copy(
+                                isModified = it.isModified,
+                                isDeleted = it.isDeleted
+                            )
+                        } else {
+                            it.copy(
+                                isModified = false,
+                                isDeleted = false
+                            )
+                        }
+                    }
 
-            if (Section.SETTINGS in sections) {
-                val newLang = prefs.getString("language", "system") ?: "system"
-                val newTheme = prefs.getString("app_theme", "system") ?: "system"
-                setLang(newLang)
-                setTheme(newTheme)
-            }
+                    DomainListUtils.saveLists(context, normalized)
+                }
 
-            Handler(Looper.getMainLooper()).post {
-                onRestart()
+                if (Section.SETTINGS in sections) {
+                    val newLang = prefs.getString("language", "system") ?: "system"
+                    val newTheme = prefs.getString("app_theme", "system") ?: "system"
+                    setLang(newLang)
+                    setTheme(newTheme)
+                }
+
+                Handler(Looper.getMainLooper()).post {
+                    onRestart()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to import settings", e)
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(context, R.string.import_failed, Toast.LENGTH_SHORT).show()
+                }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to import settings", e)
-            Handler(Looper.getMainLooper()).post {
-                Toast.makeText(context, R.string.import_failed, Toast.LENGTH_SHORT).show()
+        }
+
+        if (profilesPayloads.isNotEmpty() && context is AppCompatActivity) {
+            ProfilesTransfer.importWithConflicts(context, profilesPayloads) { counts ->
+                ProfilesTransfer.summaryToast(context, counts)
+                applySections()
             }
+        } else {
+            if (profilesPayloads.isNotEmpty()) {
+                // Не-Activity контекст: без диалогов Q9 — только новые ключи
+                // (штатные пути идут через SettingsActivity — диалоговый контур)
+                ProfilesTransfer.importFreshOnly(context, profilesPayloads)
+            }
+            applySections()
         }
     }
 

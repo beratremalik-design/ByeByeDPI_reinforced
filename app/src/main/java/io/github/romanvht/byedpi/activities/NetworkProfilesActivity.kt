@@ -1,13 +1,17 @@
 package io.github.romanvht.byedpi.activities
 
 import android.Manifest
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
@@ -16,6 +20,8 @@ import com.google.android.material.textview.MaterialTextView
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.utility.NetworkProfiles
+import io.github.romanvht.byedpi.utility.ProfilesTransfer
+import io.github.romanvht.byedpi.utility.SettingsUtils
 
 /**
  * P15/D-2 (план v7.2 §3): экран «Профили сетей».
@@ -57,6 +63,16 @@ class NetworkProfilesActivity : BaseActivity() {
             }
         }
 
+    /**
+     * D-5/4 (ОВ-3, решение пользователя: оставить): SAF-выбор .json для
+     * массового импорта профилей — ВСЕ профили файла переносятся, конфликты
+     * решаются диалогом Q9 по каждому. Полезно сразу после переустановки.
+     */
+    private val profilesImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importProfiles(uri)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_network_profiles)
@@ -78,6 +94,43 @@ class NetworkProfilesActivity : BaseActivity() {
         }
         nearbyButton.setOnClickListener {
             nearbyPermissionLauncher.launch(Manifest.permission.NEARBY_WIFI_DEVICES)
+        }
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_network_profiles, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.action_import_profiles -> {
+            openProfilesImport()
+            true
+        }
+        else -> super.onOptionsItemSelected(item)
+    }
+
+    private fun openProfilesImport() {
+        try {
+            profilesImportLauncher.launch(arrayOf("application/json"))
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * D-5/4 (ОВ-3): массовый импорт всех профилей файла — конфликты
+     * решаются тем же диалогом Q9 по каждому ключу; итог — сводный toast.
+     */
+    private fun importProfiles(uri: Uri) {
+        val payloads = SettingsUtils.readSettings(this, uri)?.profiles.orEmpty()
+        if (payloads.isEmpty()) {
+            Toast.makeText(this, R.string.np_import_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        ProfilesTransfer.importWithConflicts(this, payloads) { counts ->
+            ProfilesTransfer.summaryToast(this, counts)
+            render()
         }
     }
 

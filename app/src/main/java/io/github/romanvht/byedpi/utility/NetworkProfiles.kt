@@ -891,6 +891,93 @@ object NetworkProfiles {
         return displayName(context, ssid)
     }
 
+    // ---------------- экспорт/импорт профилей (D-5/4) ----------------
+
+    /**
+     * D-5/4 (план v7.3 §6): все поля профиля → DTO экспорта
+     * ({key, net_name, …поля Profile}). strategy-строки НЕ маскируются
+     * здесь — маскирование (только Стандартный список, решение
+     * пользователя по ОВ-5) делает [ProfilesTransfer] после преобразования.
+     */
+    fun payloadFor(context: Context, key: String, profile: Profile): io.github.romanvht.byedpi.data.ProfileExport {
+        return io.github.romanvht.byedpi.data.ProfileExport(
+            key = key,
+            // Ключ «» (профиль «по умолчанию»): displayName вернул бы
+            // локализованную строку UI — экспортируем поле профиля как есть.
+            net_name = if (key == DEFAULT_SSID) profile.net_name
+                else displayName(context, key),
+            strategy = profile.strategy,
+            strategy_custom = profile.strategy_custom,
+            pool = profile.pool,
+            chaos = profile.chaos,
+            kernel_jitter = profile.kernel_jitter,
+            doh = profile.doh,
+            doh_endpoint = profile.doh_endpoint,
+            dns = profile.dns,
+            last_autotune = profile.last_autotune,
+            last_avg = profile.last_avg,
+            last_youtubei = profile.last_youtubei,
+            scores_by_strategy = profile.scores_by_strategy,
+            total_requests = profile.total_requests,
+            threshold_avg = profile.threshold_avg,
+            saved_at = profile.saved_at,
+            id_method = profile.id_method,
+            dns_system = profile.dns_system,
+            rtt_baseline = profile.rtt_baseline,
+            probe_cache = profile.probe_cache,
+            fake_sni = profile.fake_sni,
+        )
+    }
+
+    /**
+     * D-5/4: DTO экспорта (или импорт из файла прошлых форматов — поля
+     * nullable) → профиль. Все поля нормализуются к дефолтам [Profile];
+     * null/пустая strategy — null (запись без стратегии не импортируется).
+     */
+    fun profileFromPayload(payload: io.github.romanvht.byedpi.data.ProfileExport): Profile? {
+        val strategy = payload.strategy?.takeIf { it.isNotBlank() } ?: return null
+        return Profile(
+            strategy = strategy,
+            strategy_custom = payload.strategy_custom ?: false,
+            pool = payload.pool ?: emptyList(),
+            chaos = payload.chaos ?: false,
+            kernel_jitter = payload.kernel_jitter ?: false,
+            doh = payload.doh ?: false,
+            doh_endpoint = payload.doh_endpoint ?: DnsOverHttps.ENDPOINT_DEFAULT,
+            dns = payload.dns ?: "1.1.1.1",
+            last_autotune = payload.last_autotune ?: "",
+            last_avg = payload.last_avg ?: 0.0,
+            last_youtubei = payload.last_youtubei ?: "",
+            scores_by_strategy = payload.scores_by_strategy ?: emptyMap(),
+            total_requests = payload.total_requests ?: 0,
+            threshold_avg = payload.threshold_avg ?: 0.0,
+            saved_at = payload.saved_at ?: "",
+            id_method = payload.id_method ?: "",
+            net_name = payload.net_name ?: "",
+            dns_system = payload.dns_system ?: "",
+            rtt_baseline = payload.rtt_baseline ?: 0.0,
+            probe_cache = payload.probe_cache ?: emptyList(),
+            fake_sni = payload.fake_sni ?: "",
+        )
+    }
+
+    /**
+     * D-5/4: запись профиля под заданным ключом (импорт; конфликт решает
+     * вызывающий код — [ProfilesTransfer]). Импортированный net_name идёт
+     * внутри профиля: displayName подхватывает его, если ручного имени
+     * сети на устройстве нет (риск §10 п.6 — сети без имени).
+     */
+    fun putProfile(context: Context, key: String, profile: Profile) {
+        try {
+            val profiles = loadAll(context)
+            profiles[key] = profile
+            saveAll(context, profiles)
+            Log.i(TAG, "Profile imported: key='${key.take(10)}…' -> ${displayName(context, key)}")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to import profile", e)
+        }
+    }
+
     private fun nowIso(): String =
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.ROOT).format(Date())
 }

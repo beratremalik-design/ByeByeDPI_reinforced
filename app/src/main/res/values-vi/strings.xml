@@ -437,6 +437,18 @@
     <string name="np_name_dialog_title">Tên mạng</string>
     <string name="np_name_hint">Ví dụ Asus_55</string>
     <string name="np_later">Để sau</string>
+
+    <!-- D-5/4: xuất/nhập hồ sơ mạng -->
+    <string name="export_section_profiles">Hồ sơ mạng (WIFI)</string>
+    <string name="np_import_button">Nhập</string>
+    <string name="np_import_success">Đã tải hồ sơ mạng thành công</string>
+    <string name="np_import_mismatch">Dấu vết mạng không khớp. Hãy tạo lại hồ sơ.</string>
+    <string name="np_import_conflict">Mục đã tồn tại. Ghi đè?</string>
+    <string name="np_import_overwrite">Ghi đè</string>
+    <string name="np_import_skip">Bỏ qua</string>
+    <string name="np_import_all">Nhập hồ sơ</string>
+    <string name="np_import_empty">Không tìm thấy hồ sơ mạng trong tệp</string>
+    <string name="np_import_summary">Hồ sơ mạng: thêm %1$d, cập nhật %2$d, bỏ qua %3$d</string>
     <string name="health_banner_title">Sức khỏe mạng</string>
     <string name="menu_check_health">Kiểm tra sức khỏe mạng</string>
 

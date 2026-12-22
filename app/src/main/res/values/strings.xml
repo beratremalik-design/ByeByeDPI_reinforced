@@ -452,6 +452,18 @@
     <string name="np_name_dialog_title">Название сети</string>
     <string name="np_name_hint">Например, Asus_55</string>
     <string name="np_later">Не сейчас</string>
+
+    <!-- D-5/4 (план §6): экспорт/импорт профилей сетей -->
+    <string name="export_section_profiles">Профили сетей (WIFI)</string>
+    <string name="np_import_button">Импортировать</string>
+    <string name="np_import_success">Профиль сети успешно загружен</string>
+    <string name="np_import_mismatch">Отпечатки сетей не совпадают. Создайте профиль заново.</string>
+    <string name="np_import_conflict">Запись уже существует. Перезаписать?</string>
+    <string name="np_import_overwrite">Перезаписать</string>
+    <string name="np_import_skip">Пропустить</string>
+    <string name="np_import_all">Импортировать профили</string>
+    <string name="np_import_empty">Профили сетей в файле не найдены</string>
+    <string name="np_import_summary">Профили сетей: добавлено %1$d, обновлено %2$d, пропущено %3$d</string>
     <!-- P15: заголовок карточки баннера здоровья (D4fix/4/5:
          события пассивного монитора скорости) -->
     <string name="health_banner_title">Здоровье сети</string>

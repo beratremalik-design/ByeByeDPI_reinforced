@@ -451,6 +451,18 @@
     <string name="np_name_dialog_title">Network name</string>
     <string name="np_name_hint">e.g. Asus_55</string>
     <string name="np_later">Not now</string>
+
+    <!-- D-5/4 (plan §6): network profiles export/import -->
+    <string name="export_section_profiles">Network profiles (WIFI)</string>
+    <string name="np_import_button">Import</string>
+    <string name="np_import_success">Network profile loaded successfully</string>
+    <string name="np_import_mismatch">Network fingerprints do not match. Create the profile again.</string>
+    <string name="np_import_conflict">Entry already exists. Overwrite?</string>
+    <string name="np_import_overwrite">Overwrite</string>
+    <string name="np_import_skip">Skip</string>
+    <string name="np_import_all">Import profiles</string>
+    <string name="np_import_empty">No network profiles found in the file</string>
+    <string name="np_import_summary">Network profiles: added %1$d, updated %2$d, skipped %3$d</string>
     <string name="health_banner_title">Network health</string>
     <string name="menu_check_health">Check network health</string>
 

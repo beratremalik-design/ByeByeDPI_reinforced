@@ -436,6 +436,18 @@
     <string name="np_name_dialog_title">Ağ adı</string>
     <string name="np_name_hint">örn. Asus_55</string>
     <string name="np_later">Şimdi değil</string>
+
+    <!-- D-5/4: ağ profilleri dışa/içe aktarma -->
+    <string name="export_section_profiles">Ağ profilleri (WIFI)</string>
+    <string name="np_import_button">İçe aktar</string>
+    <string name="np_import_success">Ağ profili başarıyla yüklendi</string>
+    <string name="np_import_mismatch">Ağ parmak izleri eşleşmiyor. Profili yeniden oluşturun.</string>
+    <string name="np_import_conflict">Kayıt zaten var. Üzerine yazılsın mı?</string>
+    <string name="np_import_overwrite">Üzerine yaz</string>
+    <string name="np_import_skip">Atla</string>
+    <string name="np_import_all">Profilleri içe aktar</string>
+    <string name="np_import_empty">Dosyada ağ profili bulunamadı</string>
+    <string name="np_import_summary">Ağ profilleri: %1$d eklendi, %2$d güncellendi, %3$d atlandı</string>
     <string name="health_banner_title">Ağ sağlığı</string>
     <string name="menu_check_health">Ağ sağlığını kontrol et</string>
 

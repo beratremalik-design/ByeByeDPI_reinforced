@@ -63,13 +63,10 @@
         android:title="@string/test_settings_usercommands"
         app:iconSpaceReserved="false" />
 
-    <EditTextPreference
-        android:key="byedpi_proxytest_commands"
-        android:title="@string/test_settings_commands"
-        android:enabled="false"
-        android:inputType="textMultiLine"
-        app:useSimpleSummaryProvider="true"
-        app:iconSpaceReserved="false" />
+    <!-- ОВ-2 (решение пользователя 2026-12-23): старое поле «Список стратегий»
+         (byedpi_proxytest_commands) скрыто из UI — записи правятся на экране
+         «Свой список» (D-5/2); ключ в prefs сохраняется как legacy-фолбэк
+         первого чтения и не удаляется (совместимость старых экспортов). -->
 
     <!-- U8: раздел «Автоподбор стратегии» перенесён в основные «Настройки» -->
 </PreferenceScreen>

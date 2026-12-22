@@ -436,6 +436,18 @@
     <string name="np_name_dialog_title">Желі атауы</string>
     <string name="np_name_hint">Мысалы, Asus_55</string>
     <string name="np_later">Қазір емес</string>
+
+    <!-- D-5/4: желі профильдерін экспорттау/импорттау -->
+    <string name="export_section_profiles">Желі профильдері (WIFI)</string>
+    <string name="np_import_button">Импорттау</string>
+    <string name="np_import_success">Желі профилі сәтті жүктелді</string>
+    <string name="np_import_mismatch">Желі іздері сәйкес емес. Профильді қайта жасаңыз.</string>
+    <string name="np_import_conflict">Жазба бұрыннан бар. Үстінен жазу керек пе?</string>
+    <string name="np_import_overwrite">Үстінен жазу</string>
+    <string name="np_import_skip">Өткізіп жібер</string>
+    <string name="np_import_all">Профильдер импорттау</string>
+    <string name="np_import_empty">Файлда желі профильдері табылмады</string>
+    <string name="np_import_summary">Желі профильдері: қосылды %1$d, жаңартылды %2$d, өткізілді %3$d</string>
     <string name="health_banner_title">Желі денсаулығы</string>
     <string name="menu_check_health">Желі денсаулығын тексеру</string>
 

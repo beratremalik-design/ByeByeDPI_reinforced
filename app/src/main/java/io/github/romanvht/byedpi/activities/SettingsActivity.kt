@@ -203,6 +203,7 @@ class SettingsActivity : BaseActivity() {
             Section.HISTORY -> R.string.backup_command_history
             Section.APPS -> R.string.backup_selected_apps
             Section.DOMAIN_LISTS -> R.string.backup_domain_lists
+            Section.PROFILES -> R.string.export_section_profiles
         }
 
 }

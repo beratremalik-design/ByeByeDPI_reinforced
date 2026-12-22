@@ -43,8 +43,11 @@ class ProxyTestSettingsFragment : PreferenceFragmentCompat() {
     }
 
     private fun updatePreferences() {
-        val switchUserCommands = findPreferenceNotNull<SwitchPreference>("byedpi_proxytest_usercommands")
-        val textUserCommands = findPreferenceNotNull<EditTextPreference>("byedpi_proxytest_commands")
+        // ОВ-2 (решение пользователя 2026-12-23): старое поле
+        // byedpi_proxytest_commands скрыто из UI (XML) — записи правятся
+        // на экране «Свой список» (D-5/2). Тумблер «Свой список стратегий»
+        // остаётся рабочим переключателем источника (TestService) и
+        // собственного управления не требует.
         val manageDomainLists = findPreferenceNotNull<Preference>("manage_domain_lists")
         val activeLists = DomainListUtils.getLists(requireContext()).filter { it.isActive }
 
@@ -54,7 +57,6 @@ class ProxyTestSettingsFragment : PreferenceFragmentCompat() {
             activeLists.joinToString(", ") { it.name }
         }
 
-        textUserCommands.isEnabled = switchUserCommands.isChecked
         // U8: раздел автоподбора перенесён в основные «Настройки»
     }
 

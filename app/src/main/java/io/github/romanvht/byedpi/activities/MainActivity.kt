@@ -9,6 +9,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -110,6 +111,19 @@ class MainActivity : BaseActivity() {
         ActivityResultContracts.StartActivityForResult(),
         ::handleLogsFileResult
     )
+
+    /**
+     * D-5/4 (план §6 п.3): SAF-выбор .json для импорта профиля сети из
+     * диалога новой сети. Диалог остаётся открытым до успеха/отказа,
+     * как и при ручном именовании.
+     */
+    private val profileImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importProfileForCurrentNetwork(uri)
+        }
+
+    /** Диалог именования, из которого запущен импорт (закрывается при успехе). */
+    private var namingDialogRef: AlertDialog? = null
 
     private fun handleLogsFileResult(result: ActivityResult) {
         if (result.resultCode != RESULT_OK) return
@@ -445,6 +459,14 @@ class MainActivity : BaseActivity() {
      * Сеть определена без геолокации, профиля ещё нет и имя не задано:
      * одно диалоговое окно (сетям, которым отказали/отложили — больше не
      * предлагаем; имя можно задать позже на экране «Профили сетей»).
+     *
+     * D-5/4 (план §6 п.3): кнопки — слева «Импортировать» (открывает
+     * SAF-выбор .json; диалог остаётся открытым), в центре «Не сейчас»,
+     * справа Ok. «Импортировать» → строгая сверка отпечатка (Q10):
+     * в файле ищется ТОЛЬКО профиль, чей key совпадает с ключом текущей
+     * сети; совпал → (конфликт-диалог Q9, если профиль уже есть) →
+     * запись → «Профиль сети успешно загружен» и закрытие диалога;
+     * НЕ совпал → «Отпечатки сетей не совпадают. Создайте профиль заново.»
      */
     private fun maybeOfferNetworkNaming() {
         try {
@@ -471,7 +493,7 @@ class MainActivity : BaseActivity() {
                 )
                 addView(input)
             }
-            AlertDialog.Builder(this)
+            val dialog = AlertDialog.Builder(this)
                 .setTitle(R.string.np_name_offer_title)
                 .setMessage(R.string.np_name_offer_message)
                 .setView(wrap)
@@ -482,10 +504,63 @@ class MainActivity : BaseActivity() {
                         updateStatus()
                     }
                 }
-                .setNegativeButton(R.string.np_later, null)
-                .show()
+                .setNeutralButton(R.string.np_later, null)
+                .setNegativeButton(R.string.np_import_button, null)
+                .create()
+            // D-5/4: «Импортировать» НЕ закрывает диалог — после SAF-выбора
+            // пользователь возвращается к именованию (успех закрывает сам).
+            dialog.setOnShowListener {
+                namingDialogRef = dialog
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
+                    try {
+                        profileImportLauncher.launch(arrayOf("application/json"))
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Profile import picker failed", e)
+                    }
+                }
+            }
+            dialog.setOnDismissListener { if (namingDialogRef === dialog) namingDialogRef = null }
+            dialog.show()
         } catch (e: Exception) {
             Log.w(TAG, "Network naming offer failed", e)
+        }
+    }
+
+    /**
+     * D-5/4 (план §6 п.3): результат SAF-выбора — чтение файла, поиск
+     * профиля текущей сети (строгая сверка Q10) и запись с сообщениями
+     * плана (np_import_success / np_import_mismatch).
+     */
+    private fun importProfileForCurrentNetwork(uri: Uri) {
+        try {
+            val payloads = SettingsUtils.readSettings(this, uri)?.profiles.orEmpty()
+            if (payloads.isEmpty()) {
+                Toast.makeText(this, R.string.np_import_empty, Toast.LENGTH_SHORT).show()
+                return
+            }
+            when (val match = ProfilesTransfer.findForCurrentNetwork(this, payloads)) {
+                is ProfilesTransfer.CurrentNetworkMatch.Matched -> {
+                    ProfilesTransfer.importCurrent(this, match) {
+                        Toast.makeText(
+                            this, R.string.np_import_success, Toast.LENGTH_LONG).show()
+                        // План §6 п.3: после записи — закрыть диалог именования
+                        namingDialogRef?.dismiss()
+                        namingDialogRef = null
+                        updateStatus()
+                    }
+                }
+                ProfilesTransfer.CurrentNetworkMatch.Mismatch -> {
+                    AlertDialog.Builder(this)
+                        .setMessage(R.string.np_import_mismatch)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+                ProfilesTransfer.CurrentNetworkMatch.NoProfiles -> {
+                    Toast.makeText(this, R.string.np_import_empty, Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Network profile import failed", e)
         }
     }
 
