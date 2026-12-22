@@ -464,6 +464,17 @@
     <string name="np_import_all">Импортировать профили</string>
     <string name="np_import_empty">Профили сетей в файле не найдены</string>
     <string name="np_import_summary">Профили сетей: добавлено %1$d, обновлено %2$d, пропущено %3$d</string>
+    <!-- D-5/4fix1: экспорт профилей с экрана «Профили сетей» (кнопка
+         карточки + меню): сохранить в файл / шеринг (Telegram «Избранное»
+         и любой целевой канал через системный шеринг) -->
+    <string name="np_export">Экспортировать</string>
+    <string name="np_export_all">Экспортировать профили</string>
+    <string name="np_export_title_count">Экспорт профилей: %1$d</string>
+    <string name="np_export_save">Сохранить в файл…</string>
+    <string name="np_export_share">Поделиться…</string>
+    <string name="np_export_done">Экспортировано профилей: %1$d</string>
+    <string name="np_export_failed">Не удалось экспортировать профили сетей</string>
+    <string name="np_export_none">Профилей сетей пока нет — нечего экспортировать</string>
     <!-- P15: заголовок карточки баннера здоровья (D4fix/4/5:
          события пассивного монитора скорости) -->
     <string name="health_banner_title">Здоровье сети</string>

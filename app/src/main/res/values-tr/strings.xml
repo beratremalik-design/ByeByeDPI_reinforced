@@ -448,6 +448,15 @@
     <string name="np_import_all">Profilleri içe aktar</string>
     <string name="np_import_empty">Dosyada ağ profili bulunamadı</string>
     <string name="np_import_summary">Ağ profilleri: %1$d eklendi, %2$d güncellendi, %3$d atlandı</string>
+    <!-- D-5/4fix1: ağ profillerini dışa aktarma (kart düğmesi + menü) -->
+    <string name="np_export">Dışa aktar</string>
+    <string name="np_export_all">Profilleri dışa aktar</string>
+    <string name="np_export_title_count">Profilleri dışa aktar: %1$d</string>
+    <string name="np_export_save">Dosyaya kaydet…</string>
+    <string name="np_export_share">Paylaş…</string>
+    <string name="np_export_done">Dışa aktarılan profiller: %1$d</string>
+    <string name="np_export_failed">Ağ profilleri dışa aktarılamadı</string>
+    <string name="np_export_none">Henüz ağ profili yok — dışa aktarılacak bir şey yok</string>
     <string name="health_banner_title">Ağ sağlığı</string>
     <string name="menu_check_health">Ağ sağlığını kontrol et</string>
 

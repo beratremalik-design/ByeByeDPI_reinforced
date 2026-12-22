@@ -4,9 +4,16 @@ import android.content.Context
 import android.util.Log
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import io.github.romanvht.byedpi.BuildConfig
 import io.github.romanvht.byedpi.R
+import io.github.romanvht.byedpi.data.AppSettings
 import io.github.romanvht.byedpi.data.ProfileExport
 import io.github.romanvht.byedpi.data.StrategyCodes
+import com.google.gson.Gson
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * D-5/4 (план v7.3 §6): перенос профилей сетей — экспорт/импорт секции
@@ -22,6 +29,15 @@ import io.github.romanvht.byedpi.data.StrategyCodes
  * эталон) и ключи «c1..cN» остаются как есть. Импорт понимает оба
  * формата ([StrategyMask.unmaskOrRaw] — как остальные strategy-строки).
  *
+ * Экспорт подмножества ([exportJson] / [exportFileName], D-5/4fix1:
+ * тест пользователя 2026-12-23 — «экспортировать свой профиль… сохранить
+ * где-нибудь на устройстве или загрузить сразу в Телеграм в избранное»):
+ * экран «Профили сетей» получил «Экспортировать профили» (меню, выбор
+ * профилей галочками) и кнопку карточки; сохранение — через FileActivity
+ * (тот же файловый браузер, что у экспорта настроек), шеринг — ACTION_SEND
+ * с файлом из кеша через FileProvider (Telegram «Избранное», почта и
+ * любой целевой канал), без сетевых отправок со стороны приложения.
+ *
  * Импорт:
  * - из настроек ([importWithConflicts]) и массовый импорт экрана
  *   «Профили сетей» (ОВ-3, решение пользователя: оставить): каждый
@@ -34,6 +50,8 @@ import io.github.romanvht.byedpi.data.StrategyCodes
  *   «net:шлюз/префикс:dns» на 9–12, [NetworkProfiles.currentNetworkKey]);
  *   чужой профиль не предлагается. Совпало → (конфликт-диалог, если
  *   профиль уже есть) → запись → «Профиль сети успешно загружен».
+ *   Файл экспорта профилей D-5/4fix1 читается всеми тремя путями —
+ *   формат контейнера общий.
  *
  * Имя сети ([ProfileExport.net_name]) импортируется вместе с профилем:
  * [NetworkProfiles.displayName] подхватывает его, если ручного имени на
@@ -50,14 +68,76 @@ object ProfilesTransfer {
     /**
      * Секция `profiles` экспорта; null — профилей нет (галочка секции не
      * показывается, как у остальных пустых секций).
+     *
+     * D-5/4fix1: экспорт ПОДМНОЖЕСТВА профилей (экран «Профили сетей»,
+     * кнопка карточки и меню с выбором) — [keys] = null экспортирует все
+     * профили (штатный путь секции настроек), непустое множество — только
+     * перечисленные ключи. Маскирование ОВ-5 то же (Стандартный список).
      */
-    fun exportProfiles(context: Context): List<ProfileExport>? {
+    fun exportProfiles(context: Context, keys: Set<String>? = null): List<ProfileExport>? {
         val profiles = NetworkProfiles.loadAll(context)
-        if (profiles.isEmpty()) return null
+        val selected = if (keys == null) profiles else profiles.filterKeys { it in keys }
+        if (selected.isEmpty()) return null
         val sni = context.getPreferences().getStringNotNull("byedpi_proxytest_sni", "ya.ru")
-        return profiles.map { (key, profile) ->
+        return selected.map { (key, profile) ->
             maskPackStrategy(NetworkProfiles.payloadFor(context, key, profile), sni)
         }
+    }
+
+    /**
+     * D-5/4fix1: готовый JSON файла экспорта ПРОФИЛЕЙ — тот же контейнер
+     * AppSettings, что у экспорта настроек (маркер [SettingsUtils.APP_MARKER],
+     * version = versionName), но секция `profiles` в нём — единственная.
+     * Все три пути импорта (импорт настроек, массовый импорт экрана
+     * «Профили сетей», диалог новой сети Q10) читают такой файл БЕЗ
+     * изменений: формат общий, маскирование ОВ-5 сохранено.
+     *
+     * null — подмножество пусто (нечего экспортировать).
+     */
+    fun exportJson(context: Context, keys: Set<String>? = null): String? {
+        val payloads = exportProfiles(context, keys) ?: return null
+        val export = AppSettings(
+            app = SettingsUtils.APP_MARKER,
+            version = BuildConfig.VERSION_NAME,
+            history = null,
+            apps = null,
+            domainLists = null,
+            settings = null,
+            // top-level dns_system/fake_sni — информационные метки экспорта
+            // НАСТРОЕК; у профиля свои поля dns_system/fake_sni — они едут
+            // внутри каждой записи секции profiles.
+            dns_system = null,
+            fake_sni = null,
+            profiles = payloads,
+        )
+        return Gson().toJson(export)
+    }
+
+    /**
+     * D-5/4fix1: имя файла экспорта. Один профиль — осмысленное имя с
+     * именем сети (Telegram «Избранное» показывает имя файла); несколько
+     * или все — bbd_profiles_со_штампом времени (как у экспорта настроек).
+     * Имя сети чистится до букв/цифр/дефисов/подчёркиваний (любой алфавит,
+     * включая кириллицу) и ограничивается 40 знаками.
+     */
+    fun exportFileName(context: Context, keys: Set<String>): String {
+        if (keys.size == 1) {
+            val raw = NetworkProfiles.displayName(context, keys.first())
+            val safe = raw
+                .replace(Regex("[^\\p{L}\\p{Nd}_-]+"), "_")
+                .trim('_', '.')
+                .take(40)
+            if (safe.isNotBlank()) return "bbd_profile_$safe.json"
+        }
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+        return "bbd_profiles_$stamp.json"
+    }
+
+    /** Папка кеша для файлов, уходящих в шеринг (ACTION_SEND). */
+    fun exportCacheDir(context: Context): File {
+        val dir = File(context.cacheDir, "export")
+        dir.mkdirs()
+        return dir
     }
 
     /**

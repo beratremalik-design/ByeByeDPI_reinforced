@@ -21,8 +21,12 @@ object SettingsUtils {
     private const val TAG = "SettingsUtils"
     private val separatePreferenceKeys = setOf("byedpi_command_history", "selected_apps")
 
-    /** Нейтральный маркер бренда вместо applicationId (п.5: не светим id пакета). */
-    private const val APP_MARKER = "ByeByeDPI-REINFORCED"
+    /**
+     * Нейтральный маркер бренда вместо applicationId (п.5: не светим id
+     * пакета). D-5/4fix1: доступен ProfilesTransfer — файл экспорта
+     * профилей собирается в том же контейнере AppSettings.
+     */
+    const val APP_MARKER = "ByeByeDPI-REINFORCED"
 
     /**
      * W3 (п.5): strategy-строки маскируются при экспорте (XOR+Base64 со

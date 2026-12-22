@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- P15/D-2: карточка одного профиля сети (имя/отпечаток + метод
      идентификации + DNS-метка + мета автоподбора + действия
-     «Применить / Переименовать / Перезаписать / Удалить»).
+     «Применить / Переименовать / Перезаписать / Экспортировать / Удалить»).
+     D-5/4fix1: действия в ДВУХ рядах — один ряд из 4–5 кнопок переполняется
+     на узких экранах (правые кнопки уходят за край, тест пользователя
+     2026-12-23). Ряд 1 — работа с профилем (Применить / Переименовать /
+     Экспортировать), ряд 2 — второстепенные (Перезаписать из текущих /
+     Удалить); плюс кнопка экспорта профиля (сохранить в файл / отправить
+     в Telegram «Избранное» и др.).
      Дети наполняются из NetworkProfilesActivity. -->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -75,6 +81,20 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/np_rename" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/npExport"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/np_export" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/npOverwrite"

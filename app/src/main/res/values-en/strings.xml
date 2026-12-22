@@ -463,6 +463,17 @@
     <string name="np_import_all">Import profiles</string>
     <string name="np_import_empty">No network profiles found in the file</string>
     <string name="np_import_summary">Network profiles: added %1$d, updated %2$d, skipped %3$d</string>
+    <!-- D-5/4fix1: profile export from the Network profiles screen
+         (card button + menu): save to file / share (Telegram saved
+         messages and any target app via the system share sheet) -->
+    <string name="np_export">Export</string>
+    <string name="np_export_all">Export profiles</string>
+    <string name="np_export_title_count">Export profiles: %1$d</string>
+    <string name="np_export_save">Save to file…</string>
+    <string name="np_export_share">Share…</string>
+    <string name="np_export_done">Exported profiles: %1$d</string>
+    <string name="np_export_failed">Failed to export network profiles</string>
+    <string name="np_export_none">No network profiles yet — nothing to export</string>
     <string name="health_banner_title">Network health</string>
     <string name="menu_check_health">Check network health</string>
 

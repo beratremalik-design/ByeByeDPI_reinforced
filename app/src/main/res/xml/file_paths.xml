@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- U6: только файлы приложения (отчёты диагностики); доступ локальный -->
+<!-- U6: только файлы приложения (отчёты диагностики); доступ локальный.
+     D-5/4fix1: cache-path export/ — файлы экспорта профилей, уходящие в
+     системный шеринг (ACTION_SEND, Telegram «Избранное» и др.); приложение
+     само ничего не отправляет — файл забирает выбранный целевой канал. -->
 <paths>
     <files-path name="diag_reports_internal" path="." />
     <external-files-path name="diag_reports_external" path="." />
+    <cache-path name="np_profile_exports" path="export/" />
 </paths>

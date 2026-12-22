@@ -4,9 +4,18 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:context=".activities.NetworkProfilesActivity">
 
+    <!-- D-5/4fix1: экспорт профилей — выбор галочками, сохранение в файл
+         (FileActivity) или шеринг (ACTION_SEND, Telegram «Избранное» и др.).
+         Импорт — ниже, штатный путь D-5/4. -->
+    <item
+        android:id="@+id/action_export_profiles"
+        android:orderInCategory="1"
+        android:title="@string/np_export_all"
+        app:showAsAction="never" />
+
     <item
         android:id="@+id/action_import_profiles"
-        android:orderInCategory="1"
+        android:orderInCategory="2"
         android:title="@string/np_import_all"
         app:showAsAction="never" />
 

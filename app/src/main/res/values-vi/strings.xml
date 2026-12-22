@@ -449,6 +449,15 @@
     <string name="np_import_all">Nhập hồ sơ</string>
     <string name="np_import_empty">Không tìm thấy hồ sơ mạng trong tệp</string>
     <string name="np_import_summary">Hồ sơ mạng: thêm %1$d, cập nhật %2$d, bỏ qua %3$d</string>
+    <!-- D-5/4fix1: xuất hồ sơ mạng từ màn hình "Hồ sơ mạng" (nút thẻ + menu) -->
+    <string name="np_export">Xuất</string>
+    <string name="np_export_all">Xuất hồ sơ</string>
+    <string name="np_export_title_count">Xuất hồ sơ: %1$d</string>
+    <string name="np_export_save">Lưu vào tệp…</string>
+    <string name="np_export_share">Chia sẻ…</string>
+    <string name="np_export_done">Đã xuất hồ sơ: %1$d</string>
+    <string name="np_export_failed">Không thể xuất hồ sơ mạng</string>
+    <string name="np_export_none">Chưa có hồ sơ mạng — không có gì để xuất</string>
     <string name="health_banner_title">Sức khỏe mạng</string>
     <string name="menu_check_health">Kiểm tra sức khỏe mạng</string>
 

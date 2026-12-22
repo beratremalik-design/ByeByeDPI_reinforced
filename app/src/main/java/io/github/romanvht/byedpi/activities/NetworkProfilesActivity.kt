@@ -1,9 +1,11 @@
 package io.github.romanvht.byedpi.activities
 
 import android.Manifest
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -14,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textview.MaterialTextView
@@ -22,6 +25,7 @@ import io.github.romanvht.byedpi.data.StrategyCodes
 import io.github.romanvht.byedpi.utility.NetworkProfiles
 import io.github.romanvht.byedpi.utility.ProfilesTransfer
 import io.github.romanvht.byedpi.utility.SettingsUtils
+import java.io.File
 
 /**
  * P15/D-2 (план v7.2 §3): экран «Профили сетей».
@@ -29,9 +33,24 @@ import io.github.romanvht.byedpi.utility.SettingsUtils
  * Список профилей per-идентификатор сети (+ профиль «по умолчанию» для
  * неопределённых сетей): дата/балл последнего автоподбора, стратегия и
  * тумблеры; действия «Применить сейчас», «Переименовать» (ручное имя
- * сети, §3.1), «Перезаписать из текущих настроек», «Удалить». Внизу —
- * «Сохранить текущие настройки как профиль» (текущая сеть, а при
- * неопределённой — профиль «по умолчанию»).
+ * сети, §3.1), «Перезаписать из текущих настроек», «Экспортировать»
+ * (D-5/4fix1), «Удалить» (в двух рядах — один ряд из 4–5 кнопок
+ * переполняется на узких экранах, тест пользователя 2026-12-23).
+ * Внизу — «Сохранить текущие настройки как профиль» (текущая сеть, а при
+ * неопределённой — профиль «по умолчанию»). Меню (⋮) — «Экспортировать
+ * профили» (выбор галочками) и «Импортировать профили» (ОВ-3).
+ *
+ * Экспорт (D-5/4fix1: тест пользователя — «экспортировать свой профиль,
+ * сохранить где-нибудь на устройстве или загрузить сразу в Телеграм в
+ * избранное»): один профиль — кнопкой карточки; произвольный набор —
+ * через меню (мульти-выбор, все отмечены). Файл — общий json-контейнер
+ * AppSettings (только секция profiles): все три пути импорта читают его
+ * без изменений. Назначения: «Сохранить в файл…» (FileActivity — тот же
+ * браузер, что у экспорта настроек) и «Поделиться…» (ACTION_SEND с файлом
+ * из кеша через FileProvider — Telegram «Избранное», почта и др.;
+ * приложение само ничего не отправляет и никуда не ходит). Маскирование
+ * ОВ-5 то же: строки Стандартного списка — enc1:, свои строки и пак 30 —
+ * открытым текстом.
  *
  * Разрешения (D-2, решение грилинга Q1 «Nearby 13+»): геолокация убрана
  * из приложения и не запрашивается НИКОГДА.
@@ -47,6 +66,10 @@ import io.github.romanvht.byedpi.utility.SettingsUtils
  * без собственных правок цветов.
  */
 class NetworkProfilesActivity : BaseActivity() {
+
+    private companion object {
+        private const val TAG = "NetworkProfiles"
+    }
 
     private lateinit var container: LinearLayout
     private lateinit var currentNetwork: MaterialTextView
@@ -71,6 +94,52 @@ class NetworkProfilesActivity : BaseActivity() {
     private val profilesImportLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) importProfiles(uri)
+        }
+
+    /**
+     * D-5/4fix1: результат FileActivity (MODE_CREATE, TYPE_PROFILES) —
+     * uri системного SAF-пикера или путь внутреннего браузера; сюда
+     * пишется готовый json экспорта ([pendingExportKeys] — подмножество,
+     * выбранное перед запуском; null после смерти процесса — экспорт
+     * отменяется, данные заново не угадываются).
+     */
+    private var pendingExportKeys: Set<String>? = null
+
+    private val profilesExportLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val keys = pendingExportKeys
+            pendingExportKeys = null
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            val data = result.data ?: return@registerForActivityResult
+            if (data.getStringExtra(FileActivity.EXTRA_MODE) != FileActivity.MODE_CREATE) {
+                return@registerForActivityResult
+            }
+            if (keys == null) {
+                Toast.makeText(this, R.string.np_export_failed, Toast.LENGTH_SHORT).show()
+                return@registerForActivityResult
+            }
+            val json = ProfilesTransfer.exportJson(this, keys)
+            if (json == null) {
+                Toast.makeText(this, R.string.np_export_failed, Toast.LENGTH_SHORT).show()
+                return@registerForActivityResult
+            }
+            val uri = data.data
+            val path = data.getStringExtra(FileActivity.EXTRA_PATH)
+            val written = when {
+                uri != null -> writeJson(uri, json)
+                path != null -> writeJson(File(path), json)
+                else -> false
+            }
+            if (written) {
+                Log.i(TAG, "Profiles export saved: ${keys.size} profile(s)")
+                Toast.makeText(
+                    this,
+                    getString(R.string.np_export_done, keys.size),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                Toast.makeText(this, R.string.np_export_failed, Toast.LENGTH_SHORT).show()
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,6 +172,10 @@ class NetworkProfilesActivity : BaseActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.action_export_profiles -> {
+            showExportSelectionDialog()
+            true
+        }
         R.id.action_import_profiles -> {
             openProfilesImport()
             true
@@ -132,6 +205,152 @@ class NetworkProfilesActivity : BaseActivity() {
             ProfilesTransfer.summaryToast(this, counts)
             render()
         }
+    }
+
+    // ---------------- экспорт (D-5/4fix1) ----------------
+
+    /**
+     * Порядок карточек: профиль «по умолчанию» первым, остальные по ключу.
+     * Общий для списка (render) и диалога экспорта.
+     */
+    private fun orderedProfileKeys(
+        profiles: Map<String, NetworkProfiles.Profile>,
+    ): List<String> = buildList {
+        if (profiles.containsKey(NetworkProfiles.DEFAULT_SSID)) {
+            add(NetworkProfiles.DEFAULT_SSID)
+        }
+        addAll(profiles.keys.filter { it != NetworkProfiles.DEFAULT_SSID })
+    }
+
+    /**
+     * Экспорт из меню: выбор профилей галочками (все отмечены; кнопка ОК
+     * отключена, пока не выбран ни один) → диалог назначения.
+     * Экспорт ОДНОГО профиля идёт мимо этого диалога — прямо из кнопки
+     * карточки в [showExportDestinationDialog].
+     */
+    private fun showExportSelectionDialog() {
+        val profiles = NetworkProfiles.loadAll(this)
+        if (profiles.isEmpty()) {
+            Toast.makeText(this, R.string.np_export_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val keys = orderedProfileKeys(profiles)
+        val labels = keys.map { NetworkProfiles.displayName(this, it) }.toTypedArray()
+        val checked = BooleanArray(keys.size) { true }
+
+        lateinit var dialog: AlertDialog
+        dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.np_export_all)
+            .setMultiChoiceItems(labels, checked) { _, _, _ ->
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = checked.any { it }
+            }
+            .setPositiveButton(android.R.string.ok, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+
+        dialog.setOnShowListener {
+            val positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            positiveButton.setOnClickListener {
+                val selected = keys.filterIndexed { index, _ -> checked[index] }.toSet()
+                if (selected.isNotEmpty()) {
+                    dialog.dismiss()
+                    showExportDestinationDialog(selected)
+                }
+            }
+            positiveButton.isEnabled = checked.any { it }
+        }
+        dialog.show()
+    }
+
+    /**
+     * Назначение экспорта выбранного подмножества ([keys]):
+     * «Сохранить в файл…» — FileActivity (тот же браузер, что у экспорта
+     * настроек: внутренняя память / SAF), «Поделиться…» — ACTION_SEND с
+     * файлом из кеша через FileProvider (Telegram «Избранное», почта, …).
+     */
+    private fun showExportDestinationDialog(keys: Set<String>) {
+        val items = arrayOf(
+            getString(R.string.np_export_save),
+            getString(R.string.np_export_share),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(
+                if (keys.size == 1) {
+                    NetworkProfiles.displayName(this, keys.first())
+                } else {
+                    getString(R.string.np_export_title_count, keys.size)
+                }
+            )
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> launchExportSave(keys)
+                    1 -> shareProfiles(keys)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** «Сохранить в файл…»: FileActivity MODE_CREATE + TYPE_PROFILES. */
+    private fun launchExportSave(keys: Set<String>) {
+        try {
+            pendingExportKeys = keys
+            val intent = Intent(this, FileActivity::class.java)
+            intent.putExtra(FileActivity.EXTRA_MODE, FileActivity.MODE_CREATE)
+            intent.putExtra(FileActivity.EXTRA_TYPE, FileActivity.TYPE_PROFILES)
+            profilesExportLauncher.launch(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to open export picker", e)
+            pendingExportKeys = null
+            Toast.makeText(this, R.string.np_export_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * «Поделиться…»: json в кеш (cache/export/, файловая папка объявлена
+     * в file_paths.xml), uri через FileProvider → системный шеринг.
+     * Предыдущие файлы кеша стираются — они уже доставлены или брошены.
+     */
+    private fun shareProfiles(keys: Set<String>) {
+        try {
+            val json = ProfilesTransfer.exportJson(this, keys)
+            if (json == null) {
+                Toast.makeText(this, R.string.np_export_failed, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val dir = ProfilesTransfer.exportCacheDir(this)
+            dir.listFiles()?.forEach { it.delete() }
+            val file = File(dir, ProfilesTransfer.exportFileName(this, keys))
+            file.writeText(json)
+            val uri = FileProvider.getUriForFile(
+                this, "${packageName}.fileprovider", file,
+            )
+            // v1 (как у диагностики): системный шеринг — приложение само
+            // ничего не отправляет и никуда не ходит.
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("application/json")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(send, getString(R.string.np_export_share)))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to share profiles export", e)
+            Toast.makeText(this, R.string.np_export_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun writeJson(uri: Uri, json: String): Boolean = try {
+        contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } != null
+    } catch (e: Exception) {
+        Log.w(TAG, "Failed to write export to uri", e)
+        false
+    }
+
+    private fun writeJson(file: File, json: String): Boolean = try {
+        file.writeText(json)
+        true
+    } catch (e: Exception) {
+        Log.w(TAG, "Failed to write export to file", e)
+        false
     }
 
     override fun onResume() {
@@ -180,12 +399,7 @@ class NetworkProfilesActivity : BaseActivity() {
 
         container.removeAllViews()
         val inflater = LayoutInflater.from(this)
-        val orderedKeys = buildList {
-            if (profiles.containsKey(NetworkProfiles.DEFAULT_SSID)) {
-                add(NetworkProfiles.DEFAULT_SSID)
-            }
-            addAll(profiles.keys.filter { it != NetworkProfiles.DEFAULT_SSID })
-        }
+        val orderedKeys = orderedProfileKeys(profiles)
         for (key in orderedKeys) {
             val profile = profiles[key] ?: continue
             container.addView(makeProfileRow(inflater, key, profile))
@@ -283,6 +497,12 @@ class NetworkProfilesActivity : BaseActivity() {
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
+        }
+
+        // D-5/4fix1: экспорт ОДНОГО профиля — выбор назначения напрямую
+        // (сохранить в файл / шеринг), без диалога выбора профилей.
+        view.findViewById<MaterialButton>(R.id.npExport).setOnClickListener {
+            showExportDestinationDialog(setOf(key))
         }
 
         view.findViewById<MaterialButton>(R.id.npDelete).setOnClickListener {

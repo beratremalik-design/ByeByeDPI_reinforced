@@ -448,6 +448,15 @@
     <string name="np_import_all">Профильдер импорттау</string>
     <string name="np_import_empty">Файлда желі профильдері табылмады</string>
     <string name="np_import_summary">Желі профильдері: қосылды %1$d, жаңартылды %2$d, өткізілді %3$d</string>
+    <!-- D-5/4fix1: желі профильдерін экспорттау (карточка кнопкасы + мәзір) -->
+    <string name="np_export">Экспорттау</string>
+    <string name="np_export_all">Профильдер экспорттау</string>
+    <string name="np_export_title_count">Профильдер экспорттау: %1$d</string>
+    <string name="np_export_save">Файлға сақтау…</string>
+    <string name="np_export_share">Бөлісу…</string>
+    <string name="np_export_done">Экспортталған профильдер: %1$d</string>
+    <string name="np_export_failed">Желі профильдерін экспорттау сәтсіз аяқталды</string>
+    <string name="np_export_none">Желі профильдері әлі жоқ — экспорттауға ештеңе жоқ</string>
     <string name="health_banner_title">Желі денсаулығы</string>
     <string name="menu_check_health">Желі денсаулығын тексеру</string>
 
