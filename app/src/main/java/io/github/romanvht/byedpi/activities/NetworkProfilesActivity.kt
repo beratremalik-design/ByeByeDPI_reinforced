@@ -291,13 +291,21 @@ class NetworkProfilesActivity : BaseActivity() {
             .show()
     }
 
-    /** «Сохранить в файл…»: FileActivity MODE_CREATE + TYPE_PROFILES. */
+    /**
+     * «Сохранить в файл…»: FileActivity MODE_CREATE + TYPE_PROFILES.
+     * D-5/4fix2: имя по умолчанию — имена выбранных профилей (без
+     * префиксов, кап по байтам UTF-8, санитизация ФС) вместо «bbd_profiles_<штамп>».
+     */
     private fun launchExportSave(keys: Set<String>) {
         try {
             pendingExportKeys = keys
             val intent = Intent(this, FileActivity::class.java)
             intent.putExtra(FileActivity.EXTRA_MODE, FileActivity.MODE_CREATE)
             intent.putExtra(FileActivity.EXTRA_TYPE, FileActivity.TYPE_PROFILES)
+            intent.putExtra(
+                FileActivity.EXTRA_SUGGESTED_NAME,
+                ProfilesTransfer.exportFileName(this, keys),
+            )
             profilesExportLauncher.launch(intent)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to open export picker", e)

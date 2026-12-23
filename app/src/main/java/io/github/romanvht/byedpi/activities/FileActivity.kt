@@ -32,11 +32,19 @@ class FileActivity : BaseActivity() {
         const val EXTRA_MODE = "mode"
         const val EXTRA_TYPE = "type"
         const val EXTRA_PATH = "path"
+        /**
+         * D-5/4fix2: предлагаемое имя файла для MODE_CREATE — его передаёт
+         * вызывающий код (экспорт профилей собирает имя из имён профилей,
+         * ProfilesTransfer.exportFileName — уже санитизировано для ФС).
+         * Пустой/заданный extra → штамп по типу (настройки/логи/профили),
+         * как раньше. Вызывающий код обязан передавать имя без «/» и «\».
+         */
+        const val EXTRA_SUGGESTED_NAME = "suggested_name"
         const val MODE_OPEN = "open"
         const val MODE_CREATE = "create"
         const val TYPE_SETTINGS = "settings"
         const val TYPE_LOGS = "logs"
-        /** D-5/4fix1: экспорт профилей сетей (тот же json-контейнер, имя файла bbd_profiles_*). */
+        /** D-5/4fix1: экспорт профилей сетей (тот же json-контейнер; D-5/4fix2 — имя файла предлагает вызывающий код через EXTRA_SUGGESTED_NAME, штамп — фолбэк). */
         const val TYPE_PROFILES = "profiles"
 
         private const val STATE_CURRENT_DIRECTORY = "current_directory"
@@ -56,6 +64,14 @@ class FileActivity : BaseActivity() {
     private val mimeType get() = if (type == TYPE_LOGS) "text/plain" else "application/json"
     private val extension get() = if (type == TYPE_LOGS) "log" else "json"
     private val defaultFileName by lazy {
+        // D-5/4fix2: имя по умолчанию может задать вызывающий код (экспорт
+        // профилей — имена выбранных профилей); иначе штамп по типу, как
+        // раньше (настройки «bbd_*», логи «byedpi_*», фолбэк «bbd_profiles_*»).
+        intent.getStringExtra(EXTRA_SUGGESTED_NAME)?.takeIf { it.isNotBlank() }
+            ?: stampFileName()
+    }
+
+    private fun stampFileName(): String {
         val format = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault())
         val prefix = when (type) {
             TYPE_LOGS -> "byedpi"
@@ -63,8 +79,9 @@ class FileActivity : BaseActivity() {
             TYPE_PROFILES -> "bbd_profiles"
             else -> "bbd"
         }
-        "${prefix}_${format.format(System.currentTimeMillis())}.$extension"
+        return "${prefix}_${format.format(System.currentTimeMillis())}.$extension"
     }
+
     private val roots by lazy { StorageUtils.getRoots(this) }
 
     private val systemFileLauncher = registerForActivityResult(

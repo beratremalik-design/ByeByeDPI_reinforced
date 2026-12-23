@@ -114,23 +114,147 @@ object ProfilesTransfer {
     }
 
     /**
-     * D-5/4fix1: имя файла экспорта. Один профиль — осмысленное имя с
-     * именем сети (Telegram «Избранное» показывает имя файла); несколько
-     * или все — bbd_profiles_со_штампом времени (как у экспорта настроек).
-     * Имя сети чистится до букв/цифр/дефисов/подчёркиваний (любой алфавит,
-     * включая кириллицу) и ограничивается 40 знаками.
+     * D-5/4fix2 (тест пользователя 2026-12-23: «при экспорте профиля по
+     * умолчанию должно быть указано имя экспортируемой сети… пользователь
+     * выбирает один или несколько профилей и сохраняет их под теми же
+     * названиями»): имя файла экспорта собирается из ИМЁН ПРОФИЛЕЙ, как их
+     * задал пользователь, БЕЗ префиксов bbd_profile_/bbd_profiles_:
+     * - один профиль → «Asus-12.json» (имя профиля = имя файла);
+     * - несколько/все → имена через «_» в порядке итерации [keys]
+     *   (вызывающий код передаёт LinkedHashSet в порядке списка профилей):
+     *   «Asus-12_Tp-Link_45.json»; дубликаты имён схлопываются;
+     * - имя файла делается совместимым с файловыми системами устройства
+     *   и ПК (файл уезжает через Telegram на Windows/macOS): недопустимые
+     *   символы «\ / : * ? " < > |» и управляющие (0x00-0x1F, 0x7F)
+     *   заменяются на «_», точки/пробелы на концах срезаются, зарезервированные
+     *   имена Windows (con, nul, com1…) получают «_» на конце — правила
+     *   [sanitizeFileNamePart]. Ключ безымянной сети Android 9–12 вида
+     *   «net:шлюз/префикс:dns» превращается в «net_шлюз_префикс_dns» —
+     *   читаемость сохраняется, путь не ломается.
+     * - кап по БАЙТАМ UTF-8 ([MAX_BASE_BYTES] на базу имени; лимит
+     *   ext4/FAT — 255 байт на компонент, кириллица — 2 байта/символ):
+     *   не влезающие хвостовые имена отбрасываются ЦЕЛИКОМ (по границе
+     *   целого имени), переполнившее первое имя режется по границе
+     *   символа ([capUtf8Bytes] — суррогатные пары не рвутся);
+     * - ни одного пригодного имени (пустые, безымянные, целиком из
+     *   недопустимых символов) → фолбэк «bbd_profiles_<штамп>.json»
+     *   (штамп оставляет префикс: файл из одного штампа неопознаваем).
+     *
+     * Имя — РЕКОМЕНДАЦИЯ по умолчанию: пользователь правит его в диалоге
+     * сохранения (FileActivity, extra EXTRA_SUGGESTED_NAME) или
+     * при получении в Telegram. Имена пробегаются в порядке [keys];
+     * используется и «Поделиться…», и «Сохранить в файл…». Экспорт НАСТРОЕК
+     * (SettingsUtils) не тронут — там по-прежнему «bbd_<штамп>.json».
      */
     fun exportFileName(context: Context, keys: Set<String>): String {
-        if (keys.size == 1) {
-            val raw = NetworkProfiles.displayName(context, keys.first())
-            val safe = raw
-                .replace(Regex("[^\\p{L}\\p{Nd}_-]+"), "_")
-                .trim('_', '.')
-                .take(40)
-            if (safe.isNotBlank()) return "bbd_profile_$safe.json"
+        val parts = LinkedHashSet<String>()
+        for (key in keys) {
+            val part = sanitizeFileNamePart(NetworkProfiles.displayName(context, key))
+            // Часть без единого содержательного символа (пустая или из одних
+            // подчёркиваний — имя было целиком из недопустимых символов)
+            // не попадает в имя файла.
+            if (part.isNotEmpty() && part.any { it != '_' }) parts.add(part)
         }
+        val base = joinedName(parts.toList())
+        if (base != null) return "${reservedNameGuard(base)}.json"
         val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
         return "bbd_profiles_$stamp.json"
+    }
+
+    /**
+     * Лимит БАЗЫ имени файла в байтах UTF-8. Лимит компонента пути у
+     * ext4/f2fs — 255 байт; у FAT32/exFAT (SD-карты) — 255 UTF-16 символов,
+     * что для кириллицы/CJK даёт те же 255 байт UTF-8. «.json» занимает
+     * 5 байт, остальное — запас SAF-провайдеров.
+     */
+    private const val MAX_BASE_BYTES = 250
+
+    /** UTF-8 длина строки в байтах. */
+    private fun utf8Bytes(s: String): Int = s.toByteArray(Charsets.UTF_8).size
+
+    /**
+     * Собрать базу имени из частей через «_», уложившись в [MAX_BASE_BYTES]
+     * байт UTF-8: переполнившие хвостовые части отбрасываются целиком (рез
+     * по границе целого имени, не по границе байта/символа); если не
+     * влезает даже первая часть — она режется по границе символа
+     * ([capUtf8Bytes]). null — ни одной пригодной части.
+     */
+    private fun joinedName(parts: List<String>): String? {
+        var acc = ""
+        var accBytes = 0
+        for (part in parts) {
+            val sepBytes = if (acc.isEmpty()) 0 else 1
+            val partBytes = utf8Bytes(part)
+            if (accBytes + sepBytes + partBytes <= MAX_BASE_BYTES) {
+                if (acc.isNotEmpty()) acc += "_"
+                acc += part
+                accBytes += sepBytes + partBytes
+            } else if (acc.isEmpty()) {
+                return capUtf8Bytes(part, MAX_BASE_BYTES).ifEmpty { null }
+            } else {
+                break
+            }
+        }
+        return acc.ifEmpty { null }
+    }
+
+    /**
+     * Обрезать строку до [maxBytes] байт UTF-8, не рвя многобайтовые
+     * символы (кириллица — 2 байта, эмодзи — 4) и срезая хвост из
+     * подчёркиваний/пробелов/точек, оставшийся после реза.
+     */
+    private fun capUtf8Bytes(s: String, maxBytes: Int): String {
+        var bytes = 0
+        val sb = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val codePoint = s.codePointAt(i)
+            val size = when {
+                codePoint < 0x80 -> 1
+                codePoint < 0x800 -> 2
+                codePoint < 0x10000 -> 3
+                else -> 4
+            }
+            if (bytes + size > maxBytes) break
+            sb.appendCodePoint(codePoint)
+            bytes += size
+            i += Character.charCount(codePoint)
+        }
+        return sb.toString().trimEnd('_', ' ', '.')
+    }
+
+    /** Символы, недопустимые в имени файла ХОТЯ БЫ на одной из целевых ФС. */
+    private val INVALID_FILE_NAME_CHARS = "\\/:*?\"<>|".toSet()
+
+    /**
+     * Зарезервированные имена устройств Windows (регистронезависимо):
+     * база «con», «nul», «com1»… даже с расширением «.json» ломает часть
+     * Windows-API — файл уезжает на ПК через Telegram. Лечится «_» на конце.
+     */
+    private val WINDOWS_RESERVED = Regex("(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])$")
+
+    private fun reservedNameGuard(base: String): String =
+        if (WINDOWS_RESERVED.matches(base)) "${base}_" else base
+
+    /**
+     * Санитизация имени профиля до компонента имени файла. НЕДОПУСТИМЫЕ
+     * символы заменяются на «_» (не удаляются: «Домру/5» читается лучше,
+     * чем «Домру5»); всё остальное — пробелы, «#», «(…)», кириллица,
+     * эмодзи — НЕ трогается: имя задаёт пользователь и ожидает его в
+     * имени файла.
+     *
+     * Замены — объединение запретов целевых ФС: ext4/f2fs («/» и 0x00),
+     * FAT32/exFAT (SD-карты) и NTFS/Windows («\ / : * ? " < > |»), плюс
+     * управляющие 0x00-0x1F и 0x7F. Точки и пробелы на КОНЦАХ срезаются
+     * (Windows считает «name. » битым именем), внутри строки они допустимы.
+     */
+    private fun sanitizeFileNamePart(raw: String): String {
+        val cleaned = buildString(raw.length) {
+            for (c in raw) {
+                append(if (c in INVALID_FILE_NAME_CHARS || c.code < 0x20 || c.code == 0x7F) '_' else c)
+            }
+        }
+        return cleaned.trim(' ', '.')
     }
 
     /** Папка кеша для файлов, уходящих в шеринг (ACTION_SEND). */
