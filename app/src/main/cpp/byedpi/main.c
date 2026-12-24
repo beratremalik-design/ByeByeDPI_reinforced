@@ -87,9 +87,11 @@ static const char help_text[] = {
     #ifdef TIMEOUT_SUPPORT
     "    -T, --timeout <s[:p:c:b]> Timeout waiting for response, after which trigger auto\n"
     #endif
-    "    -A, --auto <t,r,s,n,c>    Try desync params after this option\n"
-    "                              Detect: torst,redirect,ssl_err,none,conn\n"
-    "    -L, --auto-mode <s,o,n>   Mode: swop,onreconn,noreconn\n"
+    "    -A, --auto <t,r,s,c,n>    Try desync params after this option\n"
+    "                              Detect: t - torst, r - redirect, s - ssl_err,\n"
+    "                              c - connect, n - none. p=<float> sets priority\n"
+    "                              of the PREVIOUS group (must be the last token)\n"
+    "    -L, --auto-mode <s,o,n>   Mode: s - sort, o - onreconn, n - noreconn\n"
     "    -y, --cache-file <path|-> Dump cache to file or stdout\n"
     "    -u, --cache-ttl <sec>     Lifetime of cached desync params for IP\n"
     "    -K, --proto <t,h,u,i>     Protocol whitelist: tls,http,udp,ipv4\n"
@@ -116,7 +118,8 @@ static const char help_text[] = {
     "    -t, --ttl <num>           TTL of fake packets, default 8\n"
     "    -O, --fake-offset <pos_t> Fake data start offset\n"
     "    -l, --fake-data <f|:str>  Set custom fake packet\n"
-    "    -Q, --fake-tls-mod <flag> Modify fake TLS CH: rand,orig,msize=<int[:int]>\n"
+    "    -Q, --fake-tls-mod <tok>  Modify fake TLS CH, comma-separated tokens:\n"
+    "                              r - random, o - orig, m=<int[:int]> - size\n"
     "    -e, --oob-data <char>     Set custom OOB data\n"
     "    -M, --mod-http <h,d,r>    Modify HTTP: hcsmix,dcsmix,rmspace\n"
     "    -r, --tlsrec <pos_t>      Make TLS record at position\n"
@@ -272,6 +275,7 @@ char *data_from_str(const char *str, ssize_t *size)
     
     char *m = len != i ? realloc(d, i) : 0;
     if (i == 0) {
+        free(d);
         return 0;
     }
     *size = i;

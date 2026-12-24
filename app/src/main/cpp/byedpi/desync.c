@@ -454,9 +454,6 @@ static ssize_t send_oob(int sfd, char *buffer,
     }
     
     len--;
-    if (len != pos) {
-        return len;
-    }
     return len;
 }
 
