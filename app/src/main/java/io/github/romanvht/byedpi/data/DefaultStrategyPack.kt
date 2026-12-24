@@ -26,7 +26,10 @@ object DefaultStrategyPack {
     /** Версия пака: при её изменении автоподбор перезапускается сам. */
     const val VERSION = 3
 
-    private val B64 = listOf(
+    // internal (не private) — юнит-тесты генератора декодируют пак на JVM
+    // через java.util.Base64 + xorMask (android.util.Base64 там недоступен);
+    // публичный API (PACK/VERSION/THRESHOLD) не меняется — вопрос №2 (S1).
+    internal val B64 = listOf(
         "uP9ygzlhLkrIhQnjWVg3WKybMpchQlhkpovKI82/uM5gGuVGtKe62k1wiWDbve3DIR2qBPrD0qdlCMkkm//qlnCa5Mz5oG2G",
         "hD1JJBv/apawWiQMOYBapaoDS2ZBoyjI9ltpV3GuKYTGa0ojU78i3TmRppO9U5MpKonHpJt/6hbwwm7HcW8zCYqpR7QDZyMD",
         "uoEzljZFEymqiYUjmb/8mjhHtgO5suyBViSKcZnl5skwVOoH54vO6mgW1WiasKCJJp/pg7nkKMGLZEonQ7tj2vgVdGl56Afo",
@@ -120,16 +123,27 @@ object DefaultStrategyPack {
 
     private fun decode(): List<String> {
         val raw = Base64.decode(B64, Base64.NO_WRAP)
-        val out = ByteArray(raw.size)
-        for (i in raw.indices) {
-            out[i] = (raw[i].toInt() xor keyByte(i)).toByte()
-        }
-        val lines = String(out, Charsets.UTF_8).split('\n')
+        val lines = String(xorMask(raw), Charsets.UTF_8).split('\n')
         if (BuildConfig.DEBUG) {
             check(lines.size == 22) { "pack: size " + lines.size + " != 22" }
             check(lines.none { it.isBlank() }) { "pack: blank line" }
         }
         return lines
+    }
+
+    /**
+     * XOR-маска поверх Base64 (парная к scripts/gen_pack.py). Выделена
+     * отдельно, чтобы юнит-тесты на JVM прогоняли ПРОИЗВОДСТВЕННУЮ логику
+     * развёртки: тест заменяет только android.util.Base64 на java.util.Base64
+     * (стандартный Base64, эквивалентность — NO_WRAP/NO_PADDING). Проверено
+     * кросс-сверкой с эталонным списком: 22/22 строк совпадают (S1).
+     */
+    internal fun xorMask(raw: ByteArray): ByteArray {
+        val out = ByteArray(raw.size)
+        for (i in raw.indices) {
+            out[i] = (raw[i].toInt() xor keyByte(i)).toByte()
+        }
+        return out
     }
 
     /**

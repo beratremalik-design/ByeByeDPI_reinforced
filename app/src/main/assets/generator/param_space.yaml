@@ -1,0 +1,881 @@
+# ============================================================================
+# Strategy parameter space for the reinforced ciadpi core (byedpi 0.17.3
+# fork, master 1e24672; spec v2.1, kernel audit 2026-12-24).
+#
+# RUNTIME COPY: header is intentionally compressed (size budget <= 50 KB for
+# generator assets). The FULL documented spec lives outside the repo in the
+# developer's download/ dir (param_space_v2.yaml); priority docs:
+# нюансы_v2 -> this file -> master-promt_v2.
+#
+# schema_version: 2 | version: "2.1"
+# Scope: group | global | server.  multi: повторяемая опция (порядок
+# вхождений и границы групп -A — семантика ядра: каждый -A открывает новую
+# группу desync_params; s/d/o/q/f — один упорядоченный parts[]).
+#
+# Канонизация toCli: флаг всегда flags[0]; порядок multi-вхождений
+# (s/d/o/q/f между собой, r, n, Q) и границы групп (-A) сохраняются;
+# MULTI_ENUM — один токен через запятую по порядку `values`
+# (-K t,h,u; -A t,r,s; -M h,d; -L n,o); -Q — без пробелов вокруг запятой
+# (m=N:M канонично, m=N = фиксированный размер); --fake-ttl-rand lo:hi
+# (одиночная форма lo -> lo:lo); -n pool/домен/{sni} — как есть;
+# -H ':'-список — как есть (кавычки при пробелах).
+#
+# Валидация (fromCli, шаг 1): неизвестный флаг / значение вне pattern,
+# границ, списков / булев флаг со значением / POS_T repeats>=1 /
+# tlsrec pos<=65535 / -A p= только последним токеном / -B N>=1 /
+# границы pf 1..65535 и round 1..INT_MAX. Жёсткое исключение
+# [fake-ttl-rand, ttl] и контекстные предупреждения групп — Шаг 2
+# (StrategyConstraintEngine).
+#
+# wildcard -n (?/#/*) СУЩЕСТВУЕТ в ядре (copy_name, packets.c:163):
+# форма применима только при наличии хотя бы одного ?/#/* в значении,
+# иначе значение обязано быть строгим доменом. '{sni}' — app-шаблон
+# TestService, ядро его не видит.
+# ============================================================================
+version: "2.1"
+ciadpi_version: "0.17.3-reinforced (ядро форка, master 1e24672)"
+schema_version: 2
+
+# Встроенный пул SNI ядра (packets.c:56 sni_pool[]) — источник для
+# сэмплирования -n и для UI.
+sni_pool:
+  - google.com
+  - ya.ru
+  - microsoft.com
+  - huggingface.co
+
+# App-шаблон '{sni}': подставляется TestService (byedpi_proxytest_sni) ДО
+# передачи строки ядру; ядро его не знает. Парсится, не сэмплируется.
+app_templates:
+  fake_sni: "{sni}"
+
+parameters:
+
+  # ==== POS_T (parts[]: повторяемые, порядок = порядок применения) ==========
+
+  - name: split
+    flags: ["-s", "--split"]
+    type: PATTERN
+    special_kind: POS_T
+    scope: group
+    multi: true
+    pattern: '^-?\d+(?:(?::[1-9]\d*)(?::\d+)?)?(?:\+[shn][emrs]?)?$'
+    pattern_hint: "pos[:repeats[:skip]][+F1[F2]]; repeats>=1; F1∈{s,h,n}, F2∈{e,m,r,s}"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 1.0
+    description: "Разбиение потока по позиции; добавляет part DESYNC_SPLIT в parts[]"
+
+  - name: disorder
+    flags: ["-d", "--disorder"]
+    type: PATTERN
+    special_kind: POS_T
+    scope: group
+    multi: true
+    pattern: '^-?\d+(?:(?::[1-9]\d*)(?::\d+)?)?(?:\+[shn][emrs]?)?$'
+    pattern_hint: "pos[:repeats[:skip]][+F1[F2]]"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 1.0
+    description: "Разбиение с обратным порядком частей; part DESYNC_DISORDER"
+
+  - name: oob
+    flags: ["-o", "--oob"]
+    type: PATTERN
+    special_kind: POS_T
+    scope: group
+    multi: true
+    pattern: '^-?\d+(?:(?::[1-9]\d*)(?::\d+)?)?(?:\+[shn][emrs]?)?$'
+    pattern_hint: "pos[:repeats[:skip]][+F1[F2]]"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.7
+    description: "OOB-отправка части; part DESYNC_OOB"
+
+  - name: disoob
+    flags: ["-q", "--disoob"]
+    type: PATTERN
+    special_kind: POS_T
+    scope: group
+    multi: true
+    pattern: '^-?\d+(?:(?::[1-9]\d*)(?::\d+)?)?(?:\+[shn][emrs]?)?$'
+    pattern_hint: "pos[:repeats[:skip]][+F1[F2]]"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.5
+    description: "disorder + OOB; part DESYNC_DISOOB"
+
+  - name: fake
+    flags: ["-f", "--fake"]
+    type: PATTERN
+    special_kind: POS_T
+    scope: group
+    multi: true
+    pattern: '^-?\d+(?:(?::[1-9]\d*)(?::\d+)?)?(?:\+[shn][emrs]?)?$'
+    pattern_hint: "pos[:repeats[:skip]][+F1[F2]]; каждое -f добавляет part DESYNC_FAKE"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 1.0
+    description: "Фейковый пакет перед реальным; part DESYNC_FAKE в общем массиве parts[]"
+
+  - name: fake-offset
+    flags: ["-O", "--fake-offset"]
+    type: PATTERN
+    special_kind: POS_T
+    scope: group
+    multi: false
+    pattern: '^-?\d+(?:(?::[1-9]\d*)(?::\d+)?)?(?:\+[shn][emrs]?)?$'
+    pattern_hint: "pos[:repeats[:skip]][+F1[F2]]; одиночный, per-group (fake_offset)"
+    default: null
+    requires: ["fake"]
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.4
+    description: "Смещение фейковых данных (сдвиг pkt.off в gen_fake)"
+
+  - name: tlsrec
+    flags: ["-r", "--tlsrec"]
+    type: PATTERN
+    special_kind: POS_T
+    scope: group
+    multi: true
+    pattern: '^-?\d+(?:(?::[1-9]\d*)(?::\d+)?)?(?:\+[shn][emrs]?)?$'
+    pattern_hint: "pos[:repeats[:skip]][+F1[F2]]; pos<=65535 (проверка ядра, main.c:1210)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 1.0
+    description: "Разбиение ClientHello на TLS-записи; отдельный массив tlsrec[]"
+
+  # ==== INT_RANGE (границы = проверки ядра) =================================
+
+  - name: ttl
+    flags: ["-t", "--ttl"]
+    type: INT_RANGE
+    min: 1
+    max: 255
+    default: null
+    scope: group
+    multi: false
+    requires: ["fake"]
+    conflicts: ["fake-ttl-rand"]
+    platform: ANY
+    reinforced: false
+    sampling_weight: 1.0
+    description: "TTL фейков группы; если не задан — DEFAULT_TTL 8 (desync.c:34); перекрывается --fake-ttl-rand"
+
+  - name: udp-fake
+    flags: ["-a", "--udp-fake"]
+    type: INT_RANGE
+    min: 0
+    max: 2147483647
+    default: null
+    scope: group
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.4
+    description: "Число UDP-фейков на пакет (udp_fake_count); НОВОЕ: в v1 отсутствовала"
+
+  - name: timeout
+    flags: ["-T", "--timeout"]
+    type: PATTERN
+    special_kind: TIMEOUT_TRIPLE
+    scope: global
+    multi: false
+    pattern: '^\d+(?:\.\d+)?(?::\d+(?:\.\d+)?){0,3}$'
+    pattern_hint: "f[:ptimeout[:to_count_lim[:to_bytes_lim]]], секунды (float); без ограничения значения в ядре"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.3
+    description: "Таймаут первого ответа и доп. лимиты; исправлено: был INT_RANGE 1..60"
+
+  - name: buf-size
+    flags: ["-b", "--buf-size"]
+    type: INT_RANGE
+    min: 1
+    max: 536870911
+    default: 16384
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.2
+    pattern_hint: "ядро: val>0 и val<=INT_MAX/4; практичный диапазон 512..65535"
+    description: "Размер буфера, байт (bfsize); граница приведена к ядру"
+
+  - name: max-conn
+    flags: ["-c", "--max-conn"]
+    type: INT_RANGE
+    min: 1
+    max: 32767
+    default: null
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Макс. клиентских соединений (max_open; val<65535/2); граница приведена к ядру"
+
+  - name: cache-ttl
+    flags: ["-u", "--cache-ttl"]
+    type: INT_RANGE
+    min: 1
+    max: 2147483647
+    default: null
+    scope: group
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "TTL кэша авто-режима группы (extend.c:92; 0/не задан = без ограничения); дефолта 100800 в ядре нет"
+
+  - name: tlsminor
+    flags: ["-m", "--tlsminor"]
+    type: INT_RANGE
+    min: 1
+    max: 255
+    default: null
+    scope: group
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.2
+    description: "Подмена минорной версии TLS (tlsminor=val, val>0); исправлено: был 0..4"
+
+  - name: def-ttl
+    flags: ["-g", "--def-ttl"]
+    type: INT_RANGE
+    min: 1
+    max: 255
+    default: null
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "TTL для всех исходящих соединений (custom_ttl); граница приведена к ядру"
+
+  - name: jitter
+    flags: ["-J", "--jitter"]
+    type: INT_RANGE
+    min: 0
+    max: 255
+    default: null
+    scope: group
+    multi: false
+    requires_any: [split, disorder, oob, disoob, fake]
+    conflicts: []
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.6
+    description: "Псевдослучайный сдвиг позиций ВСЕХ parts группы на соединение (desync.c:636-641); в v1 ошибочно называлась split-shift и требовала split"
+
+  - name: split-jitter
+    flags: ["--split-jitter"]
+    type: INT_RANGE
+    min: 0
+    max: 255
+    default: null
+    scope: global
+    multi: false
+    requires: ["split"]
+    conflicts: []
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.7
+    description: "Глобальный джиттер: ДОБАВЛЯЕТСЯ к -J каждой группы (desync.c:589-591, cap 255); исправлено: был 0..8"
+
+  - name: tlsrec-jitter
+    flags: ["--tlsrec-jitter"]
+    type: INT_RANGE
+    min: 0
+    max: 255
+    default: null
+    scope: global
+    multi: false
+    requires: ["tlsrec"]
+    conflicts: []
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.6
+    description: "Джиттер tlsrec-позиций на соединение (desync.c:560-565); исправлено: был 0..8"
+
+  - name: await-int
+    flags: ["-W", "--await-int"]
+    type: INT_RANGE
+    min: -2147483648
+    max: 2147483647
+    default: null
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Интервал ожидания (atoi, без проверок); НОВОЕ: в v1 отсутствовала; в стратегии не сэмплируется"
+
+  # ==== SPECIAL: fake-ttl-rand ==============================================
+
+  - name: fake-ttl-rand
+    flags: ["--fake-ttl-rand"]
+    type: SPECIAL
+    special_kind: RANGE_PAIR
+    min: 1
+    max: 255
+    default: null
+    scope: global
+    multi: false
+    requires: ["fake"]
+    conflicts: ["ttl"]
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.8
+    description: "Случайный TTL фейков, sticky на соединение (conn_fake_ttl, desync.c:38-50); ПОЛНОСТЬЮ перекрывает -t групп; формат MIN[:MAX], оба 1..255, MAX>=MIN; одиночная форма 'MIN' = MIN:MIN"
+
+  # ==== SPECIAL: fake-sni (pool OR domain OR app-template) ==================
+
+  - name: fake-sni
+    flags: ["-n", "--fake-sni"]
+    type: SPECIAL
+    special_kind: POOL_OR_SNI
+    pool_keyword: "pool"
+    domain_pattern: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+    wildcard_pattern: "^[a-z0-9.*?#]([a-z0-9.*?#-]*[a-z0-9.*?#])?$"
+    app_template: "{sni}"
+    scope: group
+    multi: true
+    requires: ["fake"]
+    conflicts: []
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.9
+    description: "SNI фейков: 'pool' (встроенный пул из 4 доменов), домен или wildcard-шаблон (? — случайная буква, # — цифра, * — буква/цифра; copy_name packets.c:163, ЕСТЬ в ядре — исправлено в v2.1; wildcard-форма применяется только при наличии хотя бы одного ?/#/* в значении, иные значения обязаны быть строгим доменом); СПИСОК (fake_sni_list + пул вместе); '{sni}' — app-шаблон TestService"
+
+  # ==== SPECIAL: fake-tls-mod ===============================================
+
+  - name: fake-tls-mod
+    flags: ["-Q", "--fake-tls-mod"]
+    type: PATTERN
+    special_kind: TLS_MOD
+    scope: group
+    multi: true
+    accumulate: true
+    pattern: '^(?:[ro]|m=\d+(?::\d+)?)(?:,(?:[ro]|m=\d+(?::\d+)?))*$'
+    pattern_hint: "токены r|o|m=N[:M] через запятую в любом порядке; m=N (без :M) = фиксированный размер N; семантика: N<=M; r=FM_RAND, o=FM_ORIG; форм 0/1 НЕТ"
+    default: null
+    requires: ["fake"]
+    conflicts: []
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.8
+    description: "Модификация fake-TLS: r — случайное наполнение (random/session_id/key_share), o — фейк из копии оригинала, m=N:M — размер [N..M]; флаги складываются (OR), m= перезаписывается"
+
+  # ==== SPECIAL: auto / auto-mode (группы) ==================================
+
+  - name: auto
+    flags: ["-A", "--auto"]
+    type: PATTERN
+    special_kind: AUTO_PROFILE
+    scope: group
+    multi: true
+    group_boundary: true
+    pattern: '^(?:[trscn],)*(?:[trscn]|p=\d+(?:\.\d+)?)$'
+    pattern_hint: "буквы t,r,s,c,n (DETECT_TORST/HTTP_LOCAT/TLS_ERR/CONNECT/нет) через запятую; p=<float> (приоритет ПРЕДЫДУЩЕЙ группы, (int)-truncation) — ТОЛЬКО последним токеном, иначе ядро отвергает строку (main.c:921–927); КАЖДОЕ -A открывает новую группу"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.5
+    description: "Профиль авто-детекции и граница новой группы desync_params; исправлено: значений torst/redirect/ssl_err/none не существует; v2.1: p= обязан быть последним токеном"
+
+  - name: auto-mode
+    flags: ["-L", "--auto-mode"]
+    type: MULTI_ENUM
+    values: ["o", "s", "n"]
+    default: null
+    scope: group
+    multi: false
+    requires: ["auto"]
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Уровень авто-режима группы: o=ONRECONN, s=SORT, n=NORECONN (AUTO_*); исправлено: был INT_RANGE 0..3"
+
+  # ==== MULTI_ENUM ==========================================================
+
+  - name: proto
+    flags: ["-K", "--proto"]
+    type: MULTI_ENUM
+    values: ["t", "h", "u", "i"]
+    default: null
+    scope: group
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.4
+    description: "Whitelist протоколов группы: t=tls+https, h=tls+http, u=udp, i=ipv4 (IS_*)"
+
+  - name: mod-http
+    flags: ["-M", "--mod-http"]
+    type: MULTI_ENUM
+    values: ["r", "h", "d"]
+    default: null
+    scope: group
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.4
+    description: "Модификация HTTP-заголовков группы: r=MH_SPACE, h=MH_HMIX, d=MH_DMIX; НОВОЕ: в v1 отсутствовала (паки №5/№12 её применяют)"
+
+  # ==== ENUM ================================================================
+
+  - name: pool-random
+    flags: ["--pool-random"]
+    type: ENUM
+    values: ["conn", "fake"]
+    default: null
+    scope: global
+    multi: false
+    requires: ["fake-sni"]
+    conflicts: []
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.4
+    description: "Режим выбора SNI: conn — sticky на соединение (desync.c:166-172), fake — случайный на каждый фейк (как без опции); исправлено: значения 'fake' не было"
+
+  - name: round
+    flags: ["-R", "--round"]
+    type: PATTERN
+    special_kind: ROUND_RANGE
+    min: 1
+    max: 2147483647
+    scope: group
+    multi: false
+    pattern: '^[1-9]\d*(?:-[1-9]\d*)?$'
+    pattern_hint: "N или N-M; каждое значение >= 1 и <= 2147483647 (ядро отвергает 0; v2.1: проверяется валидатором)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Номера запросов (rounds[2]), к которым применяется группа"
+
+  - name: pf
+    flags: ["-V", "--pf"]
+    type: PATTERN
+    special_kind: PORT_RANGE
+    min: 1
+    max: 65535
+    scope: group
+    multi: false
+    pattern: '^[1-9]\d*(?:-[1-9]\d*)?$'
+    pattern_hint: "порт или порт-порт, каждый 1..65535 (case 'V', USHRT_MAX; v2.1: проверяется валидатором)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Диапазон портов группы (pf[2]); НОВОЕ: в v1 отсутствовала"
+
+  # ==== PATTERN: hosts / fake-data / oob-data / ipset / cache-file ==========
+
+  - name: hosts
+    flags: ["-H", "--hosts"]
+    type: PATTERN
+    special_kind: HOSTS_LIST
+    scope: group
+    multi: false
+    pattern: '^\S+(?:\s+\S+)*$'
+    pattern_hint: "':домен1 домен2 ...' (пробелы внутри значения — parse_hosts делит по ' ', \\n, \\r) или путь к файлу (ftob)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Whitelist доменов группы; исправлен шаблон: v1 не допускал пробелы внутри ':'-списка (все пакы S используют -H:\"...\")"
+
+  - name: fake-data
+    flags: ["-l", "--fake-data"]
+    type: PATTERN
+    special_kind: FAKE_DATA
+    scope: group
+    multi: false
+    pattern: '^\S+$'
+    pattern_hint: "':строка' в cform-нотации (\\xHH, \\OOO, \\r\\n\\t\\\\...) или путь к файлу; ПЕРВОЕ вхождение в группе выигрывает (main.c:1163; v2.1)"
+    default: null
+    requires: ["fake"]
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Свои поддельные данные фейков группы"
+
+  - name: oob-data
+    flags: ["-e", "--oob-data"]
+    type: PATTERN
+    special_kind: CFORM_CHAR
+    scope: group
+    multi: false
+    pattern: '^(?:[!-~]|\\(?:x[0-9A-Fa-f]{2}|[0-7]{1,3}|[rntfbva]))$'
+    pattern_hint: "одиночный печатный ASCII-символ или cform-эскейп (\\xHH, \\OOO, \\r \\n \\t \\\\ \\f \\b \\v \\a); по умолчанию 'a' (desync.c:446)"
+    default: null
+    requires: []   # OR-требование задаётся в constraints_v2.yaml через then_any
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.3
+    description: "Байт OOB (parse_cform -> 1 байт); исправлен шаблон: v1 не допускал cform-эскейпы"
+
+  - name: ipset
+    flags: ["-j", "--ipset"]
+    type: PATTERN
+    special_kind: FILE_PATH
+    scope: group
+    multi: false
+    pattern: '^\S+$'
+    pattern_hint: "путь к файлу (ftob + parse_ipset)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Whitelist IP/подсетей группы; НОВОЕ: в v1 отсутствовала"
+
+  - name: cache-file
+    flags: ["-y", "--cache-file"]
+    type: PATTERN
+    special_kind: FILE_PATH
+    scope: group
+    multi: false
+    pattern: '^(?:-|\S+)$'
+    pattern_hint: "путь к файлу кэша авто-режима или '-' (stdin/stdout)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Файл кэша авто-режима группы; НОВОЕ: в v1 отсутствовала"
+
+  - name: connect-to
+    flags: ["-C", "--connect-to"]
+    type: PATTERN
+    special_kind: ADDR_SCHEME
+    scope: group
+    multi: false
+    pattern: '^\S+$'
+    pattern_hint: "адрес назначения (get_addr_scheme); включает delay_conn"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Прямое подключение группы вместо SOCKS-клиента; НОВОЕ: в v1 отсутствовала"
+
+  - name: copy
+    flags: ["-B", "--copy"]
+    type: PATTERN
+    special_kind: COPY_GROUP
+    scope: group
+    multi: false
+    pattern: '^(?:i|[1-9]\d*)$'
+    pattern_hint: "'i' — наследовать pf=1, или N (>=1) — скопировать лимиты группы N-1, нумерация С ЕДИНИЦЫ; '-B 0' ядро отвергает (main.c:950–960); v2.1"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Копирование настроек указанной группы через optind-перемотку (валидатором не моделируется); НОВОЕ: в v1 отсутствовала; v2.1: N >= 1"
+
+  - name: comment
+    flags: ["-#", "--comment"]
+    type: PATTERN
+    special_kind: GROUP_NAME
+    scope: group
+    multi: false
+    pattern: '^\S.*$'
+    pattern_hint: "имя группы (dp->str), попадает в лог (dump_all_cache)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Комментарий/имя группы; НОВОЕ: в v1 отсутствовала"
+
+  - name: cache-merge
+    flags: ["-/", "--cache-merge"]
+    type: INT_RANGE
+    min: 0
+    max: 32
+    default: null
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Доля маски префикса для слияния кэша (cache_pre = 32 - val); НОВОЕ: в v1 отсутствовала"
+
+  # ==== BOOL_FLAG ===========================================================
+
+  - name: drop-quic
+    flags: ["-k", "--drop-quic"]
+    type: BOOL_FLAG
+    default: false
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.5
+    description: "Тихий дроп UDP/443 (QUIC откатывается на TCP/TLS)"
+
+  - name: no-udp
+    flags: ["-U", "--no-udp"]
+    type: BOOL_FLAG
+    default: false
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.4
+    description: "Не проксировать UDP (params.udp=0)"
+
+  - name: md5sig
+    flags: ["-S", "--md5sig"]
+    type: BOOL_FLAG
+    default: false
+    scope: group
+    multi: false
+    requires: ["fake"]
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "TCP MD5 Signature для фейков группы (set_md5sig, desync.c:224); работает на Android при поддержке ядром (CONFIG_TCP_MD5SIG) — проверено паком S (№5/№7); запрет v1 СНЯТ, см. warning"
+
+  - name: tfo
+    flags: ["-F", "--tfo"]
+    type: BOOL_FLAG
+    default: false
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "TCP Fast Open (TCP_FASTOPEN_CONNECT); компилируется на Android, но требует ядра >= 4.11; запрет v1 смягчён до warning"
+
+  - name: no-domain
+    flags: ["-N", "--no-domain"]
+    type: BOOL_FLAG
+    default: false
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Не резолвить домены (params.resolve=0); серверная; НОВОЕ: в v1 отсутствовала"
+
+  - name: no-ipv6
+    flags: ["-X", "--no-ipv6"]
+    type: BOOL_FLAG
+    default: false
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Отключить IPv6 (params.ipv6=0); серверная; НОВОЕ: в v1 отсутствовала"
+
+  - name: wait-send
+    flags: ["-Z", "--wait-send"]
+    type: BOOL_FLAG
+    default: false
+    scope: global
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Ждать подтверждения перед отправкой частей (wait_send); НОВОЕ: в v1 отсутствовала"
+
+  - name: drop-sack
+    flags: ["-Y", "--drop-sack"]
+    type: BOOL_FLAG
+    default: false
+    scope: group
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Дроп SACK группы (drop_sack, linux); НОВОЕ: в v1 отсутствовала"
+
+  - name: doh
+    flags: ["--doh"]
+    type: PATTERN
+    special_kind: DOH_URL
+    scope: global
+    multi: false
+    pattern: '^https://\S+$'
+    pattern_hint: "URL DoH-эндпоинта (doh_config, P11); опцию добавляет приложение (DnsOverHttps), в стратегиях не сэмплируется"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: true
+    sampling_weight: 0.0
+    description: "DoH-резолвер (P11): DoH с fallback на getaddrinfo; НОВОЕ: в v1 отсутствовала"
+
+  # ==== SERVER-SCOPE (в строки стратегий не входят; только парсинг) =========
+
+  - name: ip
+    flags: ["-i", "--ip"]
+    type: PATTERN
+    special_kind: ADDR_SCHEME
+    scope: server
+    multi: false
+    pattern: '^\S+$'
+    pattern_hint: "адрес и схема слушателя (get_addr_scheme), задаёт params.mode"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Адрес/схема SOCKS-слушателя (сервер); добавляется сервисом"
+
+  - name: port
+    flags: ["-p", "--port"]
+    type: INT_RANGE
+    min: 1
+    max: 65535
+    default: null
+    scope: server
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Порт слушателя (сервер); добавляется сервисом"
+
+  - name: conn-ip
+    flags: ["-I", "--conn-ip"]
+    type: PATTERN
+    special_kind: ADDR_SCHEME
+    scope: server
+    multi: false
+    pattern: '^\S+$'
+    pattern_hint: "адрес исходящих соединений (get_addr)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Адрес исходящих соединений (сервер); добавляется сервисом"
+
+  - name: debug
+    flags: ["-x", "--debug"]
+    type: INT_RANGE
+    min: 0
+    max: 2147483647
+    default: null
+    scope: server
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Уровень логирования (params.debug; val>=0); добавляется сервисом"
+
+  - name: transparent
+    flags: ["-E", "--transparent"]
+    type: BOOL_FLAG
+    default: false
+    scope: server
+    multi: false
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Режим transparent-прокси (#ifdef __linux__); НОВОЕ: в v1 отсутствовала"
+
+  - name: protect-path
+    flags: ["-P", "--protect-path"]
+    type: PATTERN
+    special_kind: FILE_PATH
+    scope: server
+    multi: false
+    pattern: '^\S+$'
+    pattern_hint: "путь к unix-сокету protect() (linux); [НОВОЕ v2.1] в v2.0 отсутствовала, в таблице options[] есть (main.c:215)"
+    default: null
+    requires: []
+    conflicts: []
+    platform: ANY
+    reinforced: false
+    sampling_weight: 0.0
+    description: "Путь protect-сокета для VPN-режима (extend.c:191–192); в стратегии не сэмплируется; НОВОЕ: в v1/v2.0 отсутствовала"
