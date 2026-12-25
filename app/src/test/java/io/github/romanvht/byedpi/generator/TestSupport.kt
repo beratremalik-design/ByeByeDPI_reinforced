@@ -1,6 +1,10 @@
 package io.github.romanvht.byedpi.generator
 
 import io.github.romanvht.byedpi.data.DefaultStrategyPack
+import io.github.romanvht.byedpi.generator.constraints.ConstraintRulesSpec
+import io.github.romanvht.byedpi.generator.constraints.ConstraintsLoader
+import io.github.romanvht.byedpi.generator.constraints.StrategyConstraintEngine
+import io.github.romanvht.byedpi.generator.constraints.WarningKind
 import io.github.romanvht.byedpi.generator.space.ParamSpaceLoader
 import io.github.romanvht.byedpi.generator.space.ParamSpaceSpec
 import io.github.romanvht.byedpi.generator.space.ParseOutcome
@@ -8,8 +12,9 @@ import io.github.romanvht.byedpi.generator.space.StrategyParamSpace
 import java.io.File
 import java.util.Base64
 
-/** Общая инфраструктура тестов генератора: доступ к ассету (JVM), паки и
- *  порт эталонного стенда validate_v2_packs.py (регрессия 52/52). */
+/** Общая инфраструктура тестов генератора: доступ к ассетам (JVM), паки,
+ *  движок валидации Шага 2 и порт эталонного стенда validate_v2_packs.py
+ *  (регрессия 52/52). */
 object TestSupport {
 
     /** Пространство из АССЕТ-копии (тот же файл, что упакуется в APK). */
@@ -28,6 +33,28 @@ object TestSupport {
             .firstOrNull { it.exists() }
             ?: throw IllegalStateException("не найден assets/generator/param_space.yaml")
         return path.readText(Charsets.UTF_8)
+    }
+
+    /** Текст ассета constraints (та же схема путей, что [assetText]). */
+    fun constraintsAssetText(): String {
+        val f = File("src/main/assets/generator/constraints.yaml")
+        val path = if (f.exists()) f
+        else generateSequence(File(".").absoluteFile) { it.parentFile }
+            .take(5)
+            .map { File(it, "app/src/main/assets/generator/constraints.yaml") }
+            .firstOrNull { it.exists() }
+            ?: throw IllegalStateException("не найден assets/generator/constraints.yaml")
+        return path.readText(Charsets.UTF_8)
+    }
+
+    /** Правила constraints из АССЕТ-копии (Шаг 2). */
+    val constraints: ConstraintRulesSpec by lazy {
+        ConstraintsLoader.parse(constraintsAssetText())
+    }
+
+    /** Движок валидации над ассет-копиями обоих YAML. */
+    val engine: StrategyConstraintEngine by lazy {
+        StrategyConstraintEngine(space, constraints)
     }
 
     /** Стратегии legacy 30 — открытый текст из эталонного пака (фикстура). */
@@ -58,53 +85,29 @@ object TestSupport {
 
     // ------------------------------------------------ порт стенда (эталон)
 
-    /** Контекстные требования «X без Y в группе» (инертные ручки — легальны,
-     *  предупреждение, НЕ ошибка). Порт GROUP_REQUIRE эталона; в Шаге 2 эти
-     *  правила переезжают в constraints.yaml (group_context_warnings). */
-    private val GROUP_REQUIRE = mapOf(
-        "fake-sni" to "fake", "fake-tls-mod" to "fake", "md5sig" to "fake",
-        "fake-offset" to "fake", "fake-data" to "fake", "ttl" to "fake",
-    )
-
-    /** Порт GROUP_REQ_ANY эталона (OR-вариант). */
-    private val GROUP_REQ_ANY = mapOf(
-        "oob-data" to listOf("oob", "disoob"),
-        "jitter" to listOf("split", "disorder", "oob", "disoob", "fake"),
-    )
+    // Контекстные правила с Шага 2 живут в constraints.yaml
+    // (group_context_warnings) и вычисляются движком — TestSupport больше
+    // не хранит порт GROUP_REQUIRE/GROUP_REQ_ANY (перенос завершён в S2).
 
     /**
      * Порт эталонной validate_line: жёсткие ошибки (неизвестный флаг,
      * битое значение, исключение fake-ttl-rand × ttl) + контекстные
      * предупреждения групп. Возвращает (errors, warnings).
+     * ПАРИТЕТ С ЭТАЛОНОМ: считаются ТОЛЬКО GROUP_CONTEXT-предупреждения
+     * (semantic_warnings эталон не считает; статистика 54 — по ctx).
      */
     fun validateLine(line: String): Pair<List<String>, List<String>> {
-        val errors = ArrayList<String>()
-        val warnings = ArrayList<String>()
-        when (val outcome = space.parseDetailed(line)) {
-            is ParseOutcome.Failure -> return outcome.errors to warnings
-            is ParseOutcome.Success -> {
-                val strategy = outcome.strategy
-                // Жёсткое исключение v2 (constraints: mutual_exclusions).
-                val hasFakeTtlRand = strategy.globals.any { it.name == "fake-ttl-rand" }
-                val hasTtl = strategy.groups.any { g -> g.entries.any { it.name == "ttl" } }
-                if (hasFakeTtlRand && hasTtl) {
-                    errors.add("стратегия: fake-ttl-rand вместе с ttl (жёсткое исключение v2)")
-                }
-                // Контекстные предупреждения групп (не ошибки).
-                strategy.groups.forEachIndexed { gi, g ->
-                    val names = g.entries.map { it.name }.toSet()
-                    for ((req, needs) in GROUP_REQUIRE) {
-                        if (req in names && needs !in names) {
-                            warnings.add("группа $gi: $req без $needs (инертна в группе)")
-                        }
-                    }
-                    for ((req, opts) in GROUP_REQ_ANY) {
-                        if (req in names && opts.none { it in names }) {
-                            warnings.add("группа $gi: $req без любого из $opts (инертна в группе)")
-                        }
-                    }
-                }
-                return errors to warnings
+        return when (val outcome = space.parseDetailed(line)) {
+            is ParseOutcome.Failure -> outcome.errors to emptyList()
+            is ParseOutcome.Success -> when (val result = engine.validate(outcome.strategy)) {
+                is io.github.romanvht.byedpi.generator.constraints.ValidationResult.Invalid ->
+                    result.reasons to result.warnings
+                        .filter { it.kind == WarningKind.GROUP_CONTEXT }
+                        .map { it.text }
+                is io.github.romanvht.byedpi.generator.constraints.ValidationResult.Valid ->
+                    emptyList<String>() to result.warnings
+                        .filter { it.kind == WarningKind.GROUP_CONTEXT }
+                        .map { it.text }
             }
         }
     }

@@ -161,25 +161,34 @@ class StrategyParamSpace(val spec: ParamSpaceSpec) {
 
     private fun renderEntry(entry: ParamEntry): String {
         val p = spec.byName[entry.name] ?: return ""
-        val flag = p.canonicalFlag
-        return when (val v = entry.value) {
-            is ParamValue.BoolValue -> flag
-            is ParamValue.IntValue -> "$flag ${v.value}"
-            is ParamValue.EnumValue -> "$flag ${quoteIfNeeded(v.value)}"
-            is ParamValue.RangePair -> "$flag ${v.lo}:${v.hi}"
-            is ParamValue.ListValue -> {
-                if (v.items.isEmpty()) return "" // пустой список не рендерится (п. 6b)
-                "$flag ${quoteIfNeeded(joinMultiEnum(p, v.items))}"
-            }
-            is ParamValue.PoolOrSni -> "$flag ${quoteIfNeeded(renderPoolOrSni(v))}"
-            is ParamValue.PatternValue -> {
-                val raw = when (p.specialKind) {
-                    SpecialKind.AUTO_PROFILE -> canonAutoProfile(v.raw)
-                    SpecialKind.TLS_MOD -> canonTlsMod(v.raw)
-                    else -> v.raw // POS_T и прочие уже каноничны regex'ом
-                }
-                "$flag ${quoteIfNeeded(raw)}"
-            }
+        val v = entry.value
+        // BOOL_FLAG — голый флаг без значения (п. 6; старое поведение S1).
+        if (v is ParamValue.BoolValue) return p.canonicalFlag
+        if (v is ParamValue.ListValue && v.items.isEmpty()) {
+            return "" // пустой список не рендерится (п. 6b)
+        }
+        return p.canonicalFlag + " " + quoteIfNeeded(renderValue(p, v))
+    }
+
+    /**
+     * Канонический рендер ЗНАЧЕНИЯ вхождения (без флага и кавычек) — общая
+     * логика с [renderEntry]. Движок constraints использует его для
+     * when_value_* сравнений semantic_warnings (нюансы_v2.md п. 4b:
+     * «сравнение — по каноническому рендеру ParamValue»); BoolValue
+     * рендерится "true" (сравнительная форма, в CLI булев — голый флаг).
+     * internal: публичный API не расширяется (Шаг 2 — потребность движка).
+     */
+    internal fun renderValue(p: ParamSpec, v: ParamValue): String = when (v) {
+        is ParamValue.BoolValue -> "true"
+        is ParamValue.IntValue -> v.value.toString()
+        is ParamValue.EnumValue -> v.value
+        is ParamValue.RangePair -> "${v.lo}:${v.hi}"
+        is ParamValue.ListValue -> joinMultiEnum(p, v.items)
+        is ParamValue.PoolOrSni -> renderPoolOrSni(v)
+        is ParamValue.PatternValue -> when (p.specialKind) {
+            SpecialKind.AUTO_PROFILE -> canonAutoProfile(v.raw)
+            SpecialKind.TLS_MOD -> canonTlsMod(v.raw)
+            else -> v.raw // POS_T и прочие уже каноничны regex'ом
         }
     }
 

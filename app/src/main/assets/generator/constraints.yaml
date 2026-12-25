@@ -1,0 +1,151 @@
+# constraints (генератор стратегий), schema v2 — ассет-копия constraints_v2.yaml.
+# Тело (от version:) байт-в-байт; шапка ужата (полная версия с обоснованиями
+# правил — документация проекта). Разделы: requirements/requirements_any (пусты
+# в v2 — инертные опции легальны), sampling_rules (достроение предпосылок
+# СЭМПЛЕРОМ), mutual_exclusions ([fake-ttl-rand, ttl] — единственное жёсткое
+# исключение), platform_rules (ANDROID.forbidden пусто), group_context_warnings
+# («X без Y в группе %1» — предупреждение, НЕ ошибка), semantic_warnings
+# (when_value_equals/includes/is_template, AND при нескольких).
+version: "2.0"
+schema_version: 2
+
+# Жёсткие требования. В v2 пусто: ядро допускает все сочетания ниже
+# (инертные опции просто игнорируются). Реальные пакы систематически
+# содержат такие сочетания — см. шапку.
+requirements: []
+
+# OR-требования. В v2 пусто; oob-data/jitter переехали в sampling_rules.
+requirements_any: []
+
+# Декларативные правила сэмплера (НЕ валидации!). sampleValid/sampleWeighted:
+# если после сэмплирования присутствует `if`, а предпосылки нет — достроить
+# её (для then_any — выбрать случайный элемент; иначе — добавить параметр с
+# дефолтным/сэмплированным значением; для group-scope — в ТУ ЖЕ группу).
+# Обоснование каждого правила — комментарий; источники фактов: ядро.
+sampling_rules:
+  - if: ttl
+    add: fake
+    reason: "-t читается только при отправке фейка ЭТОЙ группы (conn_fake_ttl, desync.c:38-50)"
+  - if: fake-ttl-rand
+    add: fake
+    reason: "fake_ttl_min/max читаются только в conn_fake_ttl"
+  - if: fake-sni
+    add: fake
+    reason: "sni используется только в gen_fake (desync.c:150-224)"
+  - if: fake-tls-mod
+    add: fake
+    reason: "fake_mod/fake_tls_size читаются только в gen_fake"
+  - if: fake-offset
+    add: fake
+    reason: "fake_offset применяется в gen_fake (desync.c:207-214)"
+  - if: fake-data
+    add: fake
+    reason: "fake_data подмешивается в gen_fake (pkt.data)"
+  - if: md5sig
+    add: fake
+    reason: "set_md5sig вызывается только в send_fake (desync.c:252-254)"
+  - if: oob-data
+    then_any: [oob, disoob]
+    reason: "oob_char читается только в send_oob (DESYNC_OOB/DESYNC_DISOOB, desync.c:679-696)"
+  - if: split-jitter
+    add: split
+    reason: "дизайнерское: джиттер разбиений без разбиений не имеет смысла (ядро: добавляется к -J всех групп, desync.c:589-591)"
+  - if: tlsrec-jitter
+    add: tlsrec
+    reason: "джиттер tlsrec-позиций без tlsrec не имеет смысла (desync.c:560-565)"
+  - if: pool-random
+    add: fake-sni
+    reason: "pool_random влияет на выбор только при sni_n > 0 (desync.c:162-180)"
+  - if: auto-mode
+    add: auto
+    reason: "auto_level группы осмысленен при профиле детекции -A (AUTO_* флаги)"
+  - if: jitter
+    then_any: [split, disorder, oob, disoob, fake]
+    reason: "jitter_pos сдвигает позиции parts группы (desync.c:626-641); в v1 правило было только про split — ядро сдвигает все parts"
+
+# Жёсткие исключения: эти пары никогда не появляются вместе.
+mutual_exclusions:
+  - [fake-ttl-rand, ttl]
+    # Ядро ошибкой это не считает: conn_fake_ttl при fake_ttl_max>0 возвращает
+    # случайный TTL и НЕ читает dp->ttl (desync.c:40-46) — -t в паре мёртв.
+    # Пары нет ни в одном паке (№2/№5 имеют -t, №9/№16 — rand, вместе — ни разу).
+    # Единственное жёсткое исключение v2: генератор не производит заведомо
+    # бессмысленные пары; ручные строки с обеими опциями отклоняются
+    # валидатором осознанно (изменить на warning — по решению пользователя).
+  # [fake-tls-mod, fake-sni] из v1 УДАЛЕНА: пак №12/№17/№21/№22 применяют оба
+  # в одной группе; ядро применяет оба (FM_ORIG/FM_RAND + change_tls_sni;
+  # randomize_tls не трогает SNI-расширение, packets.c:56-70).
+
+# Правила платформы. ЖЁСТКИХ запретов для ANDROID в v2 НЕТ: ядро собирает
+# все опции (CMakeLists: defines ANDROID_APP DOH_SUPPORT; __linux__).
+# Запреты v1 (md5sig, tfo) смягчены до semantic_warnings — жёсткое правило
+# v1 делало невалидными реальные стратегии паков (№5/№7 с -S).
+platform_rules:
+  ANDROID:
+    forbidden: []
+    reason: "ядро компилируется для Android целиком; нюансы — в semantic_warnings"
+
+# Предупреждения, вычисляемые по КОНТЕКСТУ ГРУППЫ (движок перебирает группы):
+# опция X в группе без опции Y => «мёртвая» в этой группе. Текст
+# подставляется с номером группы. Это НЕ ошибки: реальные пакы содержат
+# такие сочетания намеренно (пустые группы-перехватчики, инертные ручки
+# тюнинга) — но генератору и пользователю полезно видеть их.
+group_context_warnings:
+  - if: ttl
+    needs_any: [fake]
+    warning: "группа %1: -t без -f в этой группе — TTL не применяется (фейков у группы нет)"
+  - if: fake-sni
+    needs_any: [fake]
+    warning: "группа %1: -n без -f в этой группе — SNI не применяется"
+  - if: fake-tls-mod
+    needs_any: [fake]
+    warning: "группа %1: -Q без -f в этой группе — модификация fake-TLS не применяется"
+  - if: fake-offset
+    needs_any: [fake]
+    warning: "группа %1: -O без -f в этой группе — смещение не применяется"
+  - if: fake-data
+    needs_any: [fake]
+    warning: "группа %1: -l без -f в этой группе — свои данные фейков не используются"
+  - if: md5sig
+    needs_any: [fake]
+    warning: "группа %1: -S без -f в этой группе — MD5 Signature не устанавливается"
+  - if: jitter
+    needs_any: [split, disorder, oob, disoob, fake]
+    warning: "группа %1: -J без parts (s/d/o/q/f) в этой группе — джиттер не применяется"
+  - if: oob-data
+    needs_any: [oob, disoob]
+    warning: "группа %1: -e без -o/-q в этой группе — символ OOB не используется"
+
+# Мягкие предупреждения по одному параметру (не блокируют валидацию).
+semantic_warnings:
+  - if: drop-quic
+    warning: "UDP/443 будет дропаться; некоторые приложения (видеозвонки) могут не работать"
+  - if: proto
+    when_value_includes: "u"
+    warning: "UDP проксируется; при drop-quic поведение зависит от порядка применения"
+  - if: fake-tls-mod
+    warning: "fake-TLS модифицируется; при совместном -n ядро применяет оба: подмена SNI сохраняется при -Q r (randomize_tls не трогает SNI-расширение, packets.c:68-100); при -Q o SNI меняется и в копии оригинала"
+  - if: fake-tls-mod
+    when_value_includes: "m="
+    warning: "задан размер fake-TLS: m=N:M — случайно из [N..M] (N<=M), m=N без :M — фиксированный размер N"
+  - if: fake-ttl-rand
+    warning: "случайный TTL sticky на соединение; ПОЛНОСТЬЮ перекрывает -t групп (conn_fake_ttl)"
+  - if: split-jitter
+    warning: "глобальный джиттер добавляется к -J КАЖДОЙ группы (cap 255); снижает воспроизводимость позиций"
+  - if: jitter
+    warning: "сдвиг позиций всех parts группы на соединение (seed на соединение); снижает воспроизводимость"
+  - if: tlsrec-jitter
+    warning: "джиттер tlsrec-позиций на соединение; снижает воспроизводимость"
+  - if: auto
+    warning: "профили детекции t/r/s/c могут переключать обработку соединения на лету; X2-прогон может видеть разное поведение; каждое -A открывает новую группу"
+  - if: auto
+    when_value_includes: "p="
+    warning: "p=<float> задаёт приоритет ПРЕДЫДУЩЕЙ группы (dp->prev->pri), а не текущей"
+  - if: md5sig
+    warning: "TCP_MD5SIG требует поддержки ядром устройства (CONFIG_TCP_MD5SIG); на тестированных устройствах работает (пак S №5/№7); без поддержки фейк с -S не отправится; не сэмплируется"
+  - if: tfo
+    warning: "TCP_FASTOPEN_CONNECT требует ядра >= 4.11; без поддержки возможны сбои соединений; не сэмплируется"
+  - if: hosts
+    warning: "whitelist ограничивает группу перечисленными доменами; трафик вне списка обслуживается другими группами (или проходит без desync-обработки, если групп больше нет)"
+  - if: fake-data
+    warning: "первое -l группы выигрывает (последующие игнорируются, main.c:1189); при -Q r рандомизируется только TLS-часть, хвост из fake-data сохраняется"

@@ -35,14 +35,17 @@ class ValidateLineTest {
 
     @Test
     fun groupContextWarningsNotErrors() {
+        // С Шага 2 тексты предупреждений — из constraints.yaml
+        // (group_context_warnings, «%1» → номер группы); суть проверки
+        // прежняя: предупреждения не блокируют.
         assertEquals(emptyList<String>(), errors("-t 10"))
-        assertTrue(warnings("-t 10").any { "ttl без fake" in it })
+        assertTrue(warnings("-t 10").any { "-t без -f" in it })
 
         assertEquals(emptyList<String>(), errors("-J 3"))
-        assertTrue(warnings("-J 3").any { "jitter" in it })
+        assertTrue(warnings("-J 3").any { "-J без parts" in it })
 
         assertEquals(emptyList<String>(), errors("-S"))
-        assertTrue(warnings("-S").any { "md5sig" in it })
+        assertTrue(warnings("-S").any { "-S без -f" in it })
     }
 
     @Test
