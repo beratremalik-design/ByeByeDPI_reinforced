@@ -1,0 +1,191 @@
+== ByeByeDPI-REINFORCED :: Тест-диагностика-X2 полного пака стратегий ==
+ВНИМАНИЕ: отчёт содержит технические данные обхода. Отправляйте только разработчику.
+Время: 2026-12-25 23:54 GMT+03:00
+Приложение: 2.1.0, пак автоподбора: v3 (22 шт.); пак диагностики: v2 (30 шт.)
+Android: 16 (API 36)
+Сеть: Wi-Fi
+DNS: private=off;app=1.1.1.1
+Провайдер: Ростелеком (указан вручную)
+Примечание: (Домашний WiFi)
+DoH: OFF (плейнтекст UDP53)
+Правила: каждая из 30 стратегий ×2 прогона, в каждом прогоне — результаты по всем доменам; экспресс-набор (окружение/напрямую) не применяется; между запусками движок перезапускается.
+
+— Стратегия A1 — запуск 1 —
+Балл: 26/27; медиана: 472 мс; общее время: 6,0 с
+  rr1---sn-4axm-n8vs.googlevideo.com: 1/1, 333 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 1/1, 339 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 1/1, 530 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 1/1, 285 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 1/1, 1130 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 1/1, 662 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 1/1, 283 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 1/1, 472 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 1/1, 318 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 1/1, 652 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 1/1, 321 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 1/1, 320 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 1/1, 803 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 1/1, 314 мс
+  youtu.be: 1/1, 1441 мс
+  youtube.com: 1/1, 1399 мс
+  i.ytimg.com: 1/1, 321 мс
+  i9.ytimg.com: 1/1, 632 мс
+  yt3.ggpht.com: 1/1, 571 мс
+  yt4.ggpht.com: 1/1, 419 мс
+  googleapis.com: 1/1, 608 мс
+  jnn-pa.googleapis.com: 1/1, 397 мс
+  googleusercontent.com: 1/1, 417 мс
+  signaler-pa.youtube.com: 1/1, 557 мс
+  youtubei.googleapis.com: 0/1, 5225 мс
+  manifest.googlevideo.com: 1/1, 472 мс
+  yt3.googleusercontent.com: 1/1, 235 мс
+
+— Стратегия A1 — запуск 2 —
+Балл: 26/27; медиана: 388 мс; общее время: 5,8 с
+  rr1---sn-4axm-n8vs.googlevideo.com: 1/1, 291 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 1/1, 282 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 1/1, 328 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 1/1, 268 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 1/1, 767 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 1/1, 388 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 1/1, 476 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 1/1, 624 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 1/1, 397 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 1/1, 641 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 1/1, 260 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 1/1, 259 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 1/1, 677 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 1/1, 300 мс
+  youtu.be: 1/1, 1268 мс
+  youtube.com: 1/1, 987 мс
+  i.ytimg.com: 1/1, 346 мс
+  i9.ytimg.com: 1/1, 308 мс
+  yt3.ggpht.com: 1/1, 318 мс
+  yt4.ggpht.com: 1/1, 359 мс
+  googleapis.com: 1/1, 442 мс
+  jnn-pa.googleapis.com: 1/1, 416 мс
+  googleusercontent.com: 1/1, 295 мс
+  signaler-pa.youtube.com: 1/1, 463 мс
+  youtubei.googleapis.com: 0/1, 5150 мс
+  manifest.googlevideo.com: 1/1, 441 мс
+  yt3.googleusercontent.com: 1/1, 305 мс
+
+— Стратегия B4 — запуск 1 —
+Балл: 26/27; медиана: 311 мс; общее время: 1,8 с
+  rr1---sn-4axm-n8vs.googlevideo.com: 1/1, 309 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 1/1, 320 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 1/1, 405 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 1/1, 303 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 1/1, 674 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 1/1, 298 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 1/1, 305 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 1/1, 301 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 1/1, 303 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 1/1, 669 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 1/1, 287 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 1/1, 286 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 1/1, 695 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 1/1, 249 мс
+  youtu.be: 1/1, 1433 мс
+  youtube.com: 1/1, 1437 мс
+  i.ytimg.com: 1/1, 288 мс
+  i9.ytimg.com: 1/1, 328 мс
+  yt3.ggpht.com: 1/1, 281 мс
+  yt4.ggpht.com: 1/1, 325 мс
+  googleapis.com: 1/1, 445 мс
+  jnn-pa.googleapis.com: 1/1, 279 мс
+  googleusercontent.com: 1/1, 355 мс
+  signaler-pa.youtube.com: 1/1, 328 мс
+  youtubei.googleapis.com: 0/1, 311 мс
+  manifest.googlevideo.com: 1/1, 360 мс
+  yt3.googleusercontent.com: 1/1, 269 мс
+
+— Стратегия B4 — запуск 2 —
+Балл: 27/27; медиана: 344 мс; общее время: 1,5 с
+  rr1---sn-4axm-n8vs.googlevideo.com: 1/1, 279 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 1/1, 344 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 1/1, 493 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 1/1, 215 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 1/1, 734 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 1/1, 269 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 1/1, 273 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 1/1, 268 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 1/1, 267 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 1/1, 726 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 1/1, 189 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 1/1, 205 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 1/1, 720 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 1/1, 277 мс
+  youtu.be: 1/1, 1188 мс
+  youtube.com: 1/1, 1206 мс
+  i.ytimg.com: 1/1, 459 мс
+  i9.ytimg.com: 1/1, 381 мс
+  yt3.ggpht.com: 1/1, 382 мс
+  yt4.ggpht.com: 1/1, 377 мс
+  googleapis.com: 1/1, 480 мс
+  jnn-pa.googleapis.com: 1/1, 333 мс
+  googleusercontent.com: 1/1, 329 мс
+  signaler-pa.youtube.com: 1/1, 377 мс
+  youtubei.googleapis.com: 1/1, 382 мс
+  manifest.googlevideo.com: 1/1, 343 мс
+  yt3.googleusercontent.com: 1/1, 267 мс
+
+— Стратегия C10 — запуск 1 —
+Балл: 26/27; медиана: 383 мс; общее время: 5,7 с
+  rr1---sn-4axm-n8vs.googlevideo.com: 1/1, 233 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 1/1, 323 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 1/1, 383 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 1/1, 227 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 1/1, 659 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 1/1, 501 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 1/1, 281 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 1/1, 309 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 1/1, 332 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 1/1, 1415 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 1/1, 226 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 1/1, 220 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 1/1, 713 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 1/1, 278 мс
+  youtu.be: 1/1, 1612 мс
+  youtube.com: 1/1, 1360 мс
+  i.ytimg.com: 1/1, 310 мс
+  i9.ytimg.com: 1/1, 406 мс
+  yt3.ggpht.com: 1/1, 260 мс
+  yt4.ggpht.com: 1/1, 456 мс
+  googleapis.com: 1/1, 455 мс
+  jnn-pa.googleapis.com: 1/1, 310 мс
+  googleusercontent.com: 1/1, 709 мс
+  signaler-pa.youtube.com: 1/1, 455 мс
+  youtubei.googleapis.com: 0/1, 5101 мс
+  manifest.googlevideo.com: 1/1, 554 мс
+  yt3.googleusercontent.com: 1/1, 270 мс
+
+— Стратегия C10 — запуск 2 —
+Балл: 26/27; медиана: 320 мс; общее время: 5,7 с
+  rr1---sn-4axm-n8vs.googlevideo.com: 1/1, 237 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 1/1, 330 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 1/1, 470 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 1/1, 237 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 1/1, 790 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 1/1, 283 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 1/1, 279 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 1/1, 278 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 1/1, 274 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 1/1, 569 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 1/1, 223 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 1/1, 218 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 1/1, 677 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 1/1, 1225 мс
+  youtu.be: 1/1, 1325 мс
+  youtube.com: 1/1, 1041 мс
+  i.ytimg.com: 1/1, 282 мс
+  i9.ytimg.com: 1/1, 273 мс
+  yt3.ggpht.com: 1/1, 276 мс
+  yt4.ggpht.com: 1/1, 271 мс
+  googleapis.com: 1/1, 464 мс
+  jnn-pa.googleapis.com: 1/1, 320 мс
+  googleusercontent.com: 1/1, 306 мс
+  signaler-pa.youtube.com: 1/1, 481 мс
+  youtubei.googleapis.com: 0/1, 5140 мс
+  manifest.googlevideo.com: 1/1, 448 мс
+  yt3.googleusercontent.com: 1/1, 356 мс

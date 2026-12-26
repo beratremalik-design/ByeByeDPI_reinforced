@@ -1,0 +1,104 @@
+== ByeByeDPI-REINFORCED :: Тест-диагностика-X2 выбранной стратегии ==
+ВНИМАНИЕ: отчёт содержит технические данные обхода. Отправляйте только разработчику.
+Время: 2026-12-26 00:06 GMT+03:00
+Приложение: 2.1.0, пак автоподбора: v3 (22 шт.); пак диагностики: v2 (30 шт.)
+Android: 16 (API 36)
+Сеть: Wi-Fi
+Сеть (идентификация): fingerprint, профиль: есть
+Запись filesDir: OK (2026-12-25 23:33)
+Провайдер: Ростелеком (указан вручную)
+DNS: private=off;app=1.1.1.1
+движок запущен временно (Proxy); QUIC-блок: выкл
+DoH: OFF (плейнтекст UDP53)
+Стратегия: Своя стратегия+chaos (своя (пользовательская))
+Стратегия: -d33 -r90+s -o40 -s2+s -s3+s -r90+n -d9+s -An -s3+s -r30+n -s4+s -s11+s -a1 -An -o5+n -o1+n -d9+n
+Рандомизация: ON, seed=-8621775352373955470
+Джиттер ядра: ON (split±2, ttl 4..12, tlsrec±2, pool:conn; вставка на рабочем старте)
+Автоподбор: не запускался
+Примечание: (Домашний WiFi) своя стратегия, джиттер ядра и другие параметры
+
+— Напрямую (мимо обхода), 3 домена —
+youtube.com: FAIL (40857 мс) | googleapis.com: FAIL (427 мс) | ya.ru: OK (607 мс)
+→ блокировка выборочная — обход целесообразен
+
+— Своя стратегия — запуск 1 —
+— Чекер (27 доменов, через обход) —
+Балл: 11/27; медиана: 5296 мс; общее время: 11,1 с
+Сбои: rr1---sn-4axm-n8vs.googlevideo.com (5322 мс) [известный флейк, шум]; rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com (5324 мс) [известный флейк, шум]; rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com (5314 мс) [известный флейк, шум]; rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com (5316 мс) [известный флейк, шум]; rr4---sn-q4flrnsl.googlevideo.com (5314 мс) [известный флейк, шум]; rr10---sn-gvnuxaxjvh-304z.googlevideo.com (5354 мс) [известный флейк, шум]; rr1---sn-8ph2xajvh-5xge.googlevideo.com (5301 мс) [известный флейк, шум]; rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com (5303 мс) [известный флейк, шум]; rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com (5300 мс) [известный флейк, шум]; rr2---sn-q4fl6ndl.googlevideo.com (5301 мс) [известный флейк, шум]; rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com (5296 мс) [известный флейк, шум]; rr4---sn-jvhnu5g-c35d.googlevideo.com (5288 мс) [известный флейк, шум]; rr1---sn-q4fl6n6y.googlevideo.com (5527 мс) [известный флейк, шум]; rr1---sn-xguxaxjvh-gufl.googlevideo.com (5318 мс) [известный флейк, шум]; signaler-pa.youtube.com (5375 мс); manifest.googlevideo.com (5186 мс) [известный флейк, шум]
+  rr1---sn-4axm-n8vs.googlevideo.com: 0/1, 5322 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 0/1, 5324 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 0/1, 5314 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 0/1, 5316 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 0/1, 5314 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 0/1, 5354 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 0/1, 5301 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 0/1, 5303 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 0/1, 5300 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 0/1, 5301 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 0/1, 5296 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 0/1, 5288 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 0/1, 5527 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 0/1, 5318 мс
+  youtu.be: 1/1, 1527 мс
+  youtube.com: 1/1, 1515 мс
+  i.ytimg.com: 1/1, 565 мс
+  i9.ytimg.com: 1/1, 667 мс
+  yt3.ggpht.com: 1/1, 655 мс
+  yt4.ggpht.com: 1/1, 657 мс
+  googleapis.com: 1/1, 728 мс
+  jnn-pa.googleapis.com: 1/1, 514 мс
+  googleusercontent.com: 1/1, 656 мс
+  signaler-pa.youtube.com: 0/1, 5375 мс
+  youtubei.googleapis.com: 1/1, 481 мс
+  manifest.googlevideo.com: 0/1, 5186 мс
+  yt3.googleusercontent.com: 1/1, 387 мс
+
+— Проба старта видео (6 доменов) —
+youtubei.googleapis.com: OK (511 мс); jnn-pa.googleapis.com: OK (416 мс); manifest.googlevideo.com: FAIL (5162 мс); signaler-pa.youtube.com: FAIL (5108 мс); youtube.com: OK (1053 мс); rr1---sn-xguxaxjvh-gufl.googlevideo.com: FAIL (3048 мс)
+
+— DNS (резолв устройства) —
+медиана резолва: 6 мс (системный DNS, приложение не участвует)
+
+— Своя стратегия — запуск 2 —
+— Чекер (27 доменов, через обход) —
+Балл: 11/27; медиана: 5138 мс; общее время: 10,8 с
+Сбои: rr1---sn-4axm-n8vs.googlevideo.com (5228 мс) [известный флейк, шум]; rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com (5225 мс) [известный флейк, шум]; rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com (5178 мс) [известный флейк, шум]; rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com (5220 мс) [известный флейк, шум]; rr4---sn-q4flrnsl.googlevideo.com (5251 мс) [известный флейк, шум]; rr10---sn-gvnuxaxjvh-304z.googlevideo.com (5181 мс) [известный флейк, шум]; rr1---sn-8ph2xajvh-5xge.googlevideo.com (5176 мс) [известный флейк, шум]; rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com (5177 мс) [известный флейк, шум]; rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com (5173 мс) [известный флейк, шум]; rr2---sn-q4fl6ndl.googlevideo.com (5296 мс) [известный флейк, шум]; rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com (5169 мс) [известный флейк, шум]; rr4---sn-jvhnu5g-c35d.googlevideo.com (5164 мс) [известный флейк, шум]; rr1---sn-q4fl6n6y.googlevideo.com (5324 мс) [известный флейк, шум]; rr1---sn-xguxaxjvh-gufl.googlevideo.com (5138 мс) [известный флейк, шум]; signaler-pa.youtube.com (5103 мс); manifest.googlevideo.com (5129 мс) [известный флейк, шум]
+  rr1---sn-4axm-n8vs.googlevideo.com: 0/1, 5228 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 0/1, 5225 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 0/1, 5178 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 0/1, 5220 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 0/1, 5251 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 0/1, 5181 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 0/1, 5176 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 0/1, 5177 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 0/1, 5173 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 0/1, 5296 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 0/1, 5169 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 0/1, 5164 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 0/1, 5324 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 0/1, 5138 мс
+  youtu.be: 1/1, 1544 мс
+  youtube.com: 1/1, 1444 мс
+  i.ytimg.com: 1/1, 533 мс
+  i9.ytimg.com: 1/1, 514 мс
+  yt3.ggpht.com: 1/1, 448 мс
+  yt4.ggpht.com: 1/1, 423 мс
+  googleapis.com: 1/1, 498 мс
+  jnn-pa.googleapis.com: 1/1, 416 мс
+  googleusercontent.com: 1/1, 466 мс
+  signaler-pa.youtube.com: 0/1, 5103 мс
+  youtubei.googleapis.com: 1/1, 431 мс
+  manifest.googlevideo.com: 0/1, 5129 мс
+  yt3.googleusercontent.com: 1/1, 336 мс
+
+— Проба старта видео (6 доменов) —
+youtubei.googleapis.com: OK (443 мс); jnn-pa.googleapis.com: OK (353 мс); manifest.googlevideo.com: FAIL (5151 мс); signaler-pa.youtube.com: FAIL (5142 мс); youtube.com: OK (1258 мс); rr1---sn-xguxaxjvh-gufl.googlevideo.com: FAIL (5093 мс)
+
+— DNS (резолв устройства) —
+медиана резолва: 8 мс (системный DNS, приложение не участвует)
+
+— Сравнение прогонов (адаптация ТСПУ) —
+запуск 1: 11/27; запуск 2: 11/27
+→ существенных различий между прогонами нет
+
+Скопируйте отчёт и отправьте разработчику. Из приложения ничего не отправляется автоматически.

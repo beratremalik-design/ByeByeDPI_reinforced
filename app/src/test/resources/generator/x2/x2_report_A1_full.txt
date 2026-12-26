@@ -1,0 +1,76 @@
+== ByeByeDPI-REINFORCED :: Тест-диагностика-X2 выбранной стратегии ==
+ВНИМАНИЕ: отчёт содержит технические данные обхода. Отправляйте только разработчику.
+Время: 2026-12-25 23:34 GMT+03:00
+Приложение: 2.1.0, пак автоподбора: v3 (22 шт.); пак диагностики: v2 (30 шт.)
+Android: 16 (API 36)
+Сеть: Wi-Fi
+Сеть (идентификация): fingerprint, профиль: есть
+Запись filesDir: OK (2026-12-25 23:33)
+Провайдер: Ростелеком (указан вручную)
+DNS: private=off;app=1.1.1.1
+движок запущен временно (Proxy); QUIC-блок: выкл
+DoH: OFF (плейнтекст UDP53)
+Стратегия: A1+chaos (выбрана вручную)
+Рандомизация: ON, seed=-4971340270971959358
+Джиттер ядра: ON (split±2, ttl 4..12, tlsrec±2, pool:conn; вставка на рабочем старте)
+Автоподбор: не запускался
+Примечание: (Домашний WiFi)
+
+— Напрямую (мимо обхода), 3 домена —
+youtube.com: FAIL (41094 мс) | googleapis.com: FAIL (564 мс) | ya.ru: OK (563 мс)
+→ блокировка выборочная — обход целесообразен
+
+— Стратегия A1+chaos — запуск 1 —
+— Чекер (27 доменов, через обход) —
+Балл: 26/27; медиана: 505 мс; общее время: 3,5 с
+Сбои: rr1---sn-xguxaxjvh-gufl.googlevideo.com (3052 мс) [известный флейк, шум]
+  rr1---sn-4axm-n8vs.googlevideo.com: 1/1, 403 мс
+  rr1---sn-gvnuxaxjvh-o8ge.googlevideo.com: 1/1, 756 мс
+  rr1---sn-ug5onuxaxjvh-p3ul.googlevideo.com: 1/1, 752 мс
+  rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com: 1/1, 521 мс
+  rr4---sn-q4flrnsl.googlevideo.com: 1/1, 908 мс
+  rr10---sn-gvnuxaxjvh-304z.googlevideo.com: 1/1, 515 мс
+  rr1---sn-8ph2xajvh-5xge.googlevideo.com: 1/1, 506 мс
+  rr12---sn-gvnuxaxjvh-bvwz.googlevideo.com: 1/1, 505 мс
+  rr1---sn-u5uuxaxjvhg0-ocje.googlevideo.com: 1/1, 760 мс
+  rr2---sn-q4fl6ndl.googlevideo.com: 1/1, 744 мс
+  rr5---sn-gvnuxaxjvh-n8vk.googlevideo.com: 1/1, 389 мс
+  rr4---sn-jvhnu5g-c35d.googlevideo.com: 1/1, 393 мс
+  rr1---sn-q4fl6n6y.googlevideo.com: 1/1, 795 мс
+  rr1---sn-xguxaxjvh-gufl.googlevideo.com: 0/1, 3052 мс
+  youtu.be: 1/1, 1588 мс
+  youtube.com: 1/1, 1220 мс
+  i.ytimg.com: 1/1, 390 мс
+  i9.ytimg.com: 1/1, 496 мс
+  yt3.ggpht.com: 1/1, 485 мс
+  yt4.ggpht.com: 1/1, 255 мс
+  googleapis.com: 1/1, 429 мс
+  jnn-pa.googleapis.com: 1/1, 407 мс
+  googleusercontent.com: 1/1, 349 мс
+  signaler-pa.youtube.com: 1/1, 387 мс
+  youtubei.googleapis.com: 1/1, 577 мс
+  manifest.googlevideo.com: 1/1, 485 мс
+  yt3.googleusercontent.com: 1/1, 348 мс
+
+— Проба старта видео (6 доменов) —
+youtubei.googleapis.com: OK (435 мс); jnn-pa.googleapis.com: OK (246 мс); manifest.googlevideo.com: OK (432 мс); signaler-pa.youtube.com: OK (368 мс); youtube.com: OK (3844 мс); rr1---sn-xguxaxjvh-gufl.googlevideo.com: OK (249 мс)
+
+— DNS (резолв устройства) —
+медиана резолва: 6 мс (системный DNS, приложение не участвует)
+
+— Стратегия A1+chaos — запуск 2 —
+— Чекер (27 доменов, через обход) —
+Балл: 27/27; медиана: 286 мс; общее время: 1,3 с
+Все домены пройдены.
+
+— Проба старта видео (6 доменов) —
+youtubei.googleapis.com: OK (353 мс); jnn-pa.googleapis.com: OK (204 мс); manifest.googlevideo.com: OK (322 мс); signaler-pa.youtube.com: OK (321 мс); youtube.com: OK (870 мс); rr1---sn-xguxaxjvh-gufl.googlevideo.com: OK (1213 мс)
+
+— DNS (резолв устройства) —
+медиана резолва: 6 мс (системный DNS, приложение не участвует)
+
+— Сравнение прогонов (адаптация ТСПУ) —
+запуск 1: 26/27; запуск 2: 27/27
+→ второй прогон не хуже первого — признаков адаптации ТСПУ не видно
+
+Скопируйте отчёт и отправьте разработчику. Из приложения ничего не отправляется автоматически.

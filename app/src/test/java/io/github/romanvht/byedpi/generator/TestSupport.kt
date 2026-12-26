@@ -66,6 +66,19 @@ object TestSupport {
     }
 
     /**
+     * Реальные X2-отчёты пользователя — фикстуры Шага 3 (вопрос №3 закрыт:
+     * архив test_result.zip, 2026-12-25/26, Ростелеком/Wi-Fi).
+     * Имена: x2_report_A1_full.txt (полный runX2Single, 2 прогона,
+     * чекер+проба+DNS), x2_report_A1_youtubei.txt (youtubei FAIL —
+     * строка-подсказка «→ …» после пробы), x2_report_custom.txt
+     * («Своя стратегия+chaos», 11/27), x2_pack_excerpt.txt (выборка
+     * runX2FullPack: A1+B4+C10 × 2 прогона, без секций пробы/DNS).
+     */
+    fun x2Report(name: String): String =
+        javaClass.getResourceAsStream("/generator/x2/$name")!!
+            .readBytes().toString(Charsets.UTF_8)
+
+    /**
      * Стратегии пака S (22) — decode в рантайме (вопрос №2, решение S1):
      * производственные блоб и XOR-логика DefaultStrategyPack
      * (B64 + xorMask), Base64 — java.util (на JVM; android.util.Base64
