@@ -143,7 +143,13 @@ class StrategySampler(
 
     // ------------------------------------------------- value sampling
 
-    private fun sampleValue(p: ParamSpec): ParamValue = when (p.type) {
+    /**
+     * Сэмплирование значения ОДНОГО параметра (практичные диапазоны —
+     * KDoc класса). private → internal (Шаг 5): переиспользуется мутацией
+     * EvolutionarySearch («изменить значение вхождения» — resample из тех
+     * же рабочих областей, что и посев; публичный API не расширяется).
+     */
+    internal fun sampleValue(p: ParamSpec): ParamValue = when (p.type) {
         ParamType.BOOL_FLAG -> ParamValue.BoolValue
         ParamType.INT_RANGE -> ParamValue.IntValue(sampleInt(p))
         ParamType.ENUM -> ParamValue.EnumValue(p.values[random.nextInt(p.values.size)])
