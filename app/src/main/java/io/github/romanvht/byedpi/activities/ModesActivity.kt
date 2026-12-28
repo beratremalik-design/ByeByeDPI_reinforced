@@ -86,6 +86,16 @@ class ModesActivity : BaseActivity() {
             intent.putExtra("open_fragment", "cmd")
             startActivity(intent)
         }
+
+        // Шаг 7 (master-promt_v2 §8): «Умный генератор» — новый пункт хаба,
+        // ПОСЛЕДНИМ: заданный пользователем порядок Q12 не пересматривается;
+        // генератор не занимает главный экран (§8).
+        addEntry(
+            container,
+            R.string.modes_gen_title,
+            R.string.modes_gen_desc,
+            meta = null,
+        ) { startActivity(Intent(this, GeneratorActivity::class.java)) }
     }
 
     override fun onSupportNavigateUp(): Boolean {

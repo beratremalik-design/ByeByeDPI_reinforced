@@ -569,4 +569,41 @@
     <string name="modes_current_mark">текущая</string>
     <string name="modes_score_untested">№%1$d_ —</string>
     <string name="modes_score_diag_untested">%1$s_ —</string>
+
+    <!-- Шаг 7 (master-promt_v2 §8): экран «Умный генератор». Вход — новый
+         пункт хаба «Режимы» (последним — заданный пользователем порядок
+         Q12 не пересматривается); генератор не занимает главный экран. -->
+    <string name="modes_gen_title">Умный генератор</string>
+    <string name="modes_gen_desc">Эволюционный подбор стратегии под вашу сеть: X2-прогоны популяции, оценка fitness, закрепление лучших в «Свой список».</string>
+    <string name="gen_title">Умный генератор</string>
+    <string name="gen_start">Запустить</string>
+    <string name="gen_stop">Остановить</string>
+    <string name="gen_msg_idle">Готово к запуску</string>
+    <string name="gen_msg_running">Генерация идёт…</string>
+    <string name="gen_msg_target">Цель достигнута — лучшая стратегия найдена</string>
+    <string name="gen_msg_generations">Поколения исчерпаны — таблица топ-5 готова</string>
+    <string name="gen_msg_stopped">Остановлено — накопленный результат показан</string>
+    <string name="gen_msg_interrupted">Генерация прервана</string>
+    <string name="gen_generation_idle">Поколения ещё не считались</string>
+    <string name="gen_generation_fmt">Поколение %1$d из %2$d</string>
+    <string name="gen_best_title">Лучшая стратегия</string>
+    <string name="gen_no_best">fitness — пока нет оценённых стратегий</string>
+    <string name="gen_no_best_cli">CLI появится после первого найденного улучшения</string>
+    <string name="gen_fitness_fmt">fitness %1$s</string>
+    <string name="gen_https_label">HTTPS-чекер</string>
+    <string name="gen_video_label">Проба старта видео</string>
+    <string name="gen_importance_title">Важные параметры</string>
+    <string name="gen_no_importance">— данных ещё недостаточно —</string>
+    <string name="gen_importance_row_fmt">%1$s — %2$s</string>
+    <string name="gen_importance_low_confidence">Оценка предварительная: мало данных (менее 2 поколений)</string>
+    <string name="gen_top_title">Топ-5</string>
+    <string name="gen_top_position_fmt">#%1$d</string>
+    <string name="gen_pin">Закрепить</string>
+    <string name="gen_discard">Отбросить</string>
+    <string name="gen_pinned_mark">в списке</string>
+    <string name="gen_pinned">Закреплено в «Свой список»</string>
+    <string name="gen_pin_failed">Строка невалидна — закрепление не выполнено</string>
+    <string name="gen_discarded">Отброшено из таблицы</string>
+    <string name="gen_battery_warning">Заряд батареи ниже 20 % — система может прервать генерацию. Подключите зарядное устройство.</string>
+    <string name="gen_error_fmt">Ошибка сессии: %1$s</string>
 </resources>

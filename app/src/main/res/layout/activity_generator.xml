@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Шаг 7 (master-promt_v2 «АРХИТЕКТУРА» §8): экран генератора.
+     Views + ViewBinding (без Compose), панк-гамма BaseActivity. Состав:
+     кнопка «Запустить»/«Остановить»; линейный прогресс по поколениям;
+     карточка «Лучшая стратегия» (CLI моноширинно, fitness, прогресс-бары
+     https/видео — из кэша после терминала); блок «Важные параметры»
+     (пометка предварительности при low-confidence); таблица «Топ-5»
+     (RecyclerView, «Закрепить»/«Отбросить»); дисклеймер батареи (< 20 %);
+     статус-строка сессии. Вход — пункт хаба «Режимы» (ModesActivity). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <include layout="@layout/app_toolbar" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="16dp">
+
+            <!-- Дисклеймер батареи §8 (заряд < 20 %) -->
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/genBatteryWarning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:padding="10dp"
+                android:text="@string/gen_battery_warning"
+                android:textSize="13sp"
+                android:textColor="?android:textColorPrimary"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <!-- Статус сессии (запущена / цель / остановлено / ошибка) -->
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/genSessionMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="14sp"
+                android:textColor="?android:textColorSecondary"
+                tools:text="Генерация идёт…" />
+
+            <!-- Сообщение последнего действия (Закреплено / Отброшено) -->
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/genPinMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="13sp"
+                android:textColor="?attr/colorPrimary"
+                android:visibility="gone"
+                tools:text="Закреплено в «Свой список»"
+                tools:visibility="visible" />
+
+            <!-- Кнопка запуска/остановки (cancel job — §8) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/genStartStop"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/gen_start" />
+
+            <!-- Прогресс по поколениям (GenerationCompleted — §8) -->
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/genGenerationLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:textSize="14sp"
+                android:textColor="?android:textColorPrimary"
+                tools:text="Поколение 3 из 10" />
+
+            <ProgressBar
+                android:id="@+id/genGenerationProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:max="10"
+                android:progress="0" />
+
+            <!-- Карточка «Лучшая стратегия» (§8) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/genBestCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="1dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/gen_best_title"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="?android:textColorPrimary" />
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/genBestFitness"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textSize="14sp"
+                        android:textColor="?android:textColorSecondary"
+                        tools:text="fitness 0.42" />
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/genBestCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="monospace"
+                        android:textSize="12sp"
+                        android:textColor="?android:textColorPrimary"
+                        android:textIsSelectable="true"
+                        android:ellipsize="end"
+                        android:maxLines="6"
+                        tools:text="-H:google.com -d1+s -o2 -s5 -r5 -a1 -An" />
+
+                    <!-- Прогресс-бары https/видео (§8; из кэша после терминала) -->
+                    <LinearLayout
+                        android:id="@+id/genBestMetricsLayout"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:layout_marginTop="8dp"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/gen_https_label"
+                            android:textSize="12sp"
+                            android:textColor="?android:textColorSecondary" />
+
+                        <ProgressBar
+                            android:id="@+id/genBestHttps"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:max="100"
+                            android:progress="0" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/gen_video_label"
+                            android:textSize="12sp"
+                            android:textColor="?android:textColorSecondary" />
+
+                        <ProgressBar
+                            android:id="@+id/genBestVideo"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:max="100"
+                            android:progress="0" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Блок «Важные параметры» (§8) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="1dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/gen_importance_title"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="?android:textColorPrimary" />
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/genImportanceLowConfidence"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/gen_importance_low_confidence"
+                        android:textSize="12sp"
+                        android:textColor="?android:textColorSecondary"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/genImportanceText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textSize="13sp"
+                        android:textColor="?android:textColorPrimary"
+                        tools:text="split — 0.87&#10;fake-sni — 0.42" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Таблица «Топ-5» (§8; RecyclerView-адаптер GeneratorTopAdapter) -->
+            <com.google.android.material.textview.MaterialTextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/gen_top_title"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:textColor="?android:textColorPrimary" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/genTopRecycler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:nestedScrollingEnabled="false"
+                tools:itemCount="2"
+                tools:listitem="@layout/item_generator_top" />
+
+            <!-- Ошибка сессии (GenerationEvent.Error) -->
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/genErrorText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:padding="10dp"
+                android:textSize="13sp"
+                android:textColor="?android:textColorPrimary"
+                android:visibility="gone"
+                tools:text="Ошибка сессии"
+                tools:visibility="visible" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

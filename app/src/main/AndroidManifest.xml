@@ -123,6 +123,13 @@
             android:label="@string/modes_diag_title"
             android:exported="false"/>
 
+        <!-- Шаг 7 (master-promt_v2 §8): «Умный генератор» — экран UI
+             генератора; вход — пункт хаба «Режимы» (ModesActivity) -->
+        <activity
+            android:name=".activities.GeneratorActivity"
+            android:label="@string/gen_title"
+            android:exported="false"/>
+
         <service android:name=".services.ByeDpiVpnService"
             android:process=":native"
             android:permission="android.permission.BIND_VPN_SERVICE"

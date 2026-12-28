@@ -88,6 +88,11 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.9")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+    // Шаг 7: ViewModel экрана генератора (§8). Явная фиксация версии, уже
+    // резолвящейся транзитивно (fragment-ktx/material) — новой библиотеки в
+    // графе зависимостей нет (ограничение «зависимости — только SnakeYAML»
+    // соблюдено: артефакт и версия не добавляют нового).
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("com.google.android.material:material:1.13.0")
