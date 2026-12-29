@@ -7,6 +7,18 @@ plugins {
 
 val abis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
 
+// P7/CI: -PskipNativeBuild=true отключает нативную часть (CMake/ndk-build).
+// Генераторные проверки (verifyGeneratorAssets, unit-тесты, lint, debug-сборка
+// без нативной части) NDK не требуют, но AGP на фазе конфигурации :app всё
+// равно ищет NDK 27.0.12077973 и пытается скачать его (~660 МБ) даже при
+// -x runNdkBuild; в CI эта автозагрузка падала с «Archive is not a ZIP
+// archive». Обычные локальные сборки (без флага) собирают нативную часть
+// как раньше.
+val skipNativeBuild: Boolean = providers.gradleProperty("skipNativeBuild")
+    .map { it.equals("true", ignoreCase = true) }
+    .orElse(false)
+    .get()
+
 android {
     namespace = "io.github.romanvht.byedpi"
     //noinspection GradleDependency
@@ -57,10 +69,12 @@ android {
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+    if (!skipNativeBuild) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
         }
     }
 
@@ -88,6 +102,16 @@ android {
     lint {
         baseline = file("lint-baseline.xml")
     }
+
+    // P7 (этап 15): Robolectric-интеграционные тесты Android-слоя генератора
+    // (NetworkFingerprint на API 21/22/23/33, ScanBudget gate/уведомления,
+    // загрузка РЕАЛЬНЫХ ассетов APK). isIncludeAndroidResources — доступ
+    // тестов к ассетам/манифесту через context.assets.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
@@ -111,25 +135,53 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    // P7 (этап 15): Robolectric — Android-рантайм на JVM для интеграционных
+    // тестов слоя генератора (правило 10 промта: testImplementation допустим,
+    // если без него нельзя; обоснование — NetworkFingerprint/ScanBudget/
+    // assets-путь нетестируемы чистой JVM). Прод-зависимости не расширяются.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+}
+
+// Robolectric качает android-all-artifacts СОБСТВЕННЫМ Maven-resolver'ом —
+// мимо репозиториев Gradle и init-скриптов. По умолчанию используется
+// Maven Central (https://repo1.maven.org/maven2); при необходимости зеркало
+// переопределяется Gradle-свойством -ProbolectricRepoUrl=<url> или
+// переменной окружения ROBOLECTRIC_REPO_URL. Локальный кэш resolver'а —
+// ~/.m2/repository (в CI кэшируется шагом actions/cache по ~/.m2 —
+// повторные прогоны не качают ~0.5 ГБ android-all).
+// NB: robolectric.dependency.dir НЕ использовать — он включает offline-режим
+// (LocalDependencyResolver) без загрузки.
+val robolectricRepoUrl: String = providers.gradleProperty("robolectricRepoUrl")
+    .orElse(providers.environmentVariable("ROBOLECTRIC_REPO_URL"))
+    .orElse("https://repo1.maven.org/maven2")
+    .get()
+tasks.withType<Test>().configureEach {
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        robolectricRepoUrl,
+    )
 }
 
 tasks.register<Exec>("runNdkBuild") {
     group = "build"
-
-    val ndkDir = android.ndkDirectory
-    executable = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
-        "$ndkDir\\ndk-build.cmd"
+    if (skipNativeBuild) {
+        enabled = false
     } else {
-        "$ndkDir/ndk-build"
-    }
-    setArgs(listOf(
-        "NDK_PROJECT_PATH=build/intermediates/ndkBuild",
-        "NDK_LIBS_OUT=src/main/jniLibs",
-        "APP_BUILD_SCRIPT=src/main/jni/Android.mk",
-        "NDK_APPLICATION_MK=src/main/jni/Application.mk"
-    ))
+        val ndkDir = android.ndkDirectory
+        executable = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+            "$ndkDir\\ndk-build.cmd"
+        } else {
+            "$ndkDir/ndk-build"
+        }
+        setArgs(listOf(
+            "NDK_PROJECT_PATH=build/intermediates/ndkBuild",
+            "NDK_LIBS_OUT=src/main/jniLibs",
+            "APP_BUILD_SCRIPT=src/main/jni/Android.mk",
+            "NDK_APPLICATION_MK=src/main/jni/Application.mk"
+        ))
 
-    println("Command: $commandLine")
+        println("Command: $commandLine")
+    }
 }
 
 tasks.preBuild {

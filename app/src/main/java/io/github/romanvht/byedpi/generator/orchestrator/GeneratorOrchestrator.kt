@@ -180,14 +180,15 @@ class GeneratorOrchestrator(
      * @return null — можно стартовать; иначе — понятное сообщение об
      *         ошибке (X2 не запускается, процесс не убивается).
      */
-    private fun preflightError(): String? {
-        if (appStatus.first == AppStatus.Running) {
-            return appContext.getString(R.string.gen_preflight_blocked)
-        }
-        if (ServiceManager.isEngineActive(appContext)) {
-            return appContext.getString(R.string.gen_preflight_blocked)
-        }
-        return null
+    private fun preflightError(): String? = if (
+        preflightBlocked(
+            appRunning = appStatus.first == AppStatus.Running,
+            engineActive = ServiceManager.isEngineActive(appContext),
+        )
+    ) {
+        appContext.getString(R.string.gen_preflight_blocked)
+    } else {
+        null
     }
 
     /** Процессный шлюз сессий (K1a — «сессия уже выполняется», fail-fast). */
@@ -415,6 +416,18 @@ class GeneratorOrchestrator(
 
     companion object {
         private const val TAG = "GeneratorOrchestrator"
+
+        /**
+         * PREFLIGHT (K1b) — чистая решающая функция (этап 15): тестируема
+         * без Android; Android-зависимые компоненты ([appStatus],
+         * [ServiceManager.isEngineActive]) и локализованный текст
+         * [R.string.gen_preflight_blocked] вычисляет вызывающий.
+         *
+         * @return true — старт запрещён (X2 не запускается, чужой процесс
+         *         не убивается); false — можно стартовать.
+         */
+        internal fun preflightBlocked(appRunning: Boolean, engineActive: Boolean): Boolean =
+            appRunning || engineActive
 
         /** Метка стратегии генератора в шапке X2-отчёта (isCustom=true —
          *  заголовок прогона «Своя стратегия — запуск N»). */

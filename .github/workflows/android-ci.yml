@@ -16,6 +16,10 @@
 #   tools (дефолт packages — platform-tools).
 # - lintDebug: новые нарушения валият сборку; исторические (~47, legacy-код
 #   вне генератора) подавлены app/lint-baseline.xml.
+# - -PskipNativeBuild=true: генераторные проверки не требуют NDK/CMake, но
+#   AGP на конфигурации :app иначе пытается скачать NDK 27.0.12077973 даже с
+#   -x runNdkBuild; на Linux-раннере эта загрузка падала с «Archive is not a
+#   ZIP archive». Нативная сборка в этом CI не проверяется.
 name: android-ci
 
 on:
@@ -39,12 +43,21 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v5
+      # Robolectric качает android-all (~0.5 ГБ) собственным resolver'ом в
+      # ~/.m2 — кэш между прогонами (артефакты меняются только со сменой
+      # версии Robolectric).
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository
+          key: robolectric-android-all-4.14.1-${{ runner.os }}
+      - name: Verify generator assets (эталонные Python-валидаторы)
+        run: ./gradlew -PskipNativeBuild=true verifyGeneratorAssets --console=plain
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest -x runNdkBuild --console=plain
+        run: ./gradlew -PskipNativeBuild=true :app:testDebugUnitTest -x runNdkBuild --console=plain
       - name: Lint
-        run: ./gradlew :app:lintDebug -x runNdkBuild --console=plain
+        run: ./gradlew -PskipNativeBuild=true :app:lintDebug -x runNdkBuild --console=plain
       - name: Assemble debug
-        run: ./gradlew :app:assembleDebug -x runNdkBuild --console=plain
+        run: ./gradlew -PskipNativeBuild=true :app:assembleDebug -x runNdkBuild --console=plain
 
   windows-cache-crossplatform:
     runs-on: windows-latest
@@ -57,4 +70,4 @@ jobs:
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v5
       - name: Unit tests (Windows — кэш и зависящие тесты)
-        run: ./gradlew.bat :app:testDebugUnitTest -x runNdkBuild --console=plain
+        run: ./gradlew.bat -PskipNativeBuild=true :app:testDebugUnitTest -x runNdkBuild --console=plain
