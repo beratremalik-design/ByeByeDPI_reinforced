@@ -76,6 +76,23 @@
             android:orientation="horizontal"
             android:layout_marginTop="4dp">
 
+            <!-- Этап 14 (P5): «Копировать CLI» / «Проверить в X2» у строки топа -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/topCopy"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/gen_copy_cli" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/topCheckX2"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/gen_check_x2" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/topPin"
                 style="@style/Widget.MaterialComponents.Button.TextButton"

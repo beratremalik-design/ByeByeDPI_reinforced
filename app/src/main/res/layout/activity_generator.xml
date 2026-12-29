@@ -73,6 +73,14 @@
                 android:layout_marginTop="8dp"
                 android:text="@string/gen_start" />
 
+            <!-- Этап 14 (P5): вход в настройки генератора -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/genOpenSettings"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/gen_settings_open" />
+
             <!-- Прогресс по поколениям (GenerationCompleted — §8) -->
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/genGenerationLabel"
@@ -90,7 +98,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:max="10"
-                android:progress="0" />
+                android:progress="0"
+                android:contentDescription="@string/gen_progress_generations_cd" />
 
             <!-- Карточка «Лучшая стратегия» (§8) -->
             <com.google.android.material.card.MaterialCardView
@@ -136,7 +145,32 @@
                         android:textIsSelectable="true"
                         android:ellipsize="end"
                         android:maxLines="6"
+                        android:contentDescription="@string/gen_best_command_cd"
                         tools:text="-H:google.com -d1+s -o2 -s5 -r5 -a1 -An" />
+
+                    <!-- Этап 14 (P5): действия карточки лучшей стратегии -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginTop="6dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/genBestCopy"
+                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/gen_copy_cli" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/genBestCheckX2"
+                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/gen_check_x2" />
+                    </LinearLayout>
 
                     <!-- Прогресс-бары https/видео (§8; из кэша после терминала) -->
                     <LinearLayout
@@ -161,7 +195,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:max="100"
-                            android:progress="0" />
+                            android:progress="0"
+                            android:contentDescription="@string/gen_progress_https_cd" />
 
                         <com.google.android.material.textview.MaterialTextView
                             android:layout_width="match_parent"
@@ -177,7 +212,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:max="100"
-                            android:progress="0" />
+                            android:progress="0"
+                            android:contentDescription="@string/gen_progress_video_cd" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

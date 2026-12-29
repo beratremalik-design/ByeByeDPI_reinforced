@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Этап 14 (P5): настройки генератора стратегий. Ключи — те же, что
+     читает Android-слой при старте сессии: GenerationParams.PREF_* (поиск),
+     FitnessCalculator.PREF_* (веса fitness), StrategyCache.PREF_CACHE_*
+     (кэш). Границы проверяются в GeneratorSettingsValidation (зажим +
+     отклонение невалидного ввода), битое/пустое значение — дефолт при
+     старте (fromPrefs/floatPref оркестратора). -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        android:title="@string/gen_settings_presets_title"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="gen_preset_fast"
+            android:title="@string/gen_preset_fast"
+            android:summary="8 × 5 · fitness ≥ 0.7"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="gen_preset_standard"
+            android:title="@string/gen_preset_standard"
+            android:summary="12 × 10 · fitness ≥ 0.85"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="gen_preset_thorough"
+            android:title="@string/gen_preset_thorough"
+            android:summary="16 × 15 · fitness ≥ 0.9"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="gen_reset_defaults"
+            android:title="@string/gen_settings_reset"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/gen_settings_search_title"
+        app:iconSpaceReserved="false">
+
+        <EditTextPreference
+            android:key="byedpi_gen_population"
+            android:title="@string/gen_settings_population"
+            android:inputType="number"
+            android:defaultValue="12"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_generations"
+            android:title="@string/gen_settings_generations"
+            android:inputType="number"
+            android:defaultValue="10"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_mutation"
+            android:title="@string/gen_settings_mutation"
+            android:inputType="numberDecimal"
+            android:defaultValue="0.2"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_crossover"
+            android:title="@string/gen_settings_crossover"
+            android:inputType="numberDecimal"
+            android:defaultValue="0.3"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_elitism"
+            android:title="@string/gen_settings_elitism"
+            android:inputType="number"
+            android:defaultValue="2"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_target"
+            android:title="@string/gen_settings_target"
+            android:inputType="numberDecimal"
+            android:defaultValue="0.85"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/gen_settings_weights_title"
+        app:iconSpaceReserved="false">
+
+        <EditTextPreference
+            android:key="byedpi_gen_w_https"
+            android:title="@string/gen_settings_w_https"
+            android:inputType="numberDecimal"
+            android:defaultValue="1.0"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_w_video"
+            android:title="@string/gen_settings_w_video"
+            android:inputType="numberDecimal"
+            android:defaultValue="1.0"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_latency_lambda"
+            android:title="@string/gen_settings_lambda"
+            android:inputType="numberDecimal"
+            android:defaultValue="0.05"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_stability_floor"
+            android:title="@string/gen_settings_floor"
+            android:inputType="numberDecimal"
+            android:defaultValue="0.5"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/gen_settings_cache_title"
+        app:iconSpaceReserved="false">
+
+        <EditTextPreference
+            android:key="byedpi_gen_cache_ttl_days"
+            android:title="@string/gen_settings_cache_ttl"
+            android:inputType="number"
+            android:defaultValue="7"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="byedpi_gen_cache_min_fitness"
+            android:title="@string/gen_settings_cache_min_fitness"
+            android:inputType="numberDecimal"
+            android:defaultValue="0.3"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="gen_clear_cache"
+            android:title="@string/gen_settings_cache_clear"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:iconSpaceReserved="false">
+        <Preference
+            android:key="gen_concurrency_info"
+            android:title="@string/gen_settings_concurrency"
+            android:summary="@string/gen_settings_concurrency_desc"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

@@ -15,15 +15,21 @@ import java.util.Locale
  * RecyclerView-адаптер таблицы «Топ-5» генератора (Шаг 7, §8): позиция,
  * fitness, CLI моноширинно, кнопки «Закрепить» (→ ViewModel.pin →
  * OwnList.add, дедуп готов — грилинг A5) и «Отбросить» (локальное
- * удаление). Паттерн — StrategyResultAdapter (mutableList +
+ * удаление); этап 14 (P5) — «Копировать CLI» (буфер обмена) и
+ * «Проверить в X2» ([DiagnosticsActivity] с предзаполнением своей
+ * стратегии). Паттерн — StrategyResultAdapter (mutableList +
  * notifyDataSetChanged), без DiffUtil — таблица короткая (≤ 5 строк).
  *
  * Кнопки активны только у завершённой сессии ([actionsEnabled] —
- * GeneratorUiState.canPinTop; во время сессии таблица пересобирается).
+ * GeneratorUiState.canPinTop; во время сессии таблица пересобирается);
+ * копирование/проверка доступны ВСЕГДА (безопасные операции без
+ * записи в OwnList — CLI виден и во время сессии).
  */
 class GeneratorTopAdapter(
     private val onPin: (cli: String) -> Unit,
     private val onDiscard: (cli: String) -> Unit,
+    private val onCopy: (cli: String) -> Unit,
+    private val onCheckX2: (cli: String) -> Unit,
 ) : RecyclerView.Adapter<GeneratorTopAdapter.TopViewHolder>() {
 
     private val rows = mutableListOf<UiStrategyRow>()
@@ -36,6 +42,8 @@ class GeneratorTopAdapter(
         val commandText: TextView = view.findViewById(R.id.topCommand)
         val pinButton: MaterialButton = view.findViewById(R.id.topPin)
         val discardButton: MaterialButton = view.findViewById(R.id.topDiscard)
+        val copyButton: MaterialButton = view.findViewById(R.id.topCopy)
+        val checkX2Button: MaterialButton = view.findViewById(R.id.topCheckX2)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TopViewHolder {
@@ -56,6 +64,8 @@ class GeneratorTopAdapter(
         holder.discardButton.isEnabled = actionsEnabled
         holder.pinButton.setOnClickListener { onPin(row.cli) }
         holder.discardButton.setOnClickListener { onDiscard(row.cli) }
+        holder.copyButton.setOnClickListener { onCopy(row.cli) }
+        holder.checkX2Button.setOnClickListener { onCheckX2(row.cli) }
     }
 
     override fun getItemCount(): Int = rows.size

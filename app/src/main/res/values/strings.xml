@@ -625,4 +625,45 @@
     <string name="gen_error_fmt">Ошибка сессии: %1$s</string>
     <string name="gen_session_busy">Сессия генерации уже выполняется — дождитесь её завершения или остановите текущую сессию</string>
     <string name="gen_preflight_blocked">Остановите VPN/Proxy перед запуском генератора — генератору нужен свободный движок и порт</string>
+
+    <!-- Этап 14 (P5): настройки генератора, действия карточки/топа, доступность -->
+    <string name="gen_settings_title">Настройки генератора</string>
+    <string name="gen_settings_open">Настройки</string>
+    <string name="gen_settings_search_title">Параметры поиска</string>
+    <string name="gen_settings_population">Размер популяции (8..16)</string>
+    <string name="gen_settings_generations">Поколения (5..15)</string>
+    <string name="gen_settings_mutation">Доля мутаций (0.1..0.3)</string>
+    <string name="gen_settings_crossover">Доля кроссовера (0.1..0.5)</string>
+    <string name="gen_settings_elitism">Элита (1..4)</string>
+    <string name="gen_settings_target">Целевой fitness (0..1)</string>
+    <string name="gen_settings_weights_title">Веса fitness</string>
+    <string name="gen_settings_w_https">Вес HTTPS (0..2)</string>
+    <string name="gen_settings_w_video">Вес видео (0..2)</string>
+    <string name="gen_settings_lambda">Штраф латентности (0..2)</string>
+    <string name="gen_settings_floor">Нижняя граница стабильности (0..1)</string>
+    <string name="gen_settings_cache_title">Кэш оценок</string>
+    <string name="gen_settings_cache_ttl">Срок хранения записей, дней (0..365)</string>
+    <string name="gen_settings_cache_min_fitness">Порог доверия fitness (0..1)</string>
+    <string name="gen_settings_cache_clear">Очистить кэш</string>
+    <string name="gen_settings_cache_clear_message">Удалить все оценки? Генератор переоценит стратегии при следующей сессии.</string>
+    <string name="gen_settings_cache_clear_positive">Удалить</string>
+    <string name="gen_cache_cleared">Кэш очищен (записей: %1$d)</string>
+    <string name="gen_cache_clear_failed">Не удалось очистить кэш — попробуйте ещё раз</string>
+    <string name="gen_settings_presets_title">Пресеты</string>
+    <string name="gen_preset_fast">Быстро</string>
+    <string name="gen_preset_standard">Стандарт</string>
+    <string name="gen_preset_thorough">Тщательно</string>
+    <string name="gen_preset_applied">Пресет «%1$s» применён</string>
+    <string name="gen_settings_reset">Сбросить к дефолтам</string>
+    <string name="gen_settings_reset_done">Настройки сброшены к дефолтам</string>
+    <string name="gen_settings_concurrency">Параллельные X2-прогоны</string>
+    <string name="gen_settings_concurrency_desc">Пока не поддерживаются: нативная сессия обслуживает одного клиента (значение зафиксировано = 1).</string>
+    <string name="gen_settings_invalid">Значение вне границ — правка отклонена</string>
+    <string name="gen_copy_cli">Копировать CLI</string>
+    <string name="gen_cli_copied">CLI скопирован в буфер обмена</string>
+    <string name="gen_check_x2">Проверить в X2</string>
+    <string name="gen_progress_generations_cd">Прогресс поколений генерации</string>
+    <string name="gen_progress_https_cd">Доля успешных HTTPS-проверок лучшей стратегии</string>
+    <string name="gen_progress_video_cd">Доля успешных стартов видео лучшей стратегии</string>
+    <string name="gen_best_command_cd">Команда лучшей стратегии. Нажмите, чтобы развернуть или свернуть.</string>
 </resources>

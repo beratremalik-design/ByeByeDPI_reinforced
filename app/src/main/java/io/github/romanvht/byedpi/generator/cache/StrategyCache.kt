@@ -252,6 +252,28 @@ class StrategyCache(
         }
     }
 
+    /**
+     * ПОЛНАЯ очистка кэша (P5, этап 14 — кнопка «Очистить кэш» в настройках
+     * генератора): удаляются ВСЕ записи, включая stale-историю. Возвращает
+     * число удалённых записей; ошибка — −1 + log, НИКОГДА не бросает.
+     * Осознанное действие пользователя (диалог подтверждения на экране
+     * настроек) — переоценка всех стратегий после очистки неизбежна.
+     */
+    suspend fun clear(): Int = withContext(Dispatchers.IO) {
+        try {
+            val removed = repo.withLock {
+                val count = repo.entriesLocked().size
+                repo.saveLocked(emptyMap(), atomicReplace)
+                count
+            }
+            if (removed > 0) log("cache cleared: $removed entries removed", null)
+            removed
+        } catch (e: Exception) {
+            log("cache clear failed (${e.javaClass.simpleName})", e)
+            -1
+        }
+    }
+
     // ---------------------------------------------- политика размера (P1)
 
     /**

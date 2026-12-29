@@ -474,7 +474,11 @@ class StrategyCacheTest {
 
     @Test
     fun `getAny - совпадающий профиль или последняя запись`() = runBlocking {
-        val cache = newCache()
+        // Инъекция инкрементных часов: два put подряд на системных часах
+        // могут получить ОДНУ метку (тай-брейк maxByOrNull неоднозначен —
+        // флейк; этап 14: счётчик делает «последнюю запись» детерминированной)
+        var clock = 1_000_000L
+        val cache = newCache(now = { ++clock })
         cache.put(canonicalCli, realA1Result, 0.9f, "fp_A", profileHash = "p1")
         cache.put(canonicalCli, realA1Result.copy(https = 0.6f), 0.6f, "fp_A", profileHash = "p2")
         assertEquals("совпадающий профиль — приоритет",

@@ -155,6 +155,16 @@ class DiagnosticsActivity : BaseActivity() {
             strategyPicker.setText(lastPackChoice, false)
         }
 
+        // Этап 14 (P5): «Проверить в X2» из генератора — предзаполнение
+        // «своей стратегии» через intent-extra. РУЧНОЙ сценарий не меняется:
+        // сохранённый выбор/аргументы в префах не читаются вслепую и не
+        // перезаписываются — extra имеет приоритет ТОЛЬКО в этом запуске.
+        intent.getStringExtra(EXTRA_PREFILL_CUSTOM_ARGS)?.takeIf { it.isNotBlank() }?.let { cli ->
+            strategyPicker.setText(getString(R.string.diag_custom_strategy_item), false)
+            customLayout.isVisible = true
+            customInput.setText(cli)
+        }
+
         strategyPicker.setOnItemClickListener { _, _, position, _ ->
             if (position >= pickerItems.size - 1) {
                 // «вставить свою стратегию…» — показать скрытое поле
@@ -457,7 +467,12 @@ class DiagnosticsActivity : BaseActivity() {
         }
     }
 
-    private companion object {
+    companion object {
         const val CHOICE_CUSTOM = "custom"
+
+        /** Этап 14 (P5): intent-extra «Проверить в X2» из генератора —
+         *  CLI стратегии для предзаполнения «своей стратегии» (вызывающий
+         *  — [GeneratorActivity]; см. KDoc onCreate). */
+        const val EXTRA_PREFILL_CUSTOM_ARGS = "io.github.romanvht.byedpi.extra.GEN_CHECK_X2"
     }
 }

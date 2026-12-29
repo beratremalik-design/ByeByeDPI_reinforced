@@ -599,4 +599,44 @@
     <string name="gen_error_fmt">Lỗi phiên: %1$s</string>
     <string name="gen_session_busy">Phiên tạo đang chạy rồi — hãy đợi hoàn tất hoặc dừng phiên hiện tại</string>
     <string name="gen_preflight_blocked">Hãy tắt VPN/Proxy trước khi khởi chạy bộ sinh — bộ sinh cần động cơ và cổng rảnh</string>
+    <!-- Этап 14 (P5): cài đặt bộ sinh, thao tác thẻ/top, trợ năng -->
+    <string name="gen_settings_title">Cài đặt bộ sinh</string>
+    <string name="gen_settings_open">Cài đặt</string>
+    <string name="gen_settings_search_title">Tham số tìm kiếm</string>
+    <string name="gen_settings_population">Kích thước quần thể (8..16)</string>
+    <string name="gen_settings_generations">Số thế hệ (5..15)</string>
+    <string name="gen_settings_mutation">Tỷ lệ đột biến (0.1..0.3)</string>
+    <string name="gen_settings_crossover">Tỷ lệ lai ghép (0.1..0.5)</string>
+    <string name="gen_settings_elitism">Ưu tú (1..4)</string>
+    <string name="gen_settings_target">Fitness mục tiêu (0..1)</string>
+    <string name="gen_settings_weights_title">Trọng số fitness</string>
+    <string name="gen_settings_w_https">Trọng số HTTPS (0..2)</string>
+    <string name="gen_settings_w_video">Trọng số video (0..2)</string>
+    <string name="gen_settings_lambda">Hình phạt độ trễ (0..2)</string>
+    <string name="gen_settings_floor">Ngưỡng ổn định tối thiểu (0..1)</string>
+    <string name="gen_settings_cache_title">Bộ nhớ đệm đánh giá</string>
+    <string name="gen_settings_cache_ttl">Thời gian lưu bản ghi, ngày (0..365)</string>
+    <string name="gen_settings_cache_min_fitness">Ngưỡng tin cậy fitness (0..1)</string>
+    <string name="gen_settings_cache_clear">Xóa bộ nhớ đệm</string>
+    <string name="gen_settings_cache_clear_message">Xóa tất cả đánh giá? Bộ sinh sẽ đánh giá lại chiến lược trong phiên tiếp theo.</string>
+    <string name="gen_settings_cache_clear_positive">Xóa</string>
+    <string name="gen_cache_cleared">Đã xóa bộ nhớ đệm (bản ghi: %1$d)</string>
+    <string name="gen_cache_clear_failed">Không thể xóa bộ nhớ đệm — vui lòng thử lại</string>
+    <string name="gen_settings_presets_title">Cấu hình sẵn</string>
+    <string name="gen_preset_fast">Nhanh</string>
+    <string name="gen_preset_standard">Tiêu chuẩn</string>
+    <string name="gen_preset_thorough">Kỹ lưỡng</string>
+    <string name="gen_preset_applied">Đã áp dụng cấu hình “%1$s”</string>
+    <string name="gen_settings_reset">Đặt lại mặc định</string>
+    <string name="gen_settings_reset_done">Đã đặt lại cài đặt về mặc định</string>
+    <string name="gen_settings_concurrency">Chạy X2 song song</string>
+    <string name="gen_settings_concurrency_desc">Chưa được hỗ trợ: phiên gốc chỉ phục vụ một máy khách (giá trị cố định = 1).</string>
+    <string name="gen_settings_invalid">Giá trị ngoài giới hạn — thay đổi bị từ chối</string>
+    <string name="gen_copy_cli">Sao chép CLI</string>
+    <string name="gen_cli_copied">Đã sao chép CLI vào bộ nhớ tạm</string>
+    <string name="gen_check_x2">Kiểm tra bằng X2</string>
+    <string name="gen_progress_generations_cd">Tiến trình các thế hệ</string>
+    <string name="gen_progress_https_cd">Tỷ lệ kiểm tra HTTPS thành công của chiến lược tốt nhất</string>
+    <string name="gen_progress_video_cd">Tỷ lệ khởi chạy video thành công của chiến lược tốt nhất</string>
+    <string name="gen_best_command_cd">Lệnh của chiến lược tốt nhất. Chạm để mở rộng hoặc thu gọn.</string>
 </resources>

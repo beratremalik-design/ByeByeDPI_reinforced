@@ -3,6 +3,7 @@ package io.github.romanvht.byedpi.activities
 import android.content.Context
 import android.os.BatteryManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
@@ -60,7 +61,13 @@ class GeneratorActivity : BaseActivity() {
     private val topAdapter = GeneratorTopAdapter(
         onPin = { viewModel.pin(it) },
         onDiscard = { viewModel.discard(it) },
+        onCopy = { cli -> copyCli(cli) },
+        onCheckX2 = { cli -> checkInX2(cli) },
     )
+
+    /** Этап 14 (P5): развернутость CLI карточки (клик по genBestCommand —
+     *  toggle; render применяет актуальное состояние). */
+    private var bestCommandExpanded = false
 
     /** ViewModel — фабрика с Android-зависимостями экрана (инъекции
      *  GeneratorViewModel; состояние — синглтон [GeneratorSessionState],
@@ -102,6 +109,20 @@ class GeneratorActivity : BaseActivity() {
         binding.genTopRecycler.adapter = topAdapter
         binding.genStartStop.setOnClickListener {
             if (viewModel.isRunning) viewModel.stop() else requestStartWithBudgetCheck()
+        }
+        // Этап 14 (P5): настройки генератора — отдельный экран (PreferenceFragment).
+        binding.genOpenSettings.setOnClickListener {
+            startActivity(android.content.Intent(this, GeneratorSettingsActivity::class.java))
+        }
+        // Этап 14 (P5): действия карточки лучшей стратегии — копирование CLI
+        // (ClipboardManager) и проверка в ручной диагностике (DiagnosticsActivity
+        // с предзаполнением своей стратегии; сохранённый выбор не перезаписывается).
+        binding.genBestCopy.setOnClickListener { copyCli(binding.genBestCommand.text?.toString()) }
+        binding.genBestCheckX2.setOnClickListener { checkInX2(binding.genBestCommand.text?.toString()) }
+        // Раскрытие CLI: клик по команде — toggle 6 строк / весь текст.
+        binding.genBestCommand.setOnClickListener {
+            bestCommandExpanded = !bestCommandExpanded
+            applyBestCommandExpanded()
         }
         onBackPressedDispatcher.addCallback(this, exitGuard)
 
@@ -293,6 +314,7 @@ class GeneratorActivity : BaseActivity() {
                 getString(R.string.gen_no_best)
             }
             genBestCommand.text = state.bestCli ?: getString(R.string.gen_no_best_cli)
+            applyBestCommandExpanded()
 
             val metricsVisible = state.bestHttps != null || state.bestVideo != null
             genBestMetricsLayout.isVisible = metricsVisible
@@ -317,6 +339,43 @@ class GeneratorActivity : BaseActivity() {
 
     private fun fmt2(value: Float): String =
         String.format(Locale.US, "%.2f", value)
+
+    // ------------------------------------------------ этап 14 (P5): действия
+
+    /** CLI, пригодный для действий (не заглушка «нет стратегии»). */
+    private fun actionableCli(text: String?): String? =
+        text?.takeIf { it.isNotBlank() && it != getString(R.string.gen_no_best_cli) }
+
+    /** «Копировать CLI»: ClipboardManager + тост-подтверждение. */
+    private fun copyCli(text: String?) {
+        val cli = actionableCli(text) ?: return
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            ?: return
+        clipboard.setPrimaryClip(
+            android.content.ClipData.newPlainText(getString(R.string.gen_best_title), cli),
+        )
+        Toast.makeText(this, R.string.gen_cli_copied, Toast.LENGTH_SHORT).show()
+    }
+
+    /** «Проверить в X2»: ручная диагностика с предзаполнением своей
+     *  стратегии (intent-extra; сохранённый выбор не перезаписывается). */
+    private fun checkInX2(text: String?) {
+        val cli = actionableCli(text) ?: return
+        val intent = android.content.Intent(this, DiagnosticsActivity::class.java)
+            .putExtra(DiagnosticsActivity.EXTRA_PREFILL_CUSTOM_ARGS, cli)
+        startActivity(intent)
+    }
+
+    /** Раскрытие CLI карточки: 6 строк (свернуто) / весь текст. */
+    private fun applyBestCommandExpanded() {
+        if (bestCommandExpanded) {
+            binding.genBestCommand.maxLines = Int.MAX_VALUE
+            binding.genBestCommand.ellipsize = null
+        } else {
+            binding.genBestCommand.maxLines = 6
+            binding.genBestCommand.ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+    }
 
     // ------------------------------------------------------- инъекции
 
