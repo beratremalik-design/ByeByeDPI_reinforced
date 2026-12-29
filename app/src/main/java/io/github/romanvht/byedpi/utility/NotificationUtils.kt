@@ -32,7 +32,8 @@ const val AUTOPILOT_NOTIFICATION_ID = 5
  */
 fun showAutopilotProposal(context: Context, display: String, command: String) {
     registerNotificationChannel(context, AUTOPILOT_CHANNEL, R.string.autopilot_channel)
-    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        ?: return
 
     val applyIntent = Intent(context, AutopilotReceiver::class.java)
         .setAction(AutopilotReceiver.ACTION_APPLY)

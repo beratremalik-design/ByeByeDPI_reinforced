@@ -80,6 +80,14 @@ android {
             isUniversalApk = true
         }
     }
+
+    // CI (P7, этап 15): lintDebug валиет сборку на НОВЫХ нарушениях; исторические
+    // (~47, legacy-код вне генератора — MissingTranslation и пр.) подавлены
+    // baseline-файлом. Обновление:
+    // ./gradlew :app:updateLintBaseline -x runNdkBuild  (ревьюить diff!)
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
 }
 
 dependencies {

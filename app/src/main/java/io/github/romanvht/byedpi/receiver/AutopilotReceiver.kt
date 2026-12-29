@@ -25,7 +25,7 @@ class AutopilotReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        context.getSystemService(NotificationManager::class.java)
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
             ?.cancel(AUTOPILOT_NOTIFICATION_ID)
 
         when (intent.action) {

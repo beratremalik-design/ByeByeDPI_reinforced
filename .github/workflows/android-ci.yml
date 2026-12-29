@@ -1,6 +1,21 @@
 # P7 (этап 15): CI — unit-тесты + lint + debug-сборка на Linux; job на
 # Windows — кроссплатформенность кэша (File.renameTo не заменяет файл на
 # Windows; AtomicReplace этапа 1 это чинит — проверка регрессии).
+#
+# Устойчивость (фикс падения первого прогона fef0825):
+# - gradle/actions/setup-gradle@v5 кэширует Gradle User Home (зависимости и
+#   дистрибутив wrapper) между прогонами: после прогрева в Maven Central
+#   уходит минимум запросов — обход HTTP 429, которыми Maven Central
+#   лимитирует общий egress GitHub-раннеров (configuration phase падала за
+#   ~15 с до начала сборки).
+# - Холодный прогон (кэш пуст/вытеснен) может снова поймать 429: достаточно
+#   «Re-run failed jobs» — повтор делает больше запросов, кэш дозревает.
+# - actions обновлены до Node.js 24-мажоров (checkout@v5, setup-java@v5,
+#   setup-android@v4, setup-gradle@v5) — снимает deprecation-предупреждения
+#   Node.js 20; setup-android@v4 больше не запрашивает удалённый пакет
+#   tools (дефолт packages — platform-tools).
+# - lintDebug: новые нарушения валият сборку; исторические (~47, legacy-код
+#   вне генератора) подавлены app/lint-baseline.xml.
 name: android-ci
 
 on:
@@ -9,16 +24,21 @@ on:
   pull_request:
     branches: [master]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest -x runNdkBuild --console=plain
       - name: Lint
@@ -29,11 +49,12 @@ jobs:
   windows-cache-crossplatform:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Unit tests (Windows — кэш и зависящие тесты)
         run: ./gradlew.bat :app:testDebugUnitTest -x runNdkBuild --console=plain

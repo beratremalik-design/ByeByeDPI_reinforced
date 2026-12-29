@@ -504,7 +504,7 @@ object TrafficMonitor {
                 )
                 .setAutoCancel(true)
                 .build()
-            context.getSystemService(NotificationManager::class.java)
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
                 ?.notify(SUMMARY_NOTIFICATION_ID, notification)
             lastSummaryKbps = medianKbps
             batchesDone++
