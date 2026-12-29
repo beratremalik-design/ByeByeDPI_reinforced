@@ -165,6 +165,13 @@
             android:foregroundServiceType="dataSync"
             android:exported="false" />
 
+        <!-- K5a (этап 7): foreground-сервис сессии генерации — сессия
+             переживает уход с экрана/пересоздание Activity/Doze -->
+        <service
+            android:name=".services.GeneratorService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
         <service
             android:name=".services.QuickTileService"
             android:icon="@drawable/ic_notification"

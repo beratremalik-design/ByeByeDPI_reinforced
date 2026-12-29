@@ -30,7 +30,6 @@ import io.github.romanvht.byedpi.data.START_ACTION
 import io.github.romanvht.byedpi.utility.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -95,11 +94,32 @@ internal class NativeEngine(
     private var forceStopping = false
     private var startSent = false
     private var serviceStarted = initialPid > 0
+
+    /**
+     * Foreground-сервис запущен ИМЕННО этим экземпляром
+     * (startForegroundService в [connect], K1b): только такой сервис
+     * гасится в stop()/abort() не-владельца/владельца. При присоединении
+     * к существующему движку (initialPid > 0) сервис запущен кем-то
+     * другим — его останавливать нельзя.
+     */
+    private var serviceLaunchedHere = false
     private var pid = initialPid
     private var processStartTime = if (initialPid > 0) readProcessStartTime() else null
     private var processStopped = false
     private var state = EngineProtocol.STATE_IDLE
     private var failure: String? = null
+
+    /**
+     * Владение сессией (K1b, этап 3): true ТОЛЬКО после успешного
+     * HELLO_ACK, полученного ИМЕННО этим экземпляром с валидным PID
+     * чужого процесса. Не-владелец (bind отклонён сервисом — занят
+     * пользовательским движком/другим X2, или HELLO не дошёл) при
+     * stop()/abort() НЕ ищет PID чужого `:native`-процесса, НЕ шлёт STOP
+     * и НЕ убивает процесс — только отвязывает binding (раньше это
+     * убивало пользовательский VPN/Proxy).
+     */
+    private var ownsSession = false
+
     internal val processId: Int get() = pid
     val needsConfiguration: Boolean get() = state == EngineProtocol.STATE_IDLE && !startSent
     var onStopping: (() -> Unit)? = null
@@ -123,6 +143,9 @@ internal class NativeEngine(
                 }
                 pid = remotePid
                 if (processStartTime == null) processStartTime = readProcessStartTime()
+                // K1b: валидный HELLO_ACK получен ЭТИМ экземпляром — признание
+                // владения сессией (см. KDoc [ownsSession]).
+                ownsSession = true
                 state = message.data.getInt(EngineProtocol.STATE)
                 hello.complete(Unit)
                 if (state != EngineProtocol.STATE_IDLE) configured.complete(Unit)
@@ -145,8 +168,21 @@ internal class NativeEngine(
                 if (!closing) onStopping?.invoke()
             }
             EngineProtocol.FAILED -> {
-                failure = message.data.getString(EngineProtocol.ERROR) ?: "Native engine stopped"
-                started.completeExceptionally(IllegalStateException(failure))
+                val failed = message.data.getString(EngineProtocol.ERROR) ?: "Native engine stopped"
+                failure = failed
+                // K1b (этап 3): FAILED может прийти ДО завершения hello
+                // (например, «engine busy» — явный отказ второму клиенту);
+                // завершаем ВСЕ стартовые deferred типизированным исключением,
+                // чтобы connect()/start() падали быстро, а не ждали таймаут.
+                // Занятость — отдельный тип (НЕ CancellationException, этап 4).
+                val error: Exception = if (failed == EngineProtocol.MSG_ENGINE_BUSY) {
+                    EngineBusyException(failed)
+                } else {
+                    IllegalStateException(failed)
+                }
+                hello.completeExceptionally(error)
+                configured.completeExceptionally(error)
+                started.completeExceptionally(error)
             }
         }
         true
@@ -184,6 +220,7 @@ internal class NativeEngine(
                 ContextCompat.startForegroundService(application,
                     Intent(application, serviceClass(mode)).setAction(START_ACTION))
                 serviceStarted = true
+                serviceLaunchedHere = true
             }
             bound = application.bindService(
                 Intent(application, serviceClass(mode)).setAction(
@@ -194,7 +231,13 @@ internal class NativeEngine(
             if (!foreground) serviceStarted = bound
             check(bound) { "Could not bind native engine" }
         }
-        withTimeout(10_000) { hello.await() }
+        // K3 (этап 4): таймаут старта — ТИПИЗИРОВАННОЕ исключение
+        // ([EngineStartTimeoutException]), а не TimeoutCancellationException:
+        // раньше сессия генератора принимала его за отмену пользователя.
+        // Внешняя отмена корутины по-прежнему пробрасывается
+        // CancellationException (withTimeoutOrNull её не глотает).
+        withTimeoutOrNull(10_000) { hello.await() }
+            ?: throw EngineStartTimeoutException("Native engine startup timed out")
         check(!closing && !exited.isCompleted) { "Native engine stopped during startup" }
     }
 
@@ -222,7 +265,10 @@ internal class NativeEngine(
     }
 
     suspend fun awaitStarted() {
-        withTimeout(15_000) { started.await() }
+        // K3 (этап 4): таймаут STARTED — типизированный
+        // [EngineStartTimeoutException], не CancellationException.
+        withTimeoutOrNull(15_000) { started.await() }
+            ?: throw EngineStartTimeoutException("Native engine startup timed out")
         check(!closing && !exited.isCompleted) { failure ?: "Native engine stopped during startup" }
     }
 
@@ -242,16 +288,35 @@ internal class NativeEngine(
 
     suspend fun stop() {
         closing = true
-        if (!processStopped) {
+        if (ownsSession && !processStopped) {
             findPid()
             sendStop()
             if (withTimeoutOrNull(2_000) { awaitStopped(); true } == null) {
                 Log.w(TAG, "Native engine did not stop in time, killing process $pid")
                 abort()
             }
+            // K3: очистка после abort — не отменять вызывающего при
+            // таймауте (раньше withTimeout бросал TimeoutCancellationException
+            // и отменял scope вызывающего, например ServiceManager).
+            if (withTimeoutOrNull(5_000) { awaitStopped() } == null) {
+                Log.w(TAG, "Native engine process still alive after abort (pid $pid)")
+            }
+            if (foreground && serviceStarted) {
+                application.stopService(Intent(application, serviceClass(mode)))
+            }
+        } else if (!processStopped) {
+            // K1b (этап 3): экземпляр НЕ владеет сессией (валидный HELLO_ACK
+            // этого экземпляра не получен — сервис занят пользовательским
+            // движком VPN/Proxy, другим X2 или HELLO не дошёл). Процесс
+            // `:native` может принадлежать пользователю: НЕ искать PID, НЕ
+            // слать STOP и НЕ убивать. Сервис гасим, только если он запущен
+            // ЭТИМ экземпляром; иначе — только отвязать binding (чужой
+            // живой движок должен продолжить работу).
+            Log.i(TAG, "stop() without session ownership — unbind only, engine untouched")
+            if (foreground && serviceLaunchedHere) {
+                application.stopService(Intent(application, serviceClass(mode)))
+            }
         }
-        withTimeout(5_000) { awaitStopped() }
-        if (foreground && serviceStarted) application.stopService(Intent(application, serviceClass(mode)))
         unbind()
     }
 
@@ -274,6 +339,19 @@ internal class NativeEngine(
         closing = true
         forceStopping = true
         if (processStopped) return
+        if (!ownsSession) {
+            // K1b (этап 3): не владеем сессией — убийство чужого процесса
+            // `:native` (пользовательский VPN/Proxy, другой X2) ЗАПРЕЩЕНО.
+            // Гасим только СВОЙ незавязанный foreground-сервис
+            // ([serviceLaunchedHere]); иначе — только отвязка binding.
+            Log.i(TAG, "abort() without session ownership — unbind only, engine untouched")
+            if (foreground && serviceLaunchedHere && pid <= 0) {
+                cancelUnconnectedStart()
+            } else {
+                unbind()
+            }
+            return
+        }
         findPid()
         if (!foreground) unbind()
         if (pid <= 0 && serviceStarted) {

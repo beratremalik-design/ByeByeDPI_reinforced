@@ -29,4 +29,13 @@ internal object EngineProtocol {
     const val PID = "pid"
     const val STATE = "state"
     const val ERROR = "error"
+
+    /**
+     * Текст ошибки занятости для FAILED-ответа (K1b, этап 3): второй
+     * одновременный HELLO/START получает явный отказ «engine busy» вместо
+     * молчаливого перевешивания/игнорирования. [NativeEngine] распознаёт
+     * это значение и завершает hello/started типизированным
+     * [EngineBusyException] (быстрый отказ до таймаута).
+     */
+    const val MSG_ENGINE_BUSY = "engine busy"
 }

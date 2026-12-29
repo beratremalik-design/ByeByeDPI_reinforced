@@ -11,6 +11,9 @@ import io.github.romanvht.byedpi.generator.orchestrator.runGenerationSession
 import io.github.romanvht.byedpi.generator.search.SearchConfig
 import io.github.romanvht.byedpi.generator.search.TerminationReason
 import io.github.romanvht.byedpi.generator.search.X2RunOutcome
+import io.github.romanvht.byedpi.generator.session.CheckpointIndividual as SessionCheckpointIndividual
+import io.github.romanvht.byedpi.generator.session.SessionCheckpoint
+import io.github.romanvht.byedpi.generator.session.SessionCheckpoints
 import io.github.romanvht.byedpi.generator.search.X2Runner
 import io.github.romanvht.byedpi.generator.x2.FitnessCalculator
 import io.github.romanvht.byedpi.generator.x2.X2Result
@@ -54,6 +57,11 @@ import java.util.concurrent.atomic.AtomicInteger
  * (решение S5): 0.45·proto + 0.45·fake-ttl-rand + 0.1·pool-random.
  */
 class GeneratorOrchestratorTest {
+
+    private companion object {
+        /** Реальный (не пустой) хэш профиля тестирования для тестов. */
+        const val TEST_PROFILE_HASH = "test-profile-hash"
+    }
 
     @get:Rule
     val tmp = TemporaryFolder()
@@ -128,6 +136,7 @@ class GeneratorOrchestratorTest {
         fingerprint: String = "test-fingerprint",
         cache: StrategyCache? = null,
         ownList: List<String> = emptyList(),
+        profileHash: String = TEST_PROFILE_HASH,
     ) = SessionInputs(
         space = TestSupport.space,
         engine = TestSupport.engine,
@@ -138,6 +147,7 @@ class GeneratorOrchestratorTest {
         packCommands = TestSupport.packS22.map { it.second },
         ownListCommands = ownList,
         log = { },
+        profileHash = profileHash,
     )
 
     /** Сиды по умолчанию — пак S №1..№22 (критерий №1 — посев из пака). */
@@ -154,7 +164,8 @@ class GeneratorOrchestratorTest {
         val mock = MockX2(::mockFitness)
         val outcome = runGenerationSession(
             inputs(mock), GenerationParams(), randomSeed = 42L,
-        ) { events.add(it) }
+            onEvent = { events.add(it) },
+        )
 
         assertTrue("сессия должна завершиться Completed", outcome is GenerationOutcome.Completed)
         val result = (outcome as GenerationOutcome.Completed).result
@@ -270,11 +281,12 @@ class GeneratorOrchestratorTest {
             val job = launch {
                 outcome = runGenerationSession(
                     inputs(mock), GenerationParams(), randomSeed = 42L,
-                ) { ev ->
-                    if (ev is GenerationEvent.GenerationCompleted && ev.generation == 0) {
-                        gen0Done.complete(Unit)
-                    }
-                }
+                    onEvent = { ev ->
+                        if (ev is GenerationEvent.GenerationCompleted && ev.generation == 0) {
+                            gen0Done.complete(Unit)
+                        }
+                    },
+                )
             }
             gen0Done.await()
 
@@ -303,7 +315,8 @@ class GeneratorOrchestratorTest {
         val job = launch {
             outcome = runGenerationSession(
                 inputs(mock), GenerationParams(), randomSeed = 42L,
-            ) { }
+                onEvent = { },
+            )
         }
         // Ждём первого X2-вызова, отменяем прямо во время прогонов.
         val started = withTimeoutOrNull(5_000) { mock.onFirstCall.await() }
@@ -327,11 +340,11 @@ class GeneratorOrchestratorTest {
         val ins = inputs(slow)
         val gen0Done = CompletableDeferred<Unit>()
         val job1 = launch {
-            runGenerationSession(ins, GenerationParams(), randomSeed = 42L) { ev ->
+            runGenerationSession(ins, GenerationParams(), randomSeed = 42L, onEvent = { ev ->
                 if (ev is GenerationEvent.GenerationCompleted && ev.generation == 0) {
                     gen0Done.complete(Unit)
                 }
-            }
+            })
         }
         gen0Done.await()
         job1.cancel()
@@ -349,7 +362,8 @@ class GeneratorOrchestratorTest {
         )
         val outcome = runGenerationSession(
             ins2, GenerationParams(), randomSeed = 7L,
-        ) { events.add(it) }
+            onEvent = { events.add(it) },
+        )
         assertTrue(outcome is GenerationOutcome.Completed)
         assertTrue(events.first() is GenerationEvent.Started)
         assertTrue(events.last() is GenerationEvent.Completed)
@@ -400,7 +414,8 @@ class GeneratorOrchestratorTest {
             inputs(mock),
             GenerationParams(generations = SearchConfig.GEN_MIN - 1),
             randomSeed = 42L,
-        ) { events.add(it) }
+            onEvent = { events.add(it) },
+        )
 
         assertTrue(outcome is GenerationOutcome.Error)
         assertTrue(
@@ -416,35 +431,91 @@ class GeneratorOrchestratorTest {
     // --------------------------------------------------------------- 7
 
     @Test
-    fun `buildSeeds - пак S потом OwnList потом кэш невалидные пропускаются`() = runBlocking {
+    fun `buildSeeds - чередование пака OwnList кэша дедуп невалидные пропускаются`() = runBlocking {
         val cache = tempCache()
         val legacy = TestSupport.legacy30
-        // Кэш: одна валидная история (legacy №1).
-        cache.put(
-            cli = legacy[0].second,
-            result = X2Result(0.5f, null, null, 0L, null, null, null, "seed"),
-            fitness = 0.5f,
-            networkFingerprint = "fp",
-        )
-        val own = listOf(
-            legacy[2].second,                    // валидная пользовательская
-            "это точно не стратегия ##!!",       // битая — пропуск
-            legacy[14].second,                   // B5 — строка с {sni}: сидируется
-        )
-        val seeds = buildSeeds(inputs(MockX2(::mockFitness), cache = cache, ownList = own))
-
-        // 22 пака + 2 валидные OwnList + 1 кэш (битая пропущена).
-        assertEquals(22 + 2 + 1, seeds.size)
-        // Порядок: пак S №1..№22 первыми (канонический CLI совпадает).
+        // Строки legacy, НЕ пересекающиеся с паком S по каноническому CLI
+        // (паки частично совпадают — выбираем динамически).
         val packCanonical = packClis().mapNotNull { TestSupport.space.fromCli(it) }
             .map { TestSupport.space.toCli(it) }
+        fun nonPackLegacy(index: Int): String {
+            val cli = legacy[index].second
+            val canonical = TestSupport.space.toCli(TestSupport.space.fromCli(cli)!!)
+            assertTrue("подготовка теста: legacy[$index] не должна совпадать с паком S", canonical !in packCanonical)
+            return cli
+        }
+        val cacheTrustedCli = nonPackLegacy(10)   // доверенная запись
+        val cacheWeakCli = nonPackLegacy(20)      // слабая запись (не сид)
+        val ownFirstCli = nonPackLegacy(2)
+        val ownSniCli = nonPackLegacy(14)         // B5 — строка с {sni}
+        // Кэш: ДВЕ записи — доверенная (0.5, та же сеть) и слабая (0.1 —
+        // в сиды не попадает, P2).
+        cache.put(
+            cli = cacheTrustedCli,
+            result = X2Result(0.5f, null, null, 0L, null, null, null, "seed"),
+            fitness = 0.5f,
+            networkFingerprint = "test-fingerprint",
+            profileHash = TEST_PROFILE_HASH,
+        )
+        cache.put(
+            cli = cacheWeakCli,
+            result = X2Result(0.1f, null, null, 0L, null, null, null, "weak"),
+            fitness = 0.1f,
+            networkFingerprint = "test-fingerprint",
+            profileHash = TEST_PROFILE_HASH,
+        )
+        val own = listOf(
+            ownFirstCli,                         // валидная пользовательская
+            "это точно не стратегия ##!!",       // битая — пропуск
+            ownSniCli,                           // строка с {sni}: сидируется
+        )
+        val seeds = buildSeeds(
+            inputs(MockX2(::mockFitness), cache = cache, ownList = own),
+        )
+
         val seedsCanonical = seeds.map { TestSupport.space.toCli(it) }
-        assertEquals(packCanonical, seedsCanonical.subList(0, 22))
-        // OwnList-строки после пака, в порядке списка (включая {sni}).
-        val tail = seedsCanonical.subList(22, seeds.size)
-        assertTrue(tail.contains(TestSupport.space.toCli(TestSupport.space.fromCli(legacy[2].second)!!)))
-        assertTrue(tail.contains(TestSupport.space.toCli(TestSupport.space.fromCli(legacy[14].second)!!)))
-        assertTrue(tail.contains(TestSupport.space.toCli(TestSupport.space.fromCli(legacy[0].second)!!)))
+
+        // ЧЕРЕДОВАНИЕ round-robin [пак → OwnList → кэш] (P2): одна итерация
+        // берёт по одному из каждого непустого источника. Источники: пак 22,
+        // OwnList 2, доверенный кэш 1 → [пак0, own0, кэш0, пак1, own1, пак2…].
+        assertEquals(22 + 2 + 1, seedsCanonical.size)
+        assertEquals("первый сид — пак №1", packCanonical[0], seedsCanonical[0])
+        assertEquals("второй сид — OwnList №1 (чередование)",
+            TestSupport.space.toCli(TestSupport.space.fromCli(ownFirstCli)!!),
+            seedsCanonical[1])
+        assertEquals("третий сид — доверенный кэш-сид (round-robin)",
+            TestSupport.space.toCli(TestSupport.space.fromCli(cacheTrustedCli)!!),
+            seedsCanonical[2])
+        assertEquals("четвёртый сид — пак №2", packCanonical[1], seedsCanonical[3])
+        assertEquals("пятый сид — OwnList №2 ({sni} сидируется)",
+            TestSupport.space.toCli(TestSupport.space.fromCli(ownSniCli)!!),
+            seedsCanonical[4])
+        // Все 22 пака в сидах.
+        assertTrue(seedsCanonical.containsAll(packCanonical))
+        // Слабая запись кэша (0.1 ≤ порога) в сиды НЕ включена (P2).
+        assertFalse(
+            "слабая запись кэша — не доверенный сид",
+            seedsCanonical.contains(TestSupport.space.toCli(TestSupport.space.fromCli(cacheWeakCli)!!)),
+        )
+    }
+
+    @Test
+    fun `buildSeeds - чужой fingerprint или слабая запись кэша не доверенный сид`() = runBlocking {
+        val cache = tempCache()
+        val legacy = TestSupport.legacy30
+        // Чужая сеть + чужой профиль + слабый fitness — все три не сидируются.
+        cache.put(legacy[4].second, X2Result(0.9f, null, null, 0L, null, null, null, "a"),
+            0.9f, networkFingerprint = "other-network", profileHash = TEST_PROFILE_HASH)
+        cache.put(legacy[6].second, X2Result(0.9f, null, null, 0L, null, null, null, "b"),
+            0.9f, networkFingerprint = "test-fingerprint", profileHash = "other-profile")
+        cache.put(legacy[8].second, X2Result(0.2f, null, null, 0L, null, null, null, "c"),
+            0.2f, networkFingerprint = "test-fingerprint", profileHash = TEST_PROFILE_HASH)
+        val seedsCanonical = buildSeeds(inputs(MockX2(::mockFitness), cache = cache))
+            .map { TestSupport.space.toCli(it) }
+        val packCanonical = packClis().mapNotNull { TestSupport.space.fromCli(it) }
+            .map { TestSupport.space.toCli(it) }
+        // Только пак S (22): ни одна недоверенная запись кэша не сидируется.
+        assertEquals(packCanonical, seedsCanonical)
     }
 
     // --------------------------------------------------------------- 8
@@ -464,7 +535,8 @@ class GeneratorOrchestratorTest {
             inputs(mock, fingerprint = "fp-new", cache = cache),
             GenerationParams(populationSize = 8, generations = 5),
             randomSeed = 42L,
-        ) { events.add(it) }
+            onEvent = { events.add(it) },
+        )
         assertTrue(outcome is GenerationOutcome.Completed)
         val started = events.first() as GenerationEvent.Started
         assertEquals("cacheEntries в Started — до инвалидации", 2, started.cacheEntries)
@@ -485,7 +557,8 @@ class GeneratorOrchestratorTest {
                 inputs(mock),
                 GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
                 randomSeed = 11L,
-            ) { events.add(it) }
+                onEvent = { events.add(it) },
+            )
 
             assertTrue(outcome is GenerationOutcome.Completed)
             val result = (outcome as GenerationOutcome.Completed).result
@@ -503,21 +576,319 @@ class GeneratorOrchestratorTest {
     // --------------------------------------------------------------- 10
 
     @Test
-    fun `крах фасада X2 - fitness нулевой и поиск продолжается`() = runBlocking {
+    fun `крах фасада X2 - fitness 0 ошибки классифицированы порог останавливает`() = runBlocking {
+        // P4 (этап 12): системный крах фасада — все прогоны fitness 0.0 со
+        // статусом ENGINE_ERROR; при 100 % ошибок поколения поиск
+        // останавливается с Error и накопленным (частичным) результатом —
+        // не «успешный нулевой Completed».
         val mock = MockX2({ 0.9f }, throwException = true)
         val events = mutableListOf<GenerationEvent>()
         val outcome = runGenerationSession(
             inputs(mock),
             GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
             randomSeed = 3L,
-        ) { events.add(it) }
+            onEvent = { events.add(it) },
+        )
 
-        assertTrue("исключение фасада не роняет сессию", outcome is GenerationOutcome.Completed)
-        val result = (outcome as GenerationOutcome.Completed).result
-        assertEquals("все стратегии с fitness 0.0", 0.0f, result.best!!.fitness, 1e-6f)
-        assertEquals(TerminationReason.GENERATIONS_DONE, result.reason)
+        assertTrue("массовый крах → Error (не Completed-нули)",
+            outcome is GenerationOutcome.Error)
+        val error = outcome as GenerationOutcome.Error
+        assertNotNull("partialResult с накопленным топом", error.partialResult)
+        assertTrue(error.partialResult!!.top.isNotEmpty())
+        assertTrue("сообщение содержит диагностику ошибок",
+            error.message.contains("ошибок X2"))
         assertTrue(mock.calls.get() >= 8)
-        assertTrue(events.none { it is GenerationEvent.Error })
+        assertTrue("событие Error доставлено", events.any { it is GenerationEvent.Error })
+        assertTrue(events.none { it is GenerationEvent.Cancelled })
         assertEquals(0, mock.inFlight.get())
+    }
+
+    @Test
+    fun `смена сети в ходе сессии - NETWORK_CHANGED с частичным топом`() = runBlocking {
+        // P2 (этап 15): отпечаток сменился после поколения 0 — сессия
+        // останавливается, накопленный топ сохраняется, Error с partialResult.
+        val mock = MockX2(::mockFitness, delayMs = 5)
+        val gen0Done = CompletableDeferred<Unit>()
+        var switched = false
+        val inputs = SessionInputs(
+            space = TestSupport.space,
+            engine = TestSupport.engine,
+            cache = null,
+            runner = mock,
+            fitnessConfig = FitnessCalculator.FitnessConfig(),
+            networkFingerprint = "fp-session",
+            packCommands = packClis(),
+            ownListCommands = emptyList(),
+            log = { },
+            fingerprintProvider = {
+                // После первого события GenerationCompleted сеть «сменилась».
+                if (!switched) {
+                    if (gen0Done.isCompleted) switched = true
+                    "fp-session"
+                } else {
+                    "fp-other-network"
+                }
+            },
+        )
+        val events = mutableListOf<GenerationEvent>()
+        val outcome = runGenerationSession(
+            inputs,
+            GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            randomSeed = 42L,
+            onEvent = { ev ->
+                if (ev is GenerationEvent.GenerationCompleted && ev.generation == 0) {
+                    gen0Done.complete(Unit)
+                }
+                events.add(ev)
+            },
+        )
+        assertTrue("смена сети → Error с частичным результатом",
+            outcome is GenerationOutcome.Error)
+        val error = outcome as GenerationOutcome.Error
+        assertNotNull(error.partialResult)
+        assertTrue("накопленный топ сохранён", error.partialResult!!.top.isNotEmpty())
+        assertTrue("сообщение о смене сети",
+            error.message.contains("Сеть изменилась"))
+        assertTrue(events.none { it is GenerationEvent.Cancelled })
+        assertEquals(0, mock.inFlight.get())
+    }
+
+    @Test
+    fun `прогресс - события Progress обновляют счётчики до терминала`() = runBlocking {
+        val mock = MockX2(::mockFitness, delayMs = 5)
+        val events = mutableListOf<GenerationEvent>()
+        runGenerationSession(
+            inputs(mock),
+            GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            randomSeed = 42L,
+            onEvent = { events.add(it) },
+        )
+        val progresses = events.filterIsInstance<GenerationEvent.Progress>()
+        assertTrue("есть события Progress внутри поколений", progresses.isNotEmpty())
+        // Оценено всего монотонно растёт; последнее ≤ populationSize*(gen+1).
+        val totals = progresses.map { it.evaluatedTotal }
+        assertEquals("монотонный рост оценок", totals, totals.sorted())
+        assertTrue(totals.last() >= 8)
+        // Порядок контракта: Started первым, терминал последним.
+        assertTrue(events.first() is GenerationEvent.Started)
+        assertTrue(events.last() is GenerationEvent.Completed)
+    }
+
+    // ------------------------------------------------------ 11 (K3/K4, этап 4)
+
+    @Test
+    fun `скан-бюджет - Error с partialResult а не Cancelled`() = runBlocking {
+        // K3/K4: отказ скан-бюджета (ScanBudgetStoppedException от фасада)
+        // — НЕ отмена пользователя: сессия завершается Error с накопленным
+        // (partial) результатом, UI получает сохранённый топ.
+        val evaluated = AtomicInteger()
+        val runner = X2Runner { cli ->
+            if (evaluated.incrementAndGet() > 3) {
+                throw io.github.romanvht.byedpi.utility.ScanBudgetStoppedException(
+                    "scan budget: остановлен пользователем или истёк таймаут",
+                )
+            }
+            X2RunOutcome(
+                result = X2Result(
+                    https = 0.5f, videoStart = null, dnsMedianMs = null,
+                    latencyMs = 0L, pass1 = null, pass2 = null,
+                    stability = null, rawLog = "mock: $cli",
+                ),
+            )
+        }
+        val events = mutableListOf<GenerationEvent>()
+        val outcome = runGenerationSession(
+            inputs(runner),
+            GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            randomSeed = 42L,
+            onEvent = { events.add(it) },
+        )
+
+        assertTrue("скан-бюджет даёт Error, а не Cancelled", outcome is GenerationOutcome.Error)
+        assertFalse(outcome.cancelled)
+        val partial = (outcome as GenerationOutcome.Error).partialResult
+        assertNotNull("partialResult передан (накопленный результат)", partial)
+        assertTrue("накопленный топ не пуст", partial!!.top.isNotEmpty())
+        assertEquals(0.5f, partial.best!!.fitness, 1e-6f)
+
+        val errorEvent = events.filterIsInstance<GenerationEvent.Error>().single()
+        assertNotNull("событие Error несёт partialResult", errorEvent.partialResult)
+        assertTrue("сообщение пользователю о лимите соединений",
+            errorEvent.message.contains("лимит"))
+        assertTrue(events.none { it is GenerationEvent.Cancelled })
+    }
+
+    // --------------------------------------------- чекпоинты (K5b, этап 8)
+
+    /** Фейк-хранилище чекпоинтов (сохранения/удаления со счётчиками). */
+    private class FakeCheckpoints : SessionCheckpoints {
+        val saves = mutableListOf<SessionCheckpoint>()
+        var deletes = 0
+        override fun save(checkpoint: SessionCheckpoint): Boolean {
+            saves.add(checkpoint)
+            return true
+        }
+        override fun delete(): Boolean {
+            deletes++
+            return true
+        }
+    }
+
+    @Test
+    fun `чекпоинты - сохраняются по поколениям и удаляются при Completed`() = runBlocking {
+        val checkpoints = FakeCheckpoints()
+        val mock = MockX2(::mockFitness)
+        val outcome = runGenerationSession(
+            inputs(mock),
+            GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            randomSeed = 42L,
+            onEvent = { },
+            checkpoints = checkpoints,
+        )
+        assertTrue(outcome is GenerationOutcome.Completed)
+        // Чекпоинт после КАЖДОГО завершённого поколения (0..последнего) —
+        // завершение по target может оборвать раньше; минимум 1.
+        assertTrue("чекпоинты сохраняются по поколениям", checkpoints.saves.isNotEmpty())
+        assertEquals("штатное завершение удаляет чекпоинт", 1, checkpoints.deletes)
+        val last = checkpoints.saves.last()
+        assertEquals("популяция в чекпоинте — CLI + fitness",
+            last.population.size, last.population.count { it.cli.isNotEmpty() })
+        assertEquals("fingerprint сессии — в чекпоинте",
+            "test-fingerprint", last.networkFingerprint)
+        assertEquals("реальный profileHash сессии — в чекпоинте",
+            TEST_PROFILE_HASH, last.profileHash)
+    }
+
+    @Test
+    fun `чекпоинт при отмене сохраняется для продолжения`() = runBlocking {
+        val checkpoints = FakeCheckpoints()
+        val mock = MockX2(::mockFitness, delayMs = 20)
+        val gen0Done = CompletableDeferred<Unit>()
+        val job = launch {
+            runGenerationSession(
+                inputs(mock),
+                GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+                randomSeed = 42L,
+                onEvent = { ev ->
+                    if (ev is GenerationEvent.GenerationCompleted && ev.generation == 0) {
+                        gen0Done.complete(Unit)
+                    }
+                },
+                checkpoints = checkpoints,
+            )
+        }
+        // Детерминированная точка: поколение 0 завершено (чекпоинт сохранён),
+        // сессия ещё идёт — отменяем.
+        gen0Done.await()
+        job.cancel()
+        withTimeoutOrNull(2_000) { job.join() }
+        assertTrue("чекпоинт поколения 0 сохранён до отмены", checkpoints.saves.isNotEmpty())
+        assertEquals("при отмене чекпоинт НЕ удаляется (продолжение возможно)",
+            0, checkpoints.deletes)
+        assertEquals("чекпоинт отмены хранит реальный profileHash",
+            TEST_PROFILE_HASH, checkpoints.saves.last().profileHash)
+    }
+
+    @Test
+    fun `возобновление - совместимый чекпоинт не переоценивает популяцию`() = runBlocking {
+        // Чекпоинт: 1 завершённое поколение с популяцией из пака S (оценены).
+        val population = TestSupport.packS22.take(8).mapNotNull { (_, cli) ->
+            TestSupport.space.fromCli(cli)?.let {
+                SessionCheckpointIndividual(TestSupport.space.toCli(it), 0.5f, fromCache = false)
+            }
+        }
+        val checkpoint = SessionCheckpoint(
+            createdAt = 0L, updatedAt = 0L,
+            params = GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            networkFingerprint = "test-fingerprint",
+            profileHash = TEST_PROFILE_HASH,
+            randomSeed = 42L,
+            generation = 1,
+            population = population,
+            importance = emptyMap(),
+            importanceLowConfidence = true,
+            frozen = emptySet(),
+            x2Runs = 8, cacheHits = 0,
+        )
+        val mock = MockX2(::mockFitness)
+        val events = mutableListOf<GenerationEvent>()
+        val outcome = runGenerationSession(
+            inputs(mock),
+            GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            randomSeed = 999L,
+            onEvent = { events.add(it) },
+            resume = checkpoint,
+        )
+        assertTrue(outcome is GenerationOutcome.Completed)
+        val started = events.first() as GenerationEvent.Started
+        assertEquals(8, started.populationSize)
+        // Посевная популяция (8 особей чекпоинта) переоценки не требует:
+        // X2-вызовов меньше, чем в полной сессии (8 × 6 поколений).
+        assertTrue(
+            "после возобновления X2-вызовов меньше полной сессии (${mock.calls.get()})",
+            mock.calls.get() < 8 * 6,
+        )
+    }
+
+    @Test
+    fun `возобновление - несовместимый чекпоинт игнорируется сессией с нуля`() = runBlocking {
+        val population = listOf(
+            SessionCheckpointIndividual("cli-from-checkpoint", 0.9f, fromCache = false),
+        )
+        val checkpoint = SessionCheckpoint(
+            createdAt = 0L, updatedAt = 0L,
+            params = GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            networkFingerprint = "OTHER-NETWORK", // чужая сеть
+            profileHash = TEST_PROFILE_HASH,
+            randomSeed = 42L,
+            generation = 1,
+            population = population,
+            importance = emptyMap(),
+            importanceLowConfidence = true,
+            frozen = emptySet(),
+            x2Runs = 8, cacheHits = 0,
+        )
+        val mock = MockX2(::mockFitness)
+        runGenerationSession(
+            inputs(mock), // fingerprint "test-fingerprint" — не совпадает
+            GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            randomSeed = 42L,
+            onEvent = { },
+            resume = checkpoint,
+        )
+        assertTrue("сессия с нуля: посевная популяция оценивается полностью",
+            mock.calls.get() >= 8)
+    }
+
+    @Test
+    fun `возобновление - чекпоинт с другим profileHash игнорируется`() = runBlocking {
+        val population = TestSupport.packS22.take(8).mapNotNull { (_, cli) ->
+            TestSupport.space.fromCli(cli)?.let {
+                SessionCheckpointIndividual(TestSupport.space.toCli(it), 0.5f, fromCache = false)
+            }
+        }
+        val checkpoint = SessionCheckpoint(
+            createdAt = 0L, updatedAt = 0L,
+            params = GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            networkFingerprint = "test-fingerprint",
+            profileHash = "other-profile", // профиль не совпадает с inputs
+            randomSeed = 42L,
+            generation = 1,
+            population = population,
+            importance = emptyMap(),
+            importanceLowConfidence = true,
+            frozen = emptySet(),
+            x2Runs = 8, cacheHits = 0,
+        )
+        val mock = MockX2(::mockFitness)
+        runGenerationSession(
+            inputs(mock),
+            GenerationParams(populationSize = 8, generations = 5, targetFitness = 0.85f),
+            randomSeed = 42L,
+            onEvent = { },
+            resume = checkpoint,
+        )
+        assertTrue("несовместимый профиль — сессия с нуля (оценка популяции заново)",
+            mock.calls.get() >= 8)
     }
 }

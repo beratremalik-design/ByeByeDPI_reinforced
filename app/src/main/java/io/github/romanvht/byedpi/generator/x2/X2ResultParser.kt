@@ -48,6 +48,15 @@ package io.github.romanvht.byedpi.generator.x2
  * Числа в отчёте печатаются в русской локали («11,1 с») — парсер берёт
  * только целые (балл/медиана/мс), дробные не нужны; где дробное может
  * понадобиться позже — перепарсить с заменой ',' на '.'.
+ *
+ * ВАЖНО (K2, этап 5): регулярки жёстко зашиты на РУССКИЙ текст отчёта —
+ * при не-русской локали приложения отчёт собирается через локализованные
+ * строки и НЕ парсится (https = null). ГЕНЕРАТОР ЭТОТ ПАРСЕР НЕ
+ * ИСПОЛЬЗУЕТ: боевой путь — структурированный бенчмарк
+ * ([io.github.romanvht.byedpi.utility.DiagnosticsEngine.runX2Benchmark])
+ * с общей сборкой чисел через [X2ResultAssembler] (тест паритета —
+ * X2ResultAssemblerTest). Парсер оставлен для тестов/совместимости и
+ * разбора РУССКИХ отчётов (фикстуры/диагностика).
  */
 object X2ResultParser {
 
@@ -210,64 +219,26 @@ object X2ResultParser {
         )
     }
 
-    /** Сборка X2Result из блоков прогонов одной стратегии (см. KDoc объекта). */
-    private fun assemble(blocks: List<RunBlock>, rawLog: String): X2ParseResult {
-        val problems = blocks.flatMap { it.problems }.toMutableList()
-        if (blocks.isEmpty()) {
-            problems.add("не найдено ни одного прогона (метки «— … запуск N —»)")
-        }
-
-        val pass1 = blocks.firstOrNull { it.runNo == 1 }?.score
-        val pass2 = blocks.firstOrNull { it.runNo == 2 }?.score
-
-        // Представительный прогон: max балл; при равенстве — меньший номер.
-        val rep = blocks
-            .filter { it.score != null }
-            .sortedWith(compareByDescending<RunBlock> { it.score }.thenBy { it.runNo })
-            .firstOrNull()
-
-        val https = rep?.let { b ->
-            val t = b.total
-            if (t != null && t > 0) b.score!!.toFloat() / t.toFloat() else null
-        }
-        val latencyMs = rep?.medianMs
-        val videoStart = rep?.let { b ->
-            val t = b.probeTotal
-            if (t != null && t > 0) b.probeOk!!.toFloat() / t.toFloat() else null
-        }
-        val dnsMedianMs = rep?.dnsMedianMs
-
-        val stability = if (pass1 != null && pass2 != null) {
-            val s1 = pass1.toFloat()
-            val s2 = pass2.toFloat()
-            1f - kotlin.math.abs(s1 - s2) / maxOf(s1, s2, 0.001f)
-        } else {
-            if (pass1 != null) {
-                problems.add("второй прогон отсутствует (отчёт оборван?) — stability не вычислена")
-            } else if (pass2 != null) {
-                problems.add("первый прогон отсутствует — stability не вычислена")
-            }
-            null
-        }
-
-        // В fullpack проба/DNS отсутствуют ПО ФОРМАТУ (appendChecks не
-        // используется) — это не ошибка прогона, но partial=true честно
-        // отражает: прогон пака беднее полного X2 (fitness масштабируется).
-        val partial = https == null || videoStart == null ||
-            dnsMedianMs == null || latencyMs == null ||
-            pass1 == null || pass2 == null
-
-        val result = X2Result(
-            https = https,
-            videoStart = videoStart,
-            dnsMedianMs = dnsMedianMs,
-            latencyMs = latencyMs,
-            pass1 = pass1,
-            pass2 = pass2,
-            stability = stability,
+    /**
+     * Сборка X2Result из блоков прогонов одной стратегии — ЕДИНЫЕ правила
+     * с генераторным путём: числа блоков передаются в [X2ResultAssembler]
+     * (K2, этап 5 — парсер и структурированный бенчмарк не расходятся).
+     */
+    private fun assemble(blocks: List<RunBlock>, rawLog: String): X2ParseResult =
+        X2ResultAssembler.assemble(
+            runs = blocks.map { b ->
+                X2ResultAssembler.RunData(
+                    runNo = b.runNo,
+                    score = b.score,
+                    total = b.total,
+                    medianMs = b.medianMs,
+                    probeOk = b.probeOk,
+                    probeTotal = b.probeTotal,
+                    dnsMedianMs = b.dnsMedianMs,
+                    problems = b.problems,
+                )
+            },
             rawLog = rawLog,
         )
-        return X2ParseResult(result, partial, problems)
-    }
 
 }

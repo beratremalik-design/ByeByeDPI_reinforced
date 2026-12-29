@@ -47,6 +47,13 @@ internal class NativeSession(
         true
     }
     private val messenger = Messenger(handler)
+
+    /**
+     * Чистая логика занятости (K1b, этап 3): счётчик binding'ов + признак
+     * HELLO-владельца; сценарии покрыты JVM-тестами
+     * ([NativeSessionOccupancyTest]).
+     */
+    private val occupancy = NativeSessionOccupancy()
     private var client: Messenger? = null
     private var clientDeath: IBinder.DeathRecipient? = null
     private var configuration: Configuration? = null
@@ -69,11 +76,17 @@ internal class NativeSession(
             stopOnClientDeath = true
             handler.postDelayed({ if (configuration == null) fail("Engine configuration timed out") }, START_TIMEOUT)
         }
+        // K1b: считаем ПРИНЯТЫЕ binding'ы — stop сессии по выходу последнего,
+        // а не любого (см. onUnbound).
+        occupancy.onBindAccepted()
         return true
     }
 
     fun onUnbound() {
-        if (stopOnClientDeath) stop()
+        // K1b (этап 3): «паразит»-клиент, получивший binding в гонке до
+        // HELLO владельца (и отклонённый затем по HELLO), при отвязке НЕ
+        // останавливает сессию владельца — stop только по последнему.
+        if (stopOnClientDeath && occupancy.onUnbound()) stop()
     }
 
     fun onStarted() {
@@ -121,13 +134,27 @@ internal class NativeSession(
     private fun handleMessage(message: Message) {
         when (message.what) {
             EngineProtocol.HELLO -> {
-                attachClient(message.replyTo ?: return)
+                val replyTo = message.replyTo ?: return
+                // K1b (этап 3): повторный HELLO ТОГО ЖЕ владельца
+                // (reconnect) — идемпотентный перевход; HELLO ДРУГОГО
+                // клиента при активном владельце — явный отказ FAILED
+                // «engine busy» вместо молчаливого перевешивания client
+                // (перевешивание уводило ответы CONFIGURED/STARTED к
+                // последнему клиенту, остальные падали по таймауту).
+                val sameClient = client?.binder == replyTo.binder
+                if (!occupancy.onHello(sameClient)) {
+                    replyToClient(replyTo, EngineProtocol.FAILED, Bundle().apply {
+                        putString(EngineProtocol.ERROR, EngineProtocol.MSG_ENGINE_BUSY)
+                    })
+                    return
+                }
+                attachClient(replyTo)
                 reply(EngineProtocol.HELLO_ACK, Bundle().apply {
                     putInt(EngineProtocol.PID, Process.myPid())
                     putInt(EngineProtocol.STATE, state)
                 })
             }
-            EngineProtocol.START -> start(message.data)
+            EngineProtocol.START -> start(message.data, message.replyTo)
             EngineProtocol.STOP -> stop()
         }
     }
@@ -167,8 +194,20 @@ internal class NativeSession(
         }
     }
 
-    private fun start(data: Bundle) {
-        if (state == EngineProtocol.STATE_STOPPING || configuration != null) return
+    private fun start(data: Bundle, from: Messenger?) {
+        if (state == EngineProtocol.STATE_STOPPING) return
+        if (configuration != null) {
+            // K1b (этап 3): второй START при активной конфигурации — явный
+            // отказ отправителю («engine busy»), конфигурация и ответные
+            // пути владельца не трогаются (раньше — молчаливое игнорирование,
+            // и второй клиент 15 с ждал STARTED, а затем «убирал» процесс).
+            if (from != null && client?.binder != from.binder) {
+                replyToClient(from, EngineProtocol.FAILED, Bundle().apply {
+                    putString(EngineProtocol.ERROR, EngineProtocol.MSG_ENGINE_BUSY)
+                })
+            }
+            return
+        }
         val args = data.getStringArray(EngineProtocol.ARGS)
         val host = data.getString(EngineProtocol.HOST)
         val port = data.getInt(EngineProtocol.PORT)
@@ -287,6 +326,19 @@ internal class NativeSession(
             client = null
             clientDeath = null
             if (stopOnClientDeath || configuration == null) stop()
+        }
+    }
+
+    /**
+     * Ответ КОНКРЕТНОМУ клиенту (K1b: отказ «engine busy» уходит
+     * отправителю, а не текущему владельцу; смерть отправителя не
+     * влияет на сессию владельца).
+     */
+    private fun replyToClient(to: Messenger, what: Int, data: Bundle = Bundle()) {
+        try {
+            to.send(Message.obtain(null, what).apply { this.data = data })
+        } catch (_: RemoteException) {
+            // Отправитель недоступен — для отказа это норма, сессию не трогаем.
         }
     }
 

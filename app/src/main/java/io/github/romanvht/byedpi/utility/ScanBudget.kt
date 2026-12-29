@@ -71,9 +71,13 @@ object ScanBudget {
     private val askFlow = MutableStateFlow<Ask?>(null)
     val ask: StateFlow<Ask?> = askFlow.asStateFlow()
 
+    /**
+     * Single-flight логика запроса подтверждения (K4, этап 6) — чистая,
+     * без Android: покрывается JVM-тестами ([ScanBudgetAskFlowTest]).
+     */
+    private val askCoordinator = ScanBudgetAskFlow()
+
     private val lock = Any()
-    private var askId = 0
-    private var pending: CompletableDeferred<Boolean>? = null
 
     private fun refreshWindowLocked(prefs: android.content.SharedPreferences): Long {
         val now = System.currentTimeMillis()
@@ -106,7 +110,15 @@ object ScanBudget {
     /**
      * Врата бюджета — вызывается МЕЖДУ стратегиями/прогонами. Порог не
      * набран или окно уже подтверждено — мгновенно true; иначе пауза и
-     * запрос подтверждения. @return true — продолжать, false — «Остановить».
+     * запрос подтверждения.
+     *
+     * K4 (этап 6): single-flight — параллельные gate() при достигнутом
+     * пороге НЕ перезаписывают общий запрос, а ждут ОДИН и тот же
+     * результат (раньше каждый перезаписывал pending, первый Deferred
+     * зависал до 10-минутного таймаута). Ожидание обёрнуто в try/finally:
+     * при отмене/таймауте лидер очищает pending/askFlow/уведомление и
+     * завершает deferred=false — «прихлебатели» не висят до своего
+     * таймаута. @return true — продолжать, false — «Остановить».
      */
     suspend fun gate(context: Context): Boolean {
         val app = context.applicationContext
@@ -125,22 +137,26 @@ object ScanBudget {
         }
 
         val total = prefs.getInt(KEY_COUNT, THRESHOLD)
-        val deferred = CompletableDeferred<Boolean>()
-        val currentAsk: Ask
-        synchronized(lock) {
-            askId += 1
-            currentAsk = Ask(askId, total, THRESHOLD)
-            pending = deferred
-            askFlow.value = currentAsk
+        val (deferred, isLeader) = askCoordinator.joinOrCreate(total, THRESHOLD)
+        if (isLeader) {
+            askFlow.value = askCoordinator.currentAsk
+            showAskNotification(app, total)
         }
-        showAskNotification(app, total)
 
-        val proceed = withTimeoutOrNull(ASK_TIMEOUT_MS) { deferred.await() } ?: false
-        synchronized(lock) {
-            pending = null
-            askFlow.value = null
+        var proceed: Boolean? = null
+        try {
+            proceed = withTimeoutOrNull(ASK_TIMEOUT_MS) { deferred.await() }
+        } finally {
+            // Очистка ТОЛЬКО лидером (и только своего deferred): при отмене
+            // корутины/таймауте не оставляем «залипший» ask/уведомление;
+            // хвостовые ожидающие получают false немедленно.
+            if (isLeader) {
+                askCoordinator.leaderCleanup(deferred, completedFalse = proceed == null)
+                askFlow.value = null
+                hideAskNotification(app)
+            }
         }
-        hideAskNotification(app)
+        if (proceed == null) proceed = false // тишина/таймаут = «Остановить»
 
         if (proceed) {
             // Подтверждение действует до конца часового окна
@@ -155,8 +171,65 @@ object ScanBudget {
 
     /** Ответ на запрос подтверждения (кнопка диалога или уведомления). */
     fun respond(continueRun: Boolean) {
-        synchronized(lock) { pending?.complete(continueRun) }
+        askCoordinator.respond(continueRun)
     }
+
+    /**
+     * Оценка «порог будет достигнут в текущем окне без подтверждения?»
+     * (K4, этап 6, политика генератора до старта сессии): [additional] —
+     * ожидаемый объём соединений ([estimateConnections]). true — окно
+     * нужно подтвердить заранее ([confirmCurrentWindow]) или показать
+     * предстартовый диалог. Ошибка чтения префов → false (прогон решит
+     * на месте через [gate]).
+     */
+    fun wouldAskInCurrentWindow(context: Context, additional: Long): Boolean {
+        return try {
+            val prefs = context.applicationContext.getPreferences()
+            synchronized(lock) {
+                val window = refreshWindowLocked(prefs)
+                val total = prefs.getInt(KEY_COUNT, 0)
+                if (total + additional <= THRESHOLD) return@synchronized false
+                prefs.getLong(KEY_CONFIRMED, 0) != window
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Scan budget estimate failed — assuming no ask needed", e)
+            false
+        }
+    }
+
+    /**
+     * Подтвердить текущее часовое окно заранее (кнопка «Продолжить»
+     * предстартового диалога генератора): [gate] в пределах окна не
+     * спрашивает повторно. Окно сбрасывается через час — тогда остаётся
+     * страховкой диалог [observeDialog].
+     */
+    fun confirmCurrentWindow(context: Context) {
+        try {
+            val prefs = context.applicationContext.getPreferences()
+            synchronized(lock) { refreshWindowLocked(prefs) }
+            prefs.edit { putLong(KEY_CONFIRMED, prefs.getLong(KEY_WINDOW_START, 0)) }
+            Log.i(TAG, "Scan budget: window confirmed upfront (generator preflight)")
+        } catch (e: Exception) {
+            Log.w(TAG, "Scan budget confirm failed", e)
+        }
+    }
+
+    /**
+     * Верхняя оценка числа диагностических соединений сессии генератора
+     * (K4, этап 6): populationSize × (generations + 1) × runsPerCandidate ×
+     * (домены чекера + проба видео). ЧИСТАЯ функция (без Android) — тест
+     * границ. Верхняя граница: кэш-попадания уменьшают фактический объём.
+     */
+    fun estimateConnections(
+        populationSize: Int,
+        generations: Int,
+        runsPerCandidate: Int,
+        domainsPerRun: Int,
+        probeSites: Int,
+    ): Long = populationSize.coerceAtLeast(0).toLong() *
+        (generations.coerceAtLeast(0) + 1).toLong() *
+        runsPerCandidate.coerceAtLeast(0).toLong() *
+        (domainsPerRun.coerceAtLeast(0).toLong() + probeSites.coerceAtLeast(0).toLong())
 
     /**
      * D-4/2: диалог подтверждения в активности (главное окно / Подбор /
@@ -187,7 +260,8 @@ object ScanBudget {
     private fun showAskNotification(context: Context, count: Int) {
         try {
             registerNotificationChannel(context, CHANNEL, R.string.budget_channel)
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                ?: return
             val continueIntent = Intent(context, ScanBudgetReceiver::class.java)
                 .setAction(ScanBudgetReceiver.ACTION_CONTINUE)
             val stopIntent = Intent(context, ScanBudgetReceiver::class.java)
@@ -223,9 +297,81 @@ object ScanBudget {
 
     private fun hideAskNotification(context: Context) {
         try {
-            context.getSystemService(NotificationManager::class.java)
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
                 ?.cancel(NOTIFICATION_ID)
         } catch (_: Exception) {
         }
     }
+}
+
+/**
+ * Отказ скан-бюджета продолжать прогон (K3, этап 4): пользователь нажал
+ * «Остановить» в диалоге/уведомлении [ScanBudget] или истёк 10-минутный
+ * таймаут ответа. ТИПИЗИРОВАННОЕ исключение вместо CancellationException:
+ * раньше обрыв сессии генератора выглядел как «отмена пользователем»
+ * (GenerationOutcome.Cancelled) — теперь поиск завершается
+ * TerminationReason.BUDGET_STOPPED с накопленным топом, а сессия отдаёт
+ * GenerationEvent.Error с partialResult (не «Остановлено»).
+ */
+class ScanBudgetStoppedException(message: String) : Exception(message)
+
+/**
+ * Чистая single-flight логика запроса подтверждения скан-бюджета
+ * (K4, этап 6) — без Android/Handler/Notification: покрывается JVM-тестами
+ * (ScanBudgetAskFlowTest). Используется [ScanBudget.gate].
+ *
+ * Гарантии:
+ * - параллельные gate() не перезаписывают активный запрос — все ждут
+ *   ОДИН deferred (раньше каждый вызов перезаписывал pending и первый
+ *   ожидающий зависал до 10-минутного таймаута);
+ * - очистка — только ЛИДЕРОМ (создавшим запрос) и только своего
+ *   deferred; при отмене/таймауте лидера ожидающие-«прихлебатели»
+ *   получают false немедленно (не висят до своего таймаута);
+ * - respond() завершает активный запрос; после него cleanup делает лидер.
+ */
+internal class ScanBudgetAskFlow {
+
+    private val lock = Any()
+    private var pending: CompletableDeferred<Boolean>? = null
+    private var askId = 0
+
+    /** Текущий запрос (null — активного запроса нет). */
+    var currentAsk: ScanBudget.Ask? = null
+        private set
+
+    /**
+     * Присоединиться к активному ожиданию или создать новое.
+     * @return (deferred, isLeader): leader создал запрос (публикует
+     * askFlow/уведомление), follower ждёт ТОТ ЖЕ результат.
+     */
+    fun joinOrCreate(count: Int, threshold: Int): Pair<CompletableDeferred<Boolean>, Boolean> =
+        synchronized(lock) {
+            pending?.let { return it to false }
+            askId += 1
+            currentAsk = ScanBudget.Ask(askId, count, threshold)
+            val deferred = CompletableDeferred<Boolean>()
+            pending = deferred
+            deferred to true
+        }
+
+    /**
+     * Завершение ожидания ЛИДЕРОМ: pending/ask очищаются только если это
+     * свой deferred; [completedFalse] — хвостовые ожидающие получают
+     * false немедленно (отмена/таймаут лидера).
+     */
+    fun leaderCleanup(deferred: CompletableDeferred<Boolean>, completedFalse: Boolean) {
+        synchronized(lock) {
+            if (pending === deferred) pending = null
+            currentAsk = null
+        }
+        if (completedFalse) deferred.complete(false)
+    }
+
+    /** Ответ пользователя (кнопка диалога/уведомления) — завершает запрос. */
+    fun respond(continueRun: Boolean) {
+        synchronized(lock) { pending?.complete(continueRun) }
+    }
+
+    /** Есть ли активный запрос (диагностика/тесты). */
+    fun hasPending(): Boolean = synchronized(lock) { pending != null }
 }

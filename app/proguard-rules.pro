@@ -21,6 +21,16 @@
 -keepattributes Signature
 -keepattributes *Annotation*
 
+# P6 (этап 13): Gson-модели генератора рефлексивно сериализуются —
+# keep по полям (имена JSON = @SerializedName, но R8 не должен трогать
+# классы/поля/сигнатуры): кэш оценок (CacheEntry/X2Snapshot) и чекпоинт
+# сессии (SessionCheckpoint/CheckpointIndividual). SnakeYAML грузит
+# Map/List — keep не требуется.
+-keep class io.github.romanvht.byedpi.generator.cache.CacheEntry { *; }
+-keep class io.github.romanvht.byedpi.generator.cache.X2Snapshot { *; }
+-keep class io.github.romanvht.byedpi.generator.session.SessionCheckpoint { *; }
+-keep class io.github.romanvht.byedpi.generator.session.CheckpointIndividual { *; }
+
 -repackageclasses 'ru.romanvht'
 -renamesourcefileattribute ''
 -keepattributes SourceFile,InnerClasses,EnclosingMethod,Signature,RuntimeVisibleAnnotations,*Annotation*,*Parcelable*

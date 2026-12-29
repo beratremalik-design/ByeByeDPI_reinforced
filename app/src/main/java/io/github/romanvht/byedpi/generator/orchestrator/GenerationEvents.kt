@@ -30,9 +30,64 @@ data class GenerationParams(
     val elitism: Int = SearchConfig.DEFAULT_ELITISM,
     /** Целевой fitness: поиск останавливается при best ≥ target (0.85). */
     val targetFitness: Float = SearchConfig.DEFAULT_TARGET,
-    /** Максимум ПАРАЛЛЕЛЬНЫХ X2-прогонов (3, границы 1..4). */
+    /**
+     * Максимум ПАРАЛЛЕЛЬНЫХ X2-прогонов (1; границы 1..4 зарезервированы).
+     * ЭТАП 2 (K1a): дефолт и фактический рабочий режим — 1. Android-слой
+     * [GeneratorOrchestrator] дополнительно ЗАЖИМАЕТ значение в 1 (с записью
+     * в лог) и сериализует прогоны общим на процесс мьютексом
+     * (FacadeX2Runner.X2_GATE): нативная сессия `:native`-процесса
+     * обслуживает ОДНОГО клиента, параллельные прогоны к одному
+     * NativeSession не поддерживаются. Значения > 1 допустимы в чистом
+     * ядре (JVM-тесты с моком-раннером); на устройстве они не влияют —
+     * фасад выполняет вызовы последовательно. Реальный параллелизм
+     * вернётся после пула независимых движков (см. KDoc [SearchConfig
+     * .DEFAULT_CONCURRENCY]).
+     */
     val concurrency: Int = SearchConfig.DEFAULT_CONCURRENCY,
-)
+) {
+
+    companion object {
+
+        // Ключи префов настроек генератора (P5, этап 14): default-
+        // SharedPreferences, значения — строки (паттерн проекта); битое/
+        // отсутствующее значение → дефолт, вне границ — зажим в границы
+        // SearchConfig (§5).
+        const val PREF_POPULATION = "byedpi_gen_population"
+        const val PREF_GENERATIONS = "byedpi_gen_generations"
+        const val PREF_MUTATION = "byedpi_gen_mutation"
+        const val PREF_CROSSOVER = "byedpi_gen_crossover"
+        const val PREF_ELITISM = "byedpi_gen_elitism"
+        const val PREF_TARGET = "byedpi_gen_target"
+
+        /**
+         * Чистая сборка параметров из (ключ → значение-строка): границы
+         * §5 проверяются зажимом, битые значения → дефолт. Android-обёртка
+         * — [io.github.romanvht.byedpi.generator.orchestrator
+         * .GeneratorOrchestrator] (prefs.getString); JVM-тесты передают
+         * лямбду напрямую.
+         */
+        fun fromPrefs(get: (String) -> String?): GenerationParams = GenerationParams(
+            populationSize = get(PREF_POPULATION)?.toIntOrNull()
+                ?.coerceIn(SearchConfig.POP_MIN, SearchConfig.POP_MAX)
+                ?: SearchConfig.DEFAULT_POPULATION,
+            generations = get(PREF_GENERATIONS)?.toIntOrNull()
+                ?.coerceIn(SearchConfig.GEN_MIN, SearchConfig.GEN_MAX)
+                ?: SearchConfig.DEFAULT_GENERATIONS,
+            mutationRate = get(PREF_MUTATION)?.toDoubleOrNull()
+                ?.coerceIn(SearchConfig.MUT_MIN, SearchConfig.MUT_MAX)
+                ?: SearchConfig.DEFAULT_MUTATION,
+            crossoverRate = get(PREF_CROSSOVER)?.toDoubleOrNull()
+                ?.coerceIn(SearchConfig.CRX_MIN, SearchConfig.CRX_MAX)
+                ?: SearchConfig.DEFAULT_CROSSOVER,
+            elitism = get(PREF_ELITISM)?.toIntOrNull()
+                ?.coerceIn(SearchConfig.ELITE_MIN, SearchConfig.ELITE_MAX)
+                ?: SearchConfig.DEFAULT_ELITISM,
+            targetFitness = get(PREF_TARGET)?.toFloatOrNull()
+                ?.coerceIn(0f, 1f)
+                ?: SearchConfig.DEFAULT_TARGET,
+        )
+    }
+}
 
 /**
  * События генерации (Flow-контракт, master-promt_v2 «АРХИТЕКТУРА» §7):
@@ -72,6 +127,25 @@ sealed class GenerationEvent {
         val seedsSupplied: Int,
         val cacheEntries: Int,
         val networkFingerprint: String,
+    ) : GenerationEvent()
+
+    /**
+     * Прогресс ВНУТРИ поколения (P4/P5, этап 12): после оценки КАЖДОГО
+     * кандидата (успех, кэш-попадание или ошибка). Порядок контракта:
+     * `Started → (Progress* → GenerationCompleted → StrategyFound?)* →
+     * терминал`. UI обновляет счётчики, НЕ сбрасывая карточку best/топ.
+     */
+    data class Progress(
+        val generation: Int,
+        val evaluatedInGeneration: Int,
+        val totalInGeneration: Int,
+        val evaluatedTotal: Int,
+        val cacheHits: Int,
+        val x2Runs: Int,
+        val errorCount: Int,
+        val bestFitness: Float,
+        /** Прошло с начала сессии, мс. */
+        val elapsedMs: Long,
     ) : GenerationEvent()
 
     /**
@@ -120,12 +194,21 @@ sealed class GenerationEvent {
 
     /**
      * Фатальная ошибка сессии (нарушение границ параметров, неожиданное
-     * исключение инфраструктуры). Ошибки ОТДЕЛЬНЫХ шагов сюда НЕ попадают:
-     * X2-сбой → fitness 0.0 и продолжение (нюансы п. 0.4), ошибка кэша →
-     * fallback на X2 (§9), ошибка валидации → пропуск стратегии — всё
-     * внутри поиска (Шаг 5).
+     * исключение инфраструктуры, отказ скан-бюджета). Ошибки ОТДЕЛЬНЫХ
+     * прогонов сюда НЕ попадают: X2-сбой → fitness 0.0 и продолжение
+     * (нюансы п. 0.4), ошибка кэша → fallback на X2 (§9), ошибка валидации
+     * → пропуск стратегии — всё внутри поиска (Шаг 5).
+     *
+     * @param partialResult накопленный (partial) результат при остановке
+     *        с частичным итогом — [TerminationReason.BUDGET_STOPPED] и
+     *        подобные (K3/K4, этап 4); null — ошибка без результата.
+     *        Заполнение UI-топа из partialResult — редуктор Шага 7.
      */
-    data class Error(val message: String, val cause: Throwable? = null) : GenerationEvent()
+    data class Error(
+        val message: String,
+        val cause: Throwable? = null,
+        val partialResult: SearchResult? = null,
+    ) : GenerationEvent()
 }
 
 /**
@@ -141,8 +224,16 @@ sealed class GenerationOutcome {
     /** Отмена: накопленный (partial) результат. */
     data class Cancelled(val result: SearchResult) : GenerationOutcome()
 
-    /** Фатальная ошибка сессии (см. [GenerationEvent.Error]). */
-    data class Error(val message: String, val cause: Throwable? = null) : GenerationOutcome()
+    /**
+     * Фатальная ошибка сессии (см. [GenerationEvent.Error]); при остановке
+     * с частичным итогом (скан-бюджет и подобные) несёт [partialResult] —
+     * накопленный топ сохраняется (K3/K4, этап 4).
+     */
+    data class Error(
+        val message: String,
+        val cause: Throwable? = null,
+        val partialResult: SearchResult? = null,
+    ) : GenerationOutcome()
 
     /** true — сессия отменена пользователем (GenerationResult(cancelled=true), нюансы п. 13). */
     val cancelled: Boolean get() = this is Cancelled

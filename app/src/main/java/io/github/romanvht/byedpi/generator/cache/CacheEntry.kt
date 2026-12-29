@@ -64,7 +64,7 @@ data class X2Snapshot(
  * остаются в файле как история и никогда не отдаются [StrategyCache.get].
  */
 data class CacheEntry(
-    /** Канонизированная CLI-строка стратегии (ключ = sha256 этой строки). */
+    /** Канонизированная CLI-строка стратегии (ключ = sha256(cli|profile)). */
     @SerializedName("cli") val cli: String,
     /** Снапшот X2Result БЕЗ rawLog. */
     @SerializedName("result") val result: X2Snapshot,
@@ -76,6 +76,26 @@ data class CacheEntry(
     @SerializedName("network_fingerprint") val networkFingerprint: String,
     /** Имя папки отчёта X2, если прогон шёл через полный X2 (грилинг B7). */
     @SerializedName("x2_test_id") val x2TestId: String? = null,
-    /** Инвалидация: смена сети при fitness < 0.3 или TTL. */
+    /** Инвалидация: смена сети при fitness ≤ 0.3 (P1) или TTL. */
     @SerializedName("stale") val stale: Boolean = false,
-)
+    /**
+     * Профиль тестирования (P1, этап 9): sha256 условий оценки
+     * (BenchmarkProfile). Записи с другим профилем несовместимы —
+     * [StrategyCache.get] их не отдаёт. Дефолт "" — старые записи
+     * (schema_version < 2) несовместимы по версии схемы и отбрасываются
+     * при загрузке.
+     */
+    @SerializedName("profile_hash") val profileHash: String = "",
+    /**
+     * Версия схемы записи кэша (P1, этап 9): несовпадение с
+     * [SCHEMA_VERSION] → запись отбрасывается при загрузке (миграция не
+     * требуется — оценки переисполняются).
+     */
+    @SerializedName("schema_version") val schemaVersion: Int = SCHEMA_VERSION,
+) {
+    companion object {
+        /** Текущая версия схемы записи кэша (этап 9 поднял с 1 до 2 —
+         *  профиль тестирования в ключе/записи). */
+        const val SCHEMA_VERSION = 2
+    }
+}

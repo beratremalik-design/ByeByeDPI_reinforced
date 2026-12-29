@@ -583,6 +583,23 @@
     <string name="gen_msg_target">Цель достигнута — лучшая стратегия найдена</string>
     <string name="gen_msg_generations">Поколения исчерпаны — таблица топ-5 готова</string>
     <string name="gen_msg_stopped">Остановлено — накопленный результат показан</string>
+    <string name="gen_msg_error">Ошибка сессии — накопленный результат показан</string>
+    <string name="gen_resume_title">Прерванная сессия найдена</string>
+    <string name="gen_resume_message">Сохранена сессия: поколение %1$d из %2$d, лучший fitness %3$s. Продолжить с сохранённого поколения?</string>
+    <string name="gen_resume_continue">Продолжить</string>
+    <string name="gen_resume_fresh">Начать заново</string>
+    <string name="gen_resume_incompatible">Сохранённая сессия несовместима (изменилась сеть или настройки). Начать заново?</string>
+    <string name="gen_exit_title">Сессия генерации идёт</string>
+    <string name="gen_exit_message">Сессия генерации выполняется в фоне (уведомление с прогрессом). Закрыть экран?</string>
+    <string name="gen_exit_minimize">Свернуть (продолжить в фоне)</string>
+    <string name="gen_exit_stop">Остановить</string>
+    <string name="gen_exit_cancel">Отмена</string>
+    <string name="gen_channel">Генератор</string>
+    <string name="gen_notification_title">Генерация стратегий</string>
+    <string name="gen_notification_progress">Поколение %1$d из %2$d</string>
+    <string name="gen_notification_stop">Остановить</string>
+    <string name="gen_budget_dialog_title">Лимит диагностических соединений</string>
+    <string name="gen_budget_dialog_message">Генерация может выполнить до %1$d диагностических соединений (лимит %2$d в час). Продолжить? Кэшированные стратегии уменьшат фактический объём.</string>
     <string name="gen_msg_interrupted">Генерация прервана</string>
     <string name="gen_generation_idle">Поколения ещё не считались</string>
     <string name="gen_generation_fmt">Поколение %1$d из %2$d</string>
@@ -606,4 +623,6 @@
     <string name="gen_discarded">Отброшено из таблицы</string>
     <string name="gen_battery_warning">Заряд батареи ниже 20 % — система может прервать генерацию. Подключите зарядное устройство.</string>
     <string name="gen_error_fmt">Ошибка сессии: %1$s</string>
+    <string name="gen_session_busy">Сессия генерации уже выполняется — дождитесь её завершения или остановите текущую сессию</string>
+    <string name="gen_preflight_blocked">Остановите VPN/Proxy перед запуском генератора — генератору нужен свободный движок и порт</string>
 </resources>

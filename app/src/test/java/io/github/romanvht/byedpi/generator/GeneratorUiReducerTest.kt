@@ -276,9 +276,79 @@ class GeneratorUiReducerTest {
         assertFalse(state.isRunning)
         assertEquals("конфиг вне границ", state.error)
         assertFalse(state.canPinTop)
+        // P5.3 (этапы 6/12): статус ERROR — не «Генерация идёт» и не «Остановлено».
+        assertEquals(SessionMessage.ERROR, state.sessionMessage)
+    }
+
+    @Test
+    fun `error with partialResult fills top and allows pin`() {
+        // K3/K4 (этап 6): Error с partialResult (скан-бюджет) показывает
+        // накопленный топ и позволяет закрепить.
+        var state = started()
+        val partial = result(
+            bestCli = "best -s 1",
+            bestFitness = 0.6f,
+            top = listOf(individual("best -s 1", 0.6f), individual("second -s 2", 0.4f)),
+            reason = TerminationReason.BUDGET_STOPPED,
+        )
+        state = GeneratorUiReducer.reduce(
+            state,
+            GenerationEvent.Error("лимит диагностических соединений", partialResult = partial),
+        )
+        assertFalse(state.isRunning)
+        assertEquals(SessionMessage.ERROR, state.sessionMessage)
+        assertTrue("частичный топ доступен для закрепления", state.canPinTop)
+        assertEquals(2, state.topStrategies.size)
+        assertEquals("best -s 1", state.topStrategies.first().cli)
+        assertEquals(0.6f, state.bestFitness, 1e-6f)
+        assertEquals("best -s 1", state.bestCli)
+        assertTrue(state.error!!.contains("лимит"))
+    }
+
+    @Test
+    fun `error without partialResult keeps previous top without pin`() {
+        var state = started()
+        state = GeneratorUiReducer.reduce(
+            state,
+            GenerationEvent.StrategyFound(0, 0.5f, "kept -s 1", fromCache = false),
+        )
+        state = GeneratorUiReducer.reduce(state, GenerationEvent.Error("preflight: VPN активен"))
+        assertFalse(state.isRunning)
+        assertEquals(SessionMessage.ERROR, state.sessionMessage)
+        assertFalse("без частичного итога закрепление недоступно", state.canPinTop)
+        // Карточка best не затирается (пользователь видит, что было найдено).
+        assertEquals("kept -s 1", state.bestCli)
+        assertEquals(0.5f, state.bestFitness, 1e-6f)
     }
 
     // ------------------------------------------------- вне-событийные
+
+    @Test
+    fun `progress updates counters without resetting best and top`() {
+        // P5 (этап 12): Progress обновляет счётчики живого прогресса;
+        // карточка best/топ не сбрасываются.
+        var state = started()
+        state = GeneratorUiReducer.reduce(
+            state,
+            GenerationEvent.StrategyFound(0, 0.5f, "best-cli", fromCache = false),
+        )
+        state = GeneratorUiReducer.reduce(
+            state,
+            GenerationEvent.Progress(
+                generation = 1, evaluatedInGeneration = 5, totalInGeneration = 12,
+                evaluatedTotal = 17, cacheHits = 3, x2Runs = 14,
+                errorCount = 2, bestFitness = 0.5f, elapsedMs = 65_000L,
+            ),
+        )
+        assertTrue(state.isRunning)
+        assertEquals(17, state.evaluatedCandidates)
+        assertEquals(3, state.cacheHits)
+        assertEquals(2, state.x2Errors)
+        assertEquals(65_000L, state.elapsedMs)
+        assertEquals("карточка best не сброшена", "best-cli", state.bestCli)
+        assertEquals(0.5f, state.bestFitness, 1e-6f)
+        assertEquals(12 * 11, state.totalCandidates)
+    }
 
     @Test
     fun `sessionEnded interrupts running session only`() {

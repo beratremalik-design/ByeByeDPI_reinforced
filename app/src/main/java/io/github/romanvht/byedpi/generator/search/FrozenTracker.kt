@@ -30,6 +30,17 @@ internal class FrozenTracker(
     /** Параметры, достигшие [generations] подряд. */
     fun frozen(): Set<String> = counts.filterValues { it >= generations }.keys
 
+    /**
+     * Восстановление заморозки при возобновлении сессии (K5b, этап 8):
+     * замороженные на момент прерывания параметры считаются на пороге —
+     * заморозка действует минимум до следующего обновления важностей
+     * (после первого восстановленного поколения трекер продолжит счёт по
+     * фактическим важностям).
+     */
+    fun restore(frozen: Set<String>) {
+        for (name in frozen) counts[name] = generations
+    }
+
     private companion object {
         const val FROZEN_GENERATIONS = 3
         const val FROZEN_THRESHOLD = 0.05

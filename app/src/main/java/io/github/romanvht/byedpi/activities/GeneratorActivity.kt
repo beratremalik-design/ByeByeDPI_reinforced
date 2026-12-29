@@ -1,7 +1,10 @@
 package io.github.romanvht.byedpi.activities
 
+import android.content.Context
 import android.os.BatteryManager
 import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -11,33 +14,42 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.databinding.ActivityGeneratorBinding
-import io.github.romanvht.byedpi.generator.cache.StrategyCache
+import io.github.romanvht.byedpi.generator.cache.NetworkFingerprint
+import io.github.romanvht.byedpi.generator.orchestrator.GenerationParams
 import io.github.romanvht.byedpi.generator.orchestrator.GeneratorOrchestrator
-import io.github.romanvht.byedpi.generator.ui.BestMetrics
+import io.github.romanvht.byedpi.generator.session.SessionCheckpoint
+import io.github.romanvht.byedpi.generator.session.SessionCheckpointStore
+import io.github.romanvht.byedpi.generator.service.GeneratorSessionState
 import io.github.romanvht.byedpi.generator.ui.GeneratorTopAdapter
 import io.github.romanvht.byedpi.generator.ui.GeneratorViewModel
 import io.github.romanvht.byedpi.generator.ui.PinMessage
 import io.github.romanvht.byedpi.generator.ui.SessionMessage
+import io.github.romanvht.byedpi.services.GeneratorService
+import io.github.romanvht.byedpi.utility.DomainListUtils
 import io.github.romanvht.byedpi.utility.OwnList
+import io.github.romanvht.byedpi.utility.QuickProbe
+import io.github.romanvht.byedpi.utility.ScanBudget
 import io.github.romanvht.byedpi.utility.getPreferences
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Экран «Умный генератор» (Шаг 7, master-promt_v2 «АРХИТЕКТУРА» §8):
- * Views + ViewBinding (Compose в проекте нет), панк-гамма BaseActivity.
+ * Экран «Умный генератор» (Шаг 7 + K5a, этап 7): Views + ViewBinding
+ * (Compose в проекте нет), панк-гамма BaseActivity.
  *
- * - состояние — [GeneratorViewModel] ([GeneratorUiState], StateFlow);
- *   сбор — lifecycleScope + repeatOnLifecycle(STARTED) (§8; собирается
- *   StateFlow СОСТОЯНИЯ, не cold flow сессии: повторный сбор cold flow
- *   запустил бы НОВУЮ сессию при возврате на экран — сессия живёт в
- *   ViewModel и гасится закрытием экрана/кнопкой, ≤ 2 с, нюансы п. 9/13);
- * - сессия — GeneratorOrchestrator.run (suspend-путь Шага 6; тот же
- *   поток событий, что и runFlow — контракт Шага 6);
+ * - состояние — [GeneratorSessionState] (синглтон ВНЕ ViewModel):
+ *   сессия выполняется foreground-сервисом [GeneratorService] и переживает
+ *   уход с экрана/сворачивание/Doze/пересоздание Activity; возврат на
+ *   экран показывает актуальный прогресс/финал;
+ * - старт — предстартовый чек скан-бюджета (K4, этап 6) → команда сервису;
+ *   остановка — команда сервису (событие Cancelled с накопленным топом);
+ * - подтверждение выхода (K5a): при активной сессии «Назад» открывает
+ *   диалог «Свернуть (продолжить в фоне) / Остановить / Отмена» — без
+ *   подтверждения сессия не теряется;
  * - «Закрепить» → OwnList.add (дедуп по тексту готов, грилинг A5);
- * - прогресс-бары https/видео карточки — из кэша (Шаг 4) ПОСЛЕ
- *   терминала сессии ([StrategyCache], локальный JSON — без сети);
  * - дисклеймер батареи §8 — BatteryManager при старте (заряд < 20 %);
  * - вход — пункт хаба «Режимы» (ModesActivity); ручная проверка
  *   вёрстки на устройстве — пользователь (критерии приёмки №6–№8).
@@ -51,20 +63,31 @@ class GeneratorActivity : BaseActivity() {
     )
 
     /** ViewModel — фабрика с Android-зависимостями экрана (инъекции
-     *  GeneratorViewModel; сама ViewModel — чистая JVM-логика). */
+     *  GeneratorViewModel; состояние — синглтон [GeneratorSessionState],
+     *  команды — интенты [GeneratorService]; сама ViewModel — чистая
+     *  JVM-логика). */
     private val viewModel: GeneratorViewModel by lazy {
         val prefs = getPreferences()
-        val orchestrator = GeneratorOrchestrator(applicationContext)
-        val cache = StrategyCache.forContext(applicationContext)
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = GeneratorViewModel(
-                starter = { params, onEvent -> orchestrator.run(params, onEvent) },
+                store = GeneratorSessionState,
+                startCommand = { params, resume ->
+                    GeneratorService.start(applicationContext, params, resume)
+                },
+                stopCommand = { GeneratorService.stop(applicationContext) },
                 pinCommand = { cli -> OwnList.add(prefs, cli) },
-                snapshotProvider = { cli, fingerprint -> loadBestMetrics(cache, cli, fingerprint) },
                 batteryLevel = { readBatteryPercent() },
             ) as T
         }).get(GeneratorViewModel::class.java)
+    }
+
+    /** K5a: подтверждение выхода при активной сессии (без него сессия
+     *  терялась вместе с экраном). */
+    private val exitGuard = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            if (viewModel.isRunning) showExitDialog() else finish()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,8 +101,14 @@ class GeneratorActivity : BaseActivity() {
         binding.genTopRecycler.layoutManager = LinearLayoutManager(this)
         binding.genTopRecycler.adapter = topAdapter
         binding.genStartStop.setOnClickListener {
-            if (viewModel.isRunning) viewModel.stop() else viewModel.start()
+            if (viewModel.isRunning) viewModel.stop() else requestStartWithBudgetCheck()
         }
+        onBackPressedDispatcher.addCallback(this, exitGuard)
+
+        // K4 (этап 6): диалог подтверждения скан-бюджета на экране
+        // генератора — при достижении порога в ходе сессии пользователь
+        // видит «Продолжить/Остановить», а не только уведомление.
+        ScanBudget.observeDialog(this)
 
         // §8: сбор состояния — lifecycleScope + repeatOnLifecycle(STARTED).
         lifecycleScope.launch {
@@ -90,13 +119,137 @@ class GeneratorActivity : BaseActivity() {
     }
 
     override fun onSupportNavigateUp(): Boolean {
-        onBackPressedDispatcher.onBackPressed()
+        onBackPressedDispatcher.onBackPressed() // через exitGuard — K5a
         return true
+    }
+
+    /**
+     * K5a (этап 7): подтверждение выхода при активной сессии.
+     * «Свернуть» — Activity закрывается, сессия продолжается в сервисе;
+     * «Остановить» — команда STOP и закрытие; «Отмена» — остаться.
+     */
+    private fun showExitDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.gen_exit_title)
+            .setMessage(R.string.gen_exit_message)
+            .setPositiveButton(R.string.gen_exit_minimize) { _, _ -> finish() }
+            .setNeutralButton(R.string.gen_exit_stop) { _, _ ->
+                viewModel.stop()
+                finish()
+            }
+            .setNegativeButton(R.string.gen_exit_cancel) { dialog, _ -> dialog.dismiss() }
+            .setCancelable(true)
+            .show()
+    }
+
+    /**
+     * K4 (этап 6), предстартовая политика скан-бюджета: верхняя оценка
+     * соединений сессии ([ScanBudget.estimateConnections], кэш-попадания
+     * уменьшают фактический объём — оценка сверху). Если текущее часовое
+     * окно не покроет объём и не подтверждено — явный диалог
+     * «Продолжить» ([ScanBudget.confirmCurrentWindow] + старт) /
+     * «Отмена» (сессия не стартует).
+     */
+    private fun requestStartWithBudgetCheck() {
+        val params = readParams()
+        lifecycleScope.launch {
+            val estimated = withContext(Dispatchers.IO) {
+                val domains = DomainListUtils.getActiveDomains(applicationContext).size
+                ScanBudget.estimateConnections(
+                    populationSize = params.populationSize,
+                    generations = params.generations,
+                    runsPerCandidate = 2,
+                    domainsPerRun = domains,
+                    probeSites = QuickProbe.SITES.size,
+                )
+            }
+            if (!ScanBudget.wouldAskInCurrentWindow(applicationContext, estimated)) {
+                maybeOfferResume()
+                return@launch
+            }
+            AlertDialog.Builder(this@GeneratorActivity)
+                .setTitle(R.string.gen_budget_dialog_title)
+                .setMessage(getString(R.string.gen_budget_dialog_message, estimated, ScanBudget.THRESHOLD))
+                .setPositiveButton(R.string.budget_continue) { _, _ ->
+                    ScanBudget.confirmCurrentWindow(applicationContext)
+                    lifecycleScope.launch { maybeOfferResume() }
+                }
+                .setNegativeButton(R.string.budget_stop) { dialog, _ -> dialog.dismiss() }
+                .setCancelable(false)
+                .show()
+        }
+    }
+
+    /**
+     * K5b (этап 8): предложение возобновить прерванную сессию. Чекпоинт
+     * совместим (сеть/профиль/параметры) — диалог «Продолжить с
+     * поколения X/Y» / «Начать заново»; несовместим — только «Начать
+     * заново» (не смешивать оценки разных условий). Чекпоинта нет — старт
+     * с нуля без диалога.
+     */
+    private suspend fun maybeOfferResume() {
+        val params = readParams()
+        val store = SessionCheckpointStore.forContext(applicationContext)
+        val checkpoint = withContext(Dispatchers.IO) { store.load() } ?: run {
+            viewModel.start(resume = false)
+            return
+        }
+        val fingerprint = withContext(Dispatchers.IO) {
+            NetworkFingerprint.current(applicationContext)
+        }
+        val profileHash = GeneratorOrchestrator(applicationContext).currentProfileHash()
+        val compatible = SessionCheckpointStore.isCompatible(
+            checkpoint,
+            fingerprint,
+            profileHash,
+            params,
+        )
+        if (compatible) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.gen_resume_title)
+                .setMessage(
+                    getString(
+                        R.string.gen_resume_message,
+                        checkpoint.generation,
+                        params.generations,
+                        fmt2(bestCheckpointFitness(checkpoint)),
+                    ),
+                )
+                .setPositiveButton(R.string.gen_resume_continue) { _, _ ->
+                    viewModel.start(resume = true)
+                }
+                .setNegativeButton(R.string.gen_resume_fresh) { _, _ ->
+                    viewModel.start(resume = false)
+                }
+                .setCancelable(true)
+                .show()
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.gen_resume_title)
+                .setMessage(R.string.gen_resume_incompatible)
+                .setPositiveButton(R.string.gen_resume_fresh) { _, _ ->
+                    viewModel.start(resume = false)
+                }
+                .setNegativeButton(R.string.gen_exit_cancel) { dialog, _ -> dialog.dismiss() }
+                .setCancelable(true)
+                .show()
+        }
+    }
+
+    /** Лучший fitness популяции чекпоинта (для сообщения диалога). */
+    private fun bestCheckpointFitness(checkpoint: SessionCheckpoint): Float =
+        checkpoint.population.maxOfOrNull { it.fitness } ?: 0f
+
+    /** Параметры сессии из тех же префов, что читает GeneratorService. */
+    private fun readParams(): GenerationParams {
+        val prefs = applicationContext.getPreferences()
+        return GenerationParams.fromPrefs { key -> prefs.getString(key, null) }
     }
 
     // ----------------------------------------------------------- рендер
 
-    /** Рендер [GeneratorUiState] — единственный источник значений экрана. */
+    /** Рендер [io.github.romanvht.byedpi.generator.ui.GeneratorUiState] —
+     *  единственный источник значений экрана. */
     private fun render(state: io.github.romanvht.byedpi.generator.ui.GeneratorUiState) {
         with(binding) {
             genBatteryWarning.isVisible = state.batteryWarning
@@ -106,6 +259,7 @@ class GeneratorActivity : BaseActivity() {
                     SessionMessage.TARGET_REACHED -> R.string.gen_msg_target
                     SessionMessage.GENERATIONS_DONE -> R.string.gen_msg_generations
                     SessionMessage.STOPPED -> R.string.gen_msg_stopped
+                    SessionMessage.ERROR -> R.string.gen_msg_error
                     SessionMessage.INTERRUPTED -> R.string.gen_msg_interrupted
                     null -> R.string.gen_msg_idle
                 },
@@ -166,25 +320,10 @@ class GeneratorActivity : BaseActivity() {
 
     // ------------------------------------------------------- инъекции
 
-    /**
-     * Метрики лучшей стратегии для баров карточки (§8): запись кэша по cli
-     * (Шаг 4; локальный JSON, без сети; all() — без reuse-политики get:
-     * карточка показывает ЧЕСТНЫЕ метрики последнего прогона даже слабой
-     * стратегии — stale/TTL решают reuse, не отображение).
-     */
-    private suspend fun loadBestMetrics(
-        cache: StrategyCache,
-        cli: String,
-        @Suppress("UNUSED_PARAMETER") fingerprint: String,
-    ): BestMetrics? {
-        val entry = cache.all().firstOrNull { it.cli == cli } ?: return null
-        return BestMetrics(https = entry.result.https, videoStart = entry.result.videoStart)
-    }
-
     /** Заряд батареи в процентах (BatteryManager, без разрешений §8).
      *  Недоступен (эмулятор/service) — < 0: предупреждение не показывается. */
     private fun readBatteryPercent(): Int {
-        val bm = getSystemService(BatteryManager::class.java) ?: return -1
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return -1
         val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         return if (level in 1..100) level else -1
     }

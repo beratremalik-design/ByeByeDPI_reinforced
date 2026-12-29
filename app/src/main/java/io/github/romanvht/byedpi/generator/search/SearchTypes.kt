@@ -19,7 +19,16 @@ import io.github.romanvht.byedpi.generator.x2.X2Result
  *        поколение без изменений (2, границы 1..4);
  * @param targetFitness целевой fitness: поиск останавливается, как только
  *        лучшая стратегия достигает его (0.85);
- * @param concurrency максимум ПАРАЛЛЕЛЬНЫХ X2-прогонов (3, границы 1..4);
+ * @param concurrency максимум ПАРАЛЛЕЛЬНЫХ X2-прогонов (1, границы 1..4 —
+ *        зарезервированы). ЭТАП 2 (K1a): дефолт = 1 — нативная сессия
+ *        (`:native`-процесс) обслуживает ОДНОГО клиента; параллельные
+ *        прогоны к одному NativeSession ломают друг друга (ответы уходят
+ *        последнему клиенту, остальные падают по таймауту). Реальный
+ *        параллелизм вернётся ТОЛЬКО после пула независимых движков
+ *        (отдельные порты/процессы); Android-фасад дополнительно
+ *        сериализует прогоны общим мьютексом ([io.github.romanvht
+ *        .byedpi.generator.orchestrator.FacadeX2Runner]) и зажимает
+ *        concurrency в 1;
  * @param seedStrategies начальные стратегии: пак S №1..№22, OwnList,
  *        «история» из кэша (cli-строки → fromCli; сборка — Шаг 6).
  *        Валидные (ConstraintEngine) идут в популяцию первыми в порядке
@@ -68,7 +77,14 @@ data class SearchConfig(
         const val DEFAULT_CROSSOVER = 0.3
         const val DEFAULT_ELITISM = 2
         const val DEFAULT_TARGET = 0.85f
-        const val DEFAULT_CONCURRENCY = 3
+
+        /**
+         * Дефолтный максимум параллельных X2-прогонов (этап 2, K1a): 1 —
+         * одна нативная сессия на процесс обслуживает одного клиента.
+         * Параллелизм включится только после пула независимых движков
+         * (см. KDoc [SearchConfig]).
+         */
+        const val DEFAULT_CONCURRENCY = 1
 
         // Границы master-promt §5.
         const val POP_MIN = 8
@@ -122,15 +138,57 @@ fun interface X2Runner {
 }
 
 /**
+ * Статус оценки особи (P4, этап 12): ошибки X2 перестают быть
+ * неотличимы от плохой стратегии (fitness 0.0) — статус доходит до
+ * [SearchResult]/статистики/UI, ошибки НЕ искажают важности параметров.
+ */
+enum class EvaluationStatus {
+    /** Успешный X2-прогон. */
+    OK,
+
+    /** Fitness взят из кэша (прогон X2 не выполнялся). */
+    FROM_CACHE,
+
+    /** Прогон не дал балла чекера (https == null / total ≤ 0). */
+    PARSE_ERROR,
+
+    /** Ошибка/занятость движка (включая EngineBusyException). */
+    ENGINE_ERROR,
+
+    /** Стартовый таймаут движка (EngineStartTimeoutException). */
+    TIMEOUT,
+
+    /** Отказ скан-бюджета (остановка поиска — отдельный исход). */
+    BUDGET_STOP,
+}
+
+/**
+ * Ошибка оценки X2-прогона с классификацией (P4, этап 12): типизированные
+ * исключения вместо неотличимого null. [status] — классификация для
+ * [EvaluationStatus]. НЕ подкласс CancellationException: ошибка прогона —
+ * не отмена пользователя (этап 4).
+ */
+open class X2EvaluationException(
+    message: String,
+    val status: EvaluationStatus,
+) : Exception(message)
+
+/** Отчёт/результат бенчмарка без валидного балла чекера → PARSE_ERROR. */
+class X2ParseException(message: String) : X2EvaluationException(message, EvaluationStatus.PARSE_ERROR)
+
+/**
  * Особь популяции: стратегия + канонический CLI + fitness.
  *
  * @param fromCache true — fitness взят из кэша (прогон X2 не выполнялся).
+ * @param status статус оценки (P4, этап 12; OK — по умолчанию для
+ *        особей, перенесённых без переоценки — элита/выжившие).
  */
 data class Individual(
     val strategy: Strategy,
     val cli: String,
     val fitness: Float,
     val fromCache: Boolean = false,
+    val status: EvaluationStatus = EvaluationStatus.OK,
 )
 
 /** Причина остановки поиска. */
@@ -143,6 +201,29 @@ enum class TerminationReason {
 
     /** Отмена корутины — нормальный сценарий (нюансы п. 9/13). */
     CANCELLED,
+
+    /**
+     * Отказ скан-бюджета ([io.github.romanvht.byedpi.utility
+     * .ScanBudgetStoppedException], K3/K4, этап 4): поиск остановлен по
+     * лимиту диагностических соединений — НЕ отмена пользователя;
+     * сессия возвращает накопленный результат как Error с partialResult.
+     */
+    BUDGET_STOPPED,
+
+    /**
+     * Порог ошибок X2 (P4, этап 12): доля ошибок в поколении > 50 % (при
+     * ≥ 4 оценках) или 4 ошибки подряд — поиск остановлен с накопленным
+     * результатом; сессия отдаёт Error с partialResult и понятной
+     * диагностикой (не «успешные нули»).
+     */
+    ERROR_THRESHOLD,
+
+    /**
+     * Смена сети в ходе сессии (P2, этап 15): отпечаток не совпал —
+     * накопленный топ сохраняется, новые оценки под старым отпечатком
+     * не пишутся; сессия отдаёт Error с partialResult и понятным текстом.
+     */
+    NETWORK_CHANGED,
 }
 
 /**
@@ -174,6 +255,14 @@ data class SearchResult(
     val frozen: Set<String>,
     val x2Runs: Int,
     val cacheHits: Int,
+    /** Число ошибочных оценок за сессию (P4, этап 12; статусы ≠ OK/FROM_CACHE). */
+    val errorCount: Int = 0,
+    /** Время поиска, мс (от вызова search до результата). */
+    val durationMs: Long = 0,
+    /** Распределение статусов оценок (P4; пусто — оценок не было). */
+    val statusCounts: Map<EvaluationStatus, Int> = emptyMap(),
+    /** Последняя ошибка оценки (человекочитаемая, для диагностики). */
+    val lastError: String? = null,
 )
 
 /**

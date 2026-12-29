@@ -33,6 +33,11 @@ object GeneratorUiReducer {
             isRunning = true,
             currentGeneration = 0,
             totalGenerations = event.generations,
+            evaluatedCandidates = 0,
+            totalCandidates = event.populationSize * (event.generations + 1),
+            cacheHits = 0,
+            x2Errors = 0,
+            elapsedMs = 0L,
             bestFitness = -1f,
             bestCli = null,
             bestFromCache = false,
@@ -46,6 +51,14 @@ object GeneratorUiReducer {
             sessionMessage = SessionMessage.RUNNING,
             pinMessage = null,
             networkFingerprint = event.networkFingerprint,
+        )
+
+        is GenerationEvent.Progress -> state.copy(
+            // P5 (этап 12): счётчики живого прогресса; best/топ НЕ сбрасываются.
+            evaluatedCandidates = event.evaluatedTotal,
+            cacheHits = event.cacheHits,
+            x2Errors = event.errorCount,
+            elapsedMs = event.elapsedMs,
         )
 
         is GenerationEvent.GenerationCompleted -> state.copy(
@@ -70,11 +83,34 @@ object GeneratorUiReducer {
 
         is GenerationEvent.Cancelled -> terminal(state, event.result) { SessionMessage.STOPPED }
 
-        is GenerationEvent.Error -> state.copy(
-            isRunning = false,
-            canPinTop = false,
-            error = event.message,
-        )
+        is GenerationEvent.Error -> {
+            // P5.3 (этапы 6/12): ошибка сессии — isRunning=false, статус
+            // ERROR (не «Генерация идёт» и не «Остановлено»); при частичном
+            // итоге (скан-бюджет — Error с partialResult, этап 4) таблица
+            // топ-5/карточка заполняются накопленным результатом, «Закрепить»
+            // доступно по непустому топу.
+            val partial = event.partialResult
+            val best = partial?.best
+            state.copy(
+                isRunning = false,
+                canPinTop = partial?.top?.isNotEmpty() == true,
+                error = event.message,
+                sessionMessage = SessionMessage.ERROR,
+                currentGeneration = partial?.generations ?: state.currentGeneration,
+                bestFitness = best?.fitness ?: state.bestFitness,
+                bestCli = best?.cli ?: state.bestCli,
+                bestFromCache = best?.fromCache ?: state.bestFromCache,
+                topStrategies = partial?.top?.take(TOP_TABLE_SIZE)
+                    ?.mapIndexed { i, individual ->
+                        UiStrategyRow(position = i + 1, cli = individual.cli, fitness = individual.fitness)
+                    }
+                    ?: state.topStrategies,
+                importantParams = partial?.importance
+                    ?.let { topImportance(it) }
+                    ?.ifEmpty { state.importantParams }
+                    ?: state.importantParams,
+            )
+        }
     }
 
     /**

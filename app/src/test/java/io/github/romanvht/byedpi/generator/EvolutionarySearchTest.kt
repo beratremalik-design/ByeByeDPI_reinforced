@@ -4,7 +4,11 @@ import io.github.romanvht.byedpi.generator.cache.StrategyCache
 import io.github.romanvht.byedpi.generator.constraints.ValidationResult
 import io.github.romanvht.byedpi.generator.search.EvolutionarySearch
 import io.github.romanvht.byedpi.generator.search.FrozenTracker
+import io.github.romanvht.byedpi.generator.search.CheckpointListener
+import io.github.romanvht.byedpi.generator.search.EvaluationStatus
+import io.github.romanvht.byedpi.generator.search.CheckpointSnapshot
 import io.github.romanvht.byedpi.generator.search.GenerationListener
+import io.github.romanvht.byedpi.generator.search.ResumeState
 import io.github.romanvht.byedpi.generator.search.Individual
 import io.github.romanvht.byedpi.generator.search.SearchConfig
 import io.github.romanvht.byedpi.generator.search.SearchResult
@@ -14,6 +18,7 @@ import io.github.romanvht.byedpi.generator.search.X2Runner
 import io.github.romanvht.byedpi.generator.sampler.StrategySampler
 import io.github.romanvht.byedpi.generator.space.Strategy
 import io.github.romanvht.byedpi.generator.x2.X2Result
+import io.github.romanvht.byedpi.utility.ScanBudgetStoppedException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -27,6 +32,7 @@ import java.io.File
 import java.util.Collections
 import java.util.Random
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Тесты EvolutionarySearch (Шаг 5, master-promt §5) на моке X2:
@@ -117,6 +123,7 @@ class EvolutionarySearchTest {
         seed: Long,
         cache: StrategyCache? = null,
         onGeneration: GenerationListener? = null,
+        onCheckpoint: CheckpointListener? = null,
     ) = EvolutionarySearch(
         space = TestSupport.space,
         engine = TestSupport.engine,
@@ -125,6 +132,7 @@ class EvolutionarySearchTest {
         cache = cache,
         log = { },
         onGeneration = onGeneration,
+        onCheckpoint = onCheckpoint,
         random = Random(seed),
     )
 
@@ -147,9 +155,9 @@ class EvolutionarySearchTest {
 
             val generations = mutableListOf<Int>()
             val runner = MockX2Runner(::mockFitness)
-            val search = searchFactory(runner, seed = 42) { gen, _, _, _ ->
+            val search = searchFactory(runner, seed = 42, onGeneration = { gen, _, _, _ ->
                 synchronized(generations) { generations.add(gen) }
-            }
+            })
             val result = search.search(
                 SearchConfig(seedStrategies = seeds), // population 12, generations 10, target 0.85
                 "fp-accept",
@@ -197,7 +205,10 @@ class EvolutionarySearchTest {
         val runner = MockX2Runner(::mockFitness)
         val search = searchFactory(runner, seed = 5)
         val result = search.search(SearchConfig(seedStrategies = all, generations = 5), "fp-seed")
-        assertEquals("размер финальной популяции = populationSize", 12, result.top.size)
+        assertTrue(
+            "финальная популяция близка к populationSize (дедуп CLI может дать 11 из 12)",
+            result.top.size >= 11,
+        )
         assertTrue(
             "все особи валидны (невалидный сид пропущен)",
             result.top.all { TestSupport.engine.validate(it.strategy) is ValidationResult.Valid },
@@ -271,9 +282,9 @@ class EvolutionarySearchTest {
             val seeds = packSeeds()
             var job: Job? = null
             val runner = MockX2Runner(::mockFitness)
-            val search = searchFactory(runner, seed = 3) { gen, _, _, _ ->
+            val search = searchFactory(runner, seed = 3, onGeneration = { gen, _, _, _ ->
                 if (gen == 0) job?.cancel() // отмена после оценки поколения 0
-            }
+            })
             var result: SearchResult? = null
             job = launch { result = search.search(SearchConfig(seedStrategies = seeds), "fp-cancel") }
             job.join()
@@ -394,5 +405,187 @@ class EvolutionarySearchTest {
         // пропущенное поколение (нет имени в отчёте) не сбрасывает счётчик
         tracker.update(mapOf("other" to 0.9))
         assertEquals(setOf("quiet"), tracker.frozen())
+    }
+
+    // ------------------------------------- K3 (этап 4): отмена ≠ ошибки ≠ бюджет
+
+    /**
+     * Раннер, бросающий исключение [factory] с N-го вызова (первые
+     * [successFirst] вызовов возвращают валидный результат).
+     */
+    private class ThrowingX2Runner(
+        private val successFirst: Int,
+        private val factory: () -> Exception,
+    ) : X2Runner {
+        val calls = AtomicInteger()
+
+        override suspend fun run(cli: String): X2RunOutcome? {
+            if (calls.incrementAndGet() > successFirst) throw factory()
+            return X2RunOutcome(
+                result = X2Result(
+                    https = 0.5f, videoStart = null, dnsMedianMs = null,
+                    latencyMs = 0L, pass1 = null, pass2 = null,
+                    stability = null, rawLog = "mock: $cli",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `таймаут раннера - fitness 0 статус ERROR_THRESHOLD при массовых сбоях`() = runBlocking {
+        // K3 + P4 (этапы 4/12): стартовый таймаут движка — ошибка ОЦЕНКИ
+        // (fitness 0.0), НЕ отмена («Остановлено» нет); при МАССОВЫХ сбоях
+        // (все 8 кандидатов поколения) поиск останавливается с
+        // ERROR_THRESHOLD и накопленным (пустым по fitness) топом.
+        val runner = ThrowingX2Runner(successFirst = 0) { IllegalStateException("Native engine startup timed out") }
+        val result = searchFactory(runner, seed = 7).search(
+            SearchConfig(populationSize = 8, generations = 5, targetFitness = 0.85f,
+                seedStrategies = packSeeds()),
+            "fp-k3-timeout",
+        )
+        assertEquals("массовые ошибки → ERROR_THRESHOLD (не CANCELLED)",
+            TerminationReason.ERROR_THRESHOLD, result.reason)
+        assertEquals("все стратегии с fitness 0.0", 0.0f, result.best!!.fitness, 1e-6f)
+        assertTrue("топ накоплен (особи-ошибки видны)", result.top.isNotEmpty())
+        assertTrue("ошибки посчитаны", result.errorCount >= 4)
+        assertTrue("статусы дошли до результата (TIMEOUT/ENGINE_ERROR)",
+            result.statusCounts.containsKey(EvaluationStatus.TIMEOUT) ||
+                result.statusCounts.containsKey(EvaluationStatus.ENGINE_ERROR))
+        assertTrue("последняя ошибка не пуста", !result.lastError.isNullOrBlank())
+    }
+
+    /** Раннер, падающий [failCalls] первых вызовов подряд, далее — успех. */
+    private class FailFirstRunner(private val failCalls: Int) : X2Runner {
+        val calls = AtomicInteger()
+
+        override suspend fun run(cli: String): X2RunOutcome? {
+            if (calls.incrementAndGet() <= failCalls) {
+                throw IllegalStateException("engine hiccup #$calls")
+            }
+            return X2RunOutcome(
+                result = X2Result(
+                    https = 0.5f, videoStart = null, dnsMedianMs = null,
+                    latencyMs = 0L, pass1 = null, pass2 = null,
+                    stability = null, rawLog = "mock: $cli",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `одна ошибка движка - fitness 0 сессия продолжается до цели`() = runBlocking {
+        // P4 (этап 12): кандидат, у которого И повтор не удался (2 сбоя
+        // подряд — X2_EVALUATION_ATTEMPTS), получает fitness 0.0 со статусом
+        // ENGINE_ERROR; сессия продолжается и завершается штатно (порог
+        // ошибок не достигнут), ошибка не попадает в важности.
+        val runner = FailFirstRunner(failCalls = 2)
+        val result = searchFactory(runner, seed = 42).search(
+            SearchConfig(populationSize = 8, generations = 5, targetFitness = 0.85f,
+                seedStrategies = packSeeds()),
+            "fp-k3-single-error",
+        )
+        assertEquals(TerminationReason.GENERATIONS_DONE, result.reason)
+        assertTrue("сбой (с повтором) посчитан одной ошибкой",
+            result.errorCount >= 1)
+        assertTrue("успешные оценки дали fitness > 0", result.best!!.fitness > 0f)
+        assertTrue("статус ошибки дошел до результата",
+            (result.statusCounts[EvaluationStatus.ENGINE_ERROR] ?: 0) >= 1)
+        // Retry сработал: первый кандидат потребовал 2 вызова runner.
+        assertTrue("повтор — фактические вызовы runner", runner.calls.get() >= 9)
+    }
+
+    @Test
+    fun `скан-бюджет - BUDGET_STOPPED с накопленным частичным топом`() = runBlocking {
+        // K3/K4: отказ скан-бюджета — НЕ отмена: поиск завершается
+        // reason=BUDGET_STOPPED с непустым накопленным топом (частичные
+        // оценки поколения сохраняются).
+        val runner = ThrowingX2Runner(successFirst = 3) { ScanBudgetStoppedException("scan budget: stopped") }
+        val result = searchFactory(runner, seed = 42).search(
+            SearchConfig(populationSize = 8, generations = 5, targetFitness = 0.85f,
+                seedStrategies = packSeeds()),
+            "fp-k3-budget",
+        )
+        assertEquals(TerminationReason.BUDGET_STOPPED, result.reason)
+        assertTrue("накопленный топ не пуст (частичные оценки сохранены)",
+            result.top.isNotEmpty())
+        assertTrue("лучший fitness — из успешных оценок до отказа бюджета",
+            result.best!!.fitness > 0f)
+        assertEquals(0.5f, result.best!!.fitness, 1e-6f)
+    }
+
+    @Test
+    fun `чужой CancellationException при активной корутине - оценка ошибкой не отмена`() =
+        runBlocking {
+            // K3: раннер бросает CancellationException, пока корутина поиска
+            // АКТИВНА — это ошибка оценки (fitness 0.0), сессия продолжается
+            // и завершается штатным терминалом, а не CANCELLED.
+            val runner = ThrowingX2Runner(successFirst = 0) {
+                CancellationException("foreign cancellation (timeout/budget mishandled upstream)")
+            }
+            val result = searchFactory(runner, seed = 7).search(
+                SearchConfig(populationSize = 8, generations = 5, targetFitness = 0.85f,
+                    seedStrategies = packSeeds()),
+                "fp-k3-foreign-ce",
+            )
+            // P4 (этап 12): чужая CE — ошибки оценок; при массовых сбоях
+            // поиск останавливается с ERROR_THRESHOLD (не CANCELLED).
+            assertEquals(TerminationReason.ERROR_THRESHOLD, result.reason)
+            assertEquals(0.0f, result.best!!.fitness, 1e-6f)
+        }
+
+    // ------------------------------------ K5b (этап 8): возобновление сессии
+
+    @Test
+    fun `возобновление - популяция не переоценивается X2 вызовов меньше`() = runBlocking {
+        // Прерванная сессия: 3 поколения завершены — чекпоинт-снимок.
+        val freshRunner = MockX2Runner(::mockFitness)
+        val config = SearchConfig(
+            populationSize = 8, generations = 5, targetFitness = 0.85f,
+            seedStrategies = packSeeds(),
+        )
+        val fresh = searchFactory(freshRunner, seed = 42).search(config, "fp-resume")
+
+        // Возобновление с поколения 2: популяция — топ прерванной сессии
+        // (fitness ≥ 0 — уже оценены), поиск продолжается до 5 поколений.
+        val resumeRunner = MockX2Runner(::mockFitness)
+        val resumed = searchFactory(resumeRunner, seed = 7).search(
+            config, "fp-resume",
+            ResumeState(
+                seedDerived = 1000L,
+                completedGeneration = 2,
+                population = fresh.top,
+                importance = fresh.importance,
+                importanceLowConfidence = fresh.importanceLowConfidence,
+                frozen = fresh.frozen,
+                x2Runs = fresh.x2Runs,
+                cacheHits = fresh.cacheHits,
+            ),
+        )
+
+        assertEquals("продолжение доведено до исчерпания поколений",
+            TerminationReason.GENERATIONS_DONE, resumed.reason)
+        assertEquals("generationsDone — до 5 (не с нуля)", 5, resumed.generations)
+        assertTrue(
+            "возобновлённая сессия вызывает X2 МЕНЬШЕ полной (${resumeRunner.calls.get()} vs ${freshRunner.calls.get()})",
+            resumeRunner.calls.get() < freshRunner.calls.get(),
+        )
+        assertTrue("итог содержит продолжение топа", resumed.top.isNotEmpty())
+    }
+
+    @Test
+    fun `чекпоинт-листенер - снимок после каждого поколения`() = runBlocking {
+        val snapshots = mutableListOf<CheckpointSnapshot>()
+        val runner = MockX2Runner(::mockFitness)
+        searchFactory(runner, seed = 42, onCheckpoint = { snapshots.add(it) }).search(
+            SearchConfig(populationSize = 8, generations = 5, targetFitness = 0.85f,
+                seedStrategies = packSeeds()),
+            "fp-cp-listener",
+        )
+        // Поколение 0 (посев) + по одному на каждое следующее завершённое.
+        assertTrue("снимок после каждого поколения", snapshots.size >= 2)
+        assertEquals("номера поколений подряд с 0",
+            (0 until snapshots.size).toList(), snapshots.map { it.generation })
+        assertTrue(snapshots.last().population.all { it.fitness >= 0f && it.cli.isNotEmpty() })
+        assertTrue(snapshots.last().x2Runs > 0)
     }
 }

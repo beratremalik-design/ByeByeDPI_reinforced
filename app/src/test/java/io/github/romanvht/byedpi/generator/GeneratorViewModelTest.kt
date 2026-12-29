@@ -1,207 +1,164 @@
 package io.github.romanvht.byedpi.generator
 
 import io.github.romanvht.byedpi.generator.orchestrator.GenerationEvent
-import io.github.romanvht.byedpi.generator.orchestrator.GenerationOutcome
 import io.github.romanvht.byedpi.generator.orchestrator.GenerationParams
-import io.github.romanvht.byedpi.generator.search.Individual
-import io.github.romanvht.byedpi.generator.search.SearchResult
-import io.github.romanvht.byedpi.generator.search.TerminationReason
-import io.github.romanvht.byedpi.generator.space.Strategy
-import io.github.romanvht.byedpi.generator.ui.BestMetrics
+import io.github.romanvht.byedpi.generator.service.GeneratorStateStore
+import io.github.romanvht.byedpi.generator.service.GeneratorSessionState
+import io.github.romanvht.byedpi.generator.ui.GeneratorUiReducer
+import io.github.romanvht.byedpi.generator.ui.GeneratorUiState
 import io.github.romanvht.byedpi.generator.ui.GeneratorViewModel
 import io.github.romanvht.byedpi.generator.ui.PinMessage
 import io.github.romanvht.byedpi.generator.ui.SessionMessage
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ViewModel экрана генератора на JVM (чек-лист §7 п.5: «ViewModel/UiState-
- * редукции событий на JVM (колбэк Flow — фиктивный сбор runFlow)»):
- * - сессия — suspend-путь [GeneratorViewModel.SessionStarter] (фейк
- *   повторяет контракт GeneratorOrchestrator.run: события через колбэк,
- *   итог — GenerationOutcome);
- * - остановка кнопкой → Cancelled-событие с накопленным топом ДОХОДИТ до
- *   редукции (ключевое свойство suspend-пути — см. KDoc ViewModel Шага 7;
- *   Flow-вариант runFlow теряет терминал при отмене коллектора — тест Шага 6);
- * - диспетчер сессии — Dispatchers.Unconfined (инъекция; Main на JVM нет);
- *   runBlocking — паттерн тестов Шагов 5–6 (kotlinx-coroutines-test не
- *   добавляется — зависимости не расширяются).
+ * ViewModel экрана генератора на JVM (K5a, этап 7 — осознанное изменение
+ * контракта, см. KDoc ViewModel):
+ * - сессия ВНЕ ViewModel — в foreground-сервисе; ViewModel — читатель
+ *   состояния ([GeneratorStateStore]) и маршрутизатор команд
+ *   ([startCommand]/[stopCommand]);
+ * - [start]/[stop] не запускают корутины — только команды (проверяются
+ *   счётчиком вызовов);
+ * - «Закрепить»/«Отбросить» — локальные действия через хранилище;
+ * - батарея — дисклеймер при < 20 %.
+ *
+ * Фейк-хранилище — [FakeStore] над MutableStateFlow (prod — синглтон
+ * [GeneratorSessionState]).
  */
 class GeneratorViewModelTest {
 
-    private val fp = FP_TEST
-
-    /**
-     * Фейк сессии: Started → блокировка на [gate] (если задана) →
-     * при отмене — Cancelled с накопленным топом (поведение EvolutionarySearch
-     * Шага 5: ловит CancellationException и возвращает partial).
-     */
-    private class FakeStarter(
-        private val gate: CompletableDeferred<Unit>? = null,
-        val snapshot: BestMetrics? = null,
-    ) : GeneratorViewModel.SessionStarter {
-        val paramsLog = mutableListOf<GenerationParams>()
-
-        override suspend fun start(
-            params: GenerationParams,
-            onEvent: (GenerationEvent) -> Unit,
-        ): GenerationOutcome {
-            paramsLog.add(params)
-            onEvent(startedEvent(FP_TEST))
-            onEvent(
-                GenerationEvent.GenerationCompleted(
-                    0, 0.1f, "cli-1", mapOf("split" to 0.7), false,
-                ),
-            )
-            onEvent(GenerationEvent.StrategyFound(0, 0.1f, "cli-1", fromCache = false))
-            if (gate != null) {
-                try {
-                    gate.await()
-                } catch (e: CancellationException) {
-                    // Эволюционный поиск возвращает накопленное (Шаг 5).
-                    onEvent(GenerationEvent.Cancelled(result(3, TerminationReason.CANCELLED)))
-                    return GenerationOutcome.Cancelled(result(3, TerminationReason.CANCELLED))
-                }
-            }
-            onEvent(GenerationEvent.Completed(result(3)))
-            return GenerationOutcome.Completed(result(3))
+    /** Фейк-хранилище состояния (та же редукция, что в prod). */
+    private class FakeStore : GeneratorStateStore {
+        private val _state = MutableStateFlow(GeneratorUiReducer.initial())
+        override val state: StateFlow<GeneratorUiState> = _state
+        override fun apply(reduce: (GeneratorUiState) -> GeneratorUiState) {
+            _state.value = reduce(_state.value)
         }
     }
 
+    /** Фейк-сторе с предзапущенной сессией (isRunning=true). */
+    private fun runningStore(): FakeStore = FakeStore().also {
+        it.apply { s ->
+            GeneratorUiReducer.reduce(
+                s,
+                GenerationEvent.Started(12, 10, 0.85f, 22, 0, "fp"),
+            )
+        }
+    }
+
+    private class Commands {
+        var starts = 0
+        var stops = 0
+        val params = mutableListOf<GenerationParams>()
+        val resumes = mutableListOf<Boolean>()
+        fun start(p: GenerationParams, resume: Boolean = false) {
+            starts++
+            params.add(p)
+            resumes.add(resume)
+        }
+        fun stop() { stops++ }
+    }
+
     private fun viewModel(
-        starter: GeneratorViewModel.SessionStarter,
+        store: GeneratorStateStore = FakeStore(),
         pin: (String) -> Boolean = { false },
         battery: () -> Int = { -1 },
-        snapshotProvider: suspend (String, String) -> BestMetrics? = { _, _ -> null },
-    ) = GeneratorViewModel(
-        starter = starter,
-        pinCommand = pin,
-        snapshotProvider = snapshotProvider,
-        batteryLevel = battery,
-        sessionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
-    )
+        commands: Commands = Commands(),
+    ): Pair<GeneratorViewModel, Commands> {
+        val vm = GeneratorViewModel(
+            store = store,
+            startCommand = { p, resume -> commands.start(p, resume) },
+            stopCommand = { commands.stop() },
+            pinCommand = pin,
+            batteryLevel = battery,
+        )
+        return vm to commands
+    }
 
-    // ------------------------------------------------------- полная сессия
+    // ------------------------------------------------------- команды
 
     @Test
-    fun `start reduces events to completed state`() = runBlocking {
-        val starter = FakeStarter()
-        val vm = viewModel(starter)
-
-        assertFalse(vm.uiState.value.isRunning)
-        vm.start()
-        val state = vm.uiState.value
-        assertFalse(state.isRunning)
-        assertTrue(state.canPinTop)
-        assertEquals(10, state.totalGenerations)
-        assertEquals(fp, state.networkFingerprint)
-        assertEquals(SessionMessage.GENERATIONS_DONE, state.sessionMessage)
-        assertEquals(3, state.topStrategies.size)
-        // best терминала — SearchResult.best (cli-1, fitness 0.2), он же финальный.
-        assertEquals(0.2f, state.bestFitness)
-        assertEquals("cli-1", state.bestCli)
-        assertNull(state.error)
-        // Важности события GenerationCompleted дошли до блока.
-        assertEquals(0.7, state.importantParams.firstOrNull()?.importance ?: 0.0, 1e-9)
+    fun `start forwards command with params`() {
+        val (vm, commands) = viewModel()
+        vm.start(GenerationParams(populationSize = 10, generations = 7))
+        assertEquals(1, commands.starts)
+        assertEquals(10, commands.params.single().populationSize)
+        assertEquals(7, commands.params.single().generations)
     }
 
     @Test
-    fun `snapshot metrics loaded after terminal`() = runBlocking {
-        val starter = FakeStarter(snapshot = BestMetrics(https = 0.7f, videoStart = 0.5f))
-        val vm = viewModel(starter, snapshotProvider = { _, _ -> requireNotNull(starter.snapshot) })
+    fun `start default params`() {
+        val (vm, commands) = viewModel()
         vm.start()
-        assertEquals(0.7f, vm.uiState.value.bestHttps)
-        assertEquals(0.5f, vm.uiState.value.bestVideo)
+        assertEquals(GenerationParams(), commands.params.single())
     }
 
     @Test
-    fun `battery warning set at start when level below 20`() = runBlocking {
-        val vm = viewModel(FakeStarter(), battery = { 15 })
+    fun `double start is a no-op while session is running`() {
+        val store = runningStore()
+        val (vm, commands) = viewModel(store = store)
+        assertTrue(vm.isRunning)
         vm.start()
-        assertTrue(vm.uiState.value.batteryWarning)
+        assertEquals("второй старт при активной сессии — no-op", 0, commands.starts)
     }
 
     @Test
-    fun `battery warning absent when level unknown or high`() = runBlocking {
-        val vm = viewModel(FakeStarter(), battery = { -1 })
-        vm.start()
-        assertFalse(vm.uiState.value.batteryWarning)
-
-        val vm2 = viewModel(FakeStarter(), battery = { 80 })
-        vm2.start()
-        assertFalse(vm2.uiState.value.batteryWarning)
-    }
-
-    @Test
-    fun `double start is a no-op while session is running`() = runBlocking {
-        val gate = CompletableDeferred<Unit>()
-        val starter = FakeStarter(gate = gate)
-        val vm = viewModel(starter)
-        vm.start(GenerationParams(populationSize = 10))
-        vm.start(GenerationParams(populationSize = 16))
-        assertEquals("второй старт проигнорирован", 1, starter.paramsLog.size)
+    fun `stop forwards command`() {
+        val (vm, commands) = viewModel(store = runningStore())
         vm.stop()
-    }
-
-    // ---------------------------------------------------------- остановка
-
-    @Test
-    fun `stop delivers Cancelled terminal with accumulated top`() = runBlocking {
-        val gate = CompletableDeferred<Unit>()
-        val starter = FakeStarter(gate = gate)
-        val vm = viewModel(starter)
-        vm.start()
-        assertTrue(vm.uiState.value.isRunning)
-
-        vm.stop() // cancel job → search возвращает partial → Cancelled-событие
-        val state = vm.uiState.value
-        assertFalse(state.isRunning)
-        assertTrue(state.canPinTop)
-        assertEquals(SessionMessage.STOPPED, state.sessionMessage)
-        assertEquals("накопленный топ доставлен редукции", 3, state.topStrategies.size)
-        assertEquals("cli-1", state.bestCli)
-        assertNull(state.error)
+        assertEquals(1, commands.stops)
     }
 
     @Test
-    fun `restart works after stop`() = runBlocking {
-        val gate = CompletableDeferred<Unit>()
-        val starter = FakeStarter(gate = gate)
-        val vm = viewModel(starter)
-        vm.start()
-        vm.stop()
+    fun `uiState exposes store state`() {
+        val store = FakeStore()
+        val (vm, _) = viewModel(store = store)
         assertFalse(vm.uiState.value.isRunning)
+        store.apply { GeneratorUiReducer.reduce(it, GenerationEvent.Started(12, 10, 0.85f, 22, 0, "fp")) }
+        assertTrue("состояние приходит из хранилища (сервис)", vm.uiState.value.isRunning)
+        assertTrue(vm.isRunning)
+    }
 
-        // Состояние сессии только локальное (Шаг 6) — новый запуск — полная сессия.
-        val starter2 = FakeStarter()
-        val vm2 = viewModel(starter2)
-        vm2.start()
-        assertTrue(vm2.uiState.value.canPinTop)
-        assertFalse(vm2.uiState.value.isRunning)
-        assertEquals(1, starter2.paramsLog.size)
+    // -------------------------------------------------------- батарея
+
+    @Test
+    fun `battery warning set at start when level below 20`() {
+        val store = FakeStore()
+        val (vm, _) = viewModel(store = store, battery = { 15 })
+        vm.start()
+        assertTrue(store.state.value.batteryWarning)
+    }
+
+    @Test
+    fun `battery warning absent when level unknown or high`() {
+        val store1 = FakeStore()
+        viewModel(store1, battery = { -1 }).first.start()
+        assertFalse(store1.state.value.batteryWarning)
+
+        val store2 = FakeStore()
+        viewModel(store2, battery = { 80 }).first.start()
+        assertFalse(store2.state.value.batteryWarning)
     }
 
     // -------------------------------------------------- таблица топ-5
 
     @Test
-    fun `pin calls OwnList command only after terminal`() = runBlocking {
-        val gate = CompletableDeferred<Unit>()
+    fun `pin calls OwnList command only after terminal`() {
         val pins = mutableListOf<String>()
-        val vm = viewModel(FakeStarter(gate = gate), pin = {
-            pins.add(it); true
-        })
-        vm.start()
-        // Сессия идёт — pin недоступен.
+        val store = runningStore() // сессия идёт — pin недоступен
+        val (vm, _) = viewModel(store = store, pin = { pins.add(it); true })
         vm.pin("cli-1")
         assertEquals("до терминала закрепления нет", 0, pins.size)
-        vm.stop()
 
+        // Терминал (сервис прислал Cancelled с накопленным топом).
+        store.apply {
+            GeneratorUiReducer.reduce(it, GenerationEvent.Cancelled(terminalResult()))
+        }
         vm.pin("cli-2")
         assertEquals(1, pins.size)
         assertEquals("cli-2", pins.single())
@@ -210,50 +167,64 @@ class GeneratorViewModelTest {
     }
 
     @Test
-    fun `pin failure reports validation message`() = runBlocking {
-        val vm = viewModel(FakeStarter(), pin = { false })
-        vm.start()
+    fun `pin failure reports validation message`() {
+        val store = FakeStore().also {
+            it.apply { s -> GeneratorUiReducer.reduce(s, GenerationEvent.Cancelled(terminalResult())) }
+        }
+        val (vm, _) = viewModel(store = store, pin = { false })
         vm.pin("cli-1")
         assertEquals(PinMessage.PIN_FAILED, vm.uiState.value.pinMessage)
         assertFalse(vm.uiState.value.topStrategies[0].pinned)
     }
 
     @Test
-    fun `discard removes row from table`() = runBlocking {
-        val vm = viewModel(FakeStarter())
-        vm.start()
+    fun `discard removes row from table`() {
+        val store = FakeStore().also {
+            it.apply { s -> GeneratorUiReducer.reduce(s, GenerationEvent.Cancelled(terminalResult())) }
+        }
+        val (vm, _) = viewModel(store = store)
         vm.discard("cli-1")
         val state = vm.uiState.value
         assertEquals(PinMessage.DISCARDED, state.pinMessage)
         assertFalse(state.topStrategies.any { it.cli == "cli-1" })
         assertEquals((1..state.topStrategies.size).toList(), state.topStrategies.map { it.position })
     }
+
+    // --------------------------------- GeneratorSessionState (синглтон)
+
+    @Test
+    fun `singleton store applies events and sessionEnded`() {
+        GeneratorSessionState.reset()
+        assertFalse(GeneratorSessionState.isRunning)
+        GeneratorSessionState.applyEvent(GenerationEvent.Started(12, 10, 0.85f, 22, 0, "fp"))
+        assertTrue(GeneratorSessionState.isRunning)
+        assertEquals(SessionMessage.RUNNING, GeneratorSessionState.state.value.sessionMessage)
+        // Страховка sessionEnded — isRunning=false, INTERRUPTED.
+        GeneratorSessionState.sessionEnded()
+        assertFalse(GeneratorSessionState.isRunning)
+        assertEquals(SessionMessage.INTERRUPTED, GeneratorSessionState.state.value.sessionMessage)
+        GeneratorSessionState.reset()
+    }
 }
 
-// Общие константы/хелперы (топ-уровень — доступны вложенному FakeStarter).
-private const val FP_TEST = "fp-test"
-
-private fun startedEvent(fingerprint: String) = GenerationEvent.Started(
-    populationSize = 12, generations = 10, targetFitness = 0.85f,
-    seedsSupplied = 22, cacheEntries = 0, networkFingerprint = fingerprint,
-)
-
-private fun result(
-    topCount: Int,
-    reason: TerminationReason = TerminationReason.GENERATIONS_DONE,
-): SearchResult {
-    val top = (1..topCount).map {
-        Individual(Strategy(emptyList()), "cli-$it", 0.1f * (topCount - it))
+/** Терминальный результат с топом из 3 стратегий (cli-1..cli-3). */
+private fun terminalResult(): io.github.romanvht.byedpi.generator.search.SearchResult {
+    val top = (1..3).map {
+        io.github.romanvht.byedpi.generator.search.Individual(
+            io.github.romanvht.byedpi.generator.space.Strategy(emptyList()),
+            "cli-$it",
+            0.3f / it,
+        )
     }
-    return SearchResult(
+    return io.github.romanvht.byedpi.generator.search.SearchResult(
         best = top.firstOrNull(),
         top = top,
         generations = 1,
-        reason = reason,
-        importance = mapOf("split" to 0.7),
+        reason = io.github.romanvht.byedpi.generator.search.TerminationReason.CANCELLED,
+        importance = emptyMap(),
         importanceLowConfidence = false,
         frozen = emptySet(),
-        x2Runs = topCount,
+        x2Runs = 3,
         cacheHits = 0,
     )
 }

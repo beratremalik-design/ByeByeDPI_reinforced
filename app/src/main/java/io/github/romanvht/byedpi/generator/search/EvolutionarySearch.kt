@@ -13,11 +13,15 @@ import io.github.romanvht.byedpi.generator.space.Scope
 import io.github.romanvht.byedpi.generator.space.Strategy
 import io.github.romanvht.byedpi.generator.space.StrategyParamSpace
 import io.github.romanvht.byedpi.generator.x2.FitnessCalculator
+import io.github.romanvht.byedpi.services.EngineBusyException
+import io.github.romanvht.byedpi.services.EngineStartTimeoutException
+import io.github.romanvht.byedpi.utility.ScanBudgetStoppedException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Semaphore
@@ -78,9 +82,13 @@ private const val IMPORTANCE_FLOOR = 0.05
  * (с полом). Зафиксировано в ЖУРНАЛЕ S5.
  *
  * ОТМЕНА (cooperative, нюансы п. 9/13): isActive между X2-вызовами и
- * между поколениями; CancellationException ЛОВИТСЯ и возвращает
+ * между поколениями; CancellationException ЛОВИТСЯ ТОЛЬКО при реальной
+ * отмене корутины (!isActive — K3, этап 4: чужой CancellationException при
+ * активной корутине — ошибка оценки, а не «Остановлено») и возвращает
  * [SearchResult] с reason=CANCELLED и накопленным топом (master-promt
  * §5: «возвращает cancelled=true с накопленным»; без исключений в UI).
+ * Отказ скан-бюджета ([ScanBudgetStoppedException]) — отдельный исход:
+ * reason=BUDGET_STOPPED с накопленным (partial) топом — НЕ отмена.
  * Повторный запуск после отмены работает (search — состояние только
  * локальное).
  *
@@ -102,6 +110,17 @@ class EvolutionarySearch(
     private val log: (String) -> Unit = {},
     /** Слушатель прогресса поколений (Flow-контракт Шага 6). */
     private val onGeneration: GenerationListener? = null,
+    /** Приёмник чекпоинтов (K5b, этап 8) — после каждого поколения. */
+    private val onCheckpoint: CheckpointListener? = null,
+    /** Слушатель прогресса ОЦЕНОК (P4, этап 12) — после каждого кандидата. */
+    private val onProgress: ProgressListener? = null,
+    /**
+     * Провайдер АКТУАЛЬНОГО отпечатка сети (P2, этап 15): проверяется перед
+     * каждым поколением; несовпадение с отпечатком сессии → остановка с
+     * NETWORK_CHANGED (оценки не смешиваются между сетями). null — проверка
+     * выключена (JVM-тесты/отпечаток константен).
+     */
+    private val fingerprintProvider: (() -> String)? = null,
     private val random: Random = Random(SecureRandom().nextLong()),
 ) {
 
@@ -110,23 +129,83 @@ class EvolutionarySearch(
      * вызова; возвращает накопленный результат (reason=CANCELLED).
      *
      * @param config конфигурация (границы — см. [SearchConfig]);
-     * @param networkFingerprint отпечаток сети (Шаг 4) — политика кэша.
+     * @param networkFingerprint отпечаток сети (Шаг 4) — политика кэша;
+     * @param resume состояние возобновления (K5b, этап 8; null — новая
+     *        сессия): посев/оценка завершённых поколений не повторяются,
+     *        поиск продолжается с resume.completedGeneration + 1.
      */
-    suspend fun search(config: SearchConfig, networkFingerprint: String): SearchResult {
+    suspend fun search(
+        config: SearchConfig,
+        networkFingerprint: String,
+        resume: ResumeState? = null,
+        profileHash: String = "",
+    ): SearchResult {
         val state = SessionState(
             config = config,
             fingerprint = networkFingerprint,
+            profileHash = profileHash,
             estimator = ParameterImportanceEstimator(space.spec),
             fitnessConfig = fitnessConfig,
         )
+        if (resume != null) restoreResume(state, resume)
         return try {
-            runSearch(state)
+            if (resume == null) runSearch(state) else runSearchResumed(state, resume)
+        } catch (e: NetworkChangedSignal) {
+            // P2 (этап 15): смена сети в ходе сессии — накопленный топ
+            // сохраняется, новые оценки под старым отпечатком не пишутся.
+            log("поиск остановлен: сеть сменилась в ходе сессии (fingerprint mismatch)")
+            state.result(TerminationReason.NETWORK_CHANGED)
+        } catch (e: ErrorThresholdSignal) {
+            // P4 (этап 12): порог ошибок X2 — остановка с накопленным
+            // результатом (не «успешные нули»); сессия отдаст Error с
+            // partialResult и диагностикой.
+            log("поиск остановлен по порогу ошибок X2 после ${state.generationsDone} поколений " +
+                "(ошибок ${state.errorCount}, последняя: ${state.lastError ?: "-"})")
+            state.result(TerminationReason.ERROR_THRESHOLD)
+        } catch (e: ScanBudgetStoppedException) {
+            // K3/K4 (этап 4): отказ скан-бюджета — НЕ отмена пользователя:
+            // накопленный результат с причиной BUDGET_STOPPED; сессия
+            // переведёт это в Error с partialResult (не «Остановлено»).
+            log("поиск остановлен скан-бюджетом после ${state.generationsDone} поколений (x2Runs=${state.x2Runs})")
+            state.result(TerminationReason.BUDGET_STOPPED)
         } catch (e: CancellationException) {
-            // Отмена — НОРМАЛЬНЫЙ сценарий (нюансы п. 13): вернуть
-            // накопленное, не пробрасывать в UI (master-promt §5/§9).
-            log("поиск отменён после ${state.generationsDone} поколений (x2Runs=${state.x2Runs})")
-            state.result(TerminationReason.CANCELLED)
+            // K3 (этап 4): отмена — НОРМАЛЬНЫЙ сценарий (нюансы п. 13) ТОЛЬКО
+            // при реальной отмене корутины; чужой CancellationException при
+            // активной корутине пробрасывается (не маскировать «Остановлено»).
+            if (!currentCoroutineContext().isActive) {
+                log("поиск отменён после ${state.generationsDone} поколений (x2Runs=${state.x2Runs})")
+                state.result(TerminationReason.CANCELLED)
+            } else {
+                throw e
+            }
         }
+    }
+
+    /** Восстановление состояния сессии из чекпоинта (K5b, этап 8). */
+    private fun restoreResume(state: SessionState, resume: ResumeState) {
+        state.generationsDone = resume.completedGeneration
+        state.x2Runs = resume.x2Runs
+        state.cacheHits = resume.cacheHits
+        state.lastImportance = resume.importance
+        state.lastLowConfidence = resume.importanceLowConfidence
+        state.lastPopulation = resume.population
+        state.frozenTracker.restore(resume.frozen)
+        // Восстановление выборки важностей из популяции чекпоинта:
+        // estimator получает те же (cli → фичи, fitness) образцы, что были
+        // накоплены к моменту прерывания (дедуп по unique CLI — п. 12).
+        for (individual in resume.population) {
+            if (individual.cli.isEmpty()) continue
+            if (state.sampledClis.add(individual.cli)) {
+                state.samples.add(
+                    ParameterImportanceEstimator.Sample(
+                        features = state.estimator.extractFeatures(individual.strategy),
+                        fitness = individual.fitness.toDouble(),
+                    ),
+                )
+            }
+        }
+        log("сессия возобновлена с поколения ${resume.completedGeneration} " +
+            "(популяция ${resume.population.size}, x2Runs=${resume.x2Runs})")
     }
 
     private suspend fun runSearch(state: SessionState): SearchResult {
@@ -136,12 +215,13 @@ class EvolutionarySearch(
         //     sampleWeighted до populationSize.
         val seeded = seed(config).map { Individual(it, cli = "", fitness = NOT_EVALUATED) }
         // --- EVALUATION поколения 0 (посевная популяция).
-        var population = evaluate(seeded, state)
+        state.currentGeneration = 0
+        state.currentPopulationSize = seeded.size
+        state.evaluatedInGeneration = 0
+        val population = evaluate(seeded, state)
         state.generationsDone = 0
         updateImportance(population, state)
-        onGeneration?.onGeneration(
-            0, population.best(), state.lastImportance, state.lastLowConfidence,
-        )
+        emitGeneration(state, population, generation = 0)
         if (population.best().fitness >= config.targetFitness) {
             return state.result(TerminationReason.TARGET_REACHED)
         }
@@ -150,61 +230,249 @@ class EvolutionarySearch(
             if (!currentCoroutineContext().isActive) {
                 return state.result(TerminationReason.CANCELLED)
             }
-
-            // --- SELECTION: сортировка; элита; родители — верхняя половина.
-            val sorted = population.sortedByDescending { it.fitness }
-            val elites = sorted.take(config.elitism)
-            val topHalf = sorted.take(max(config.elitism, config.populationSize / 2))
-
-            // --- MUTATION: доля слотов поколения; вес параметра = importance.
-            val slots = config.populationSize - elites.size
-            val nMutants = (config.mutationRate * slots).roundToInt()
-            val mutants = ArrayList<Individual>(nMutants)
-            repeat(nMutants) {
-                val parent = pickParent(topHalf) ?: return@repeat
-                val child = mutate(parent.strategy, state.lastImportance, state.frozen())
-                mutants += Individual(child, cli = "", fitness = NOT_EVALUATED)
-            }
-
-            // --- CROSSOVER: доля слотов поколения; top-half родители.
-            val nChildren = (config.crossoverRate * slots).roundToInt()
-            val children = ArrayList<Individual>(nChildren)
-            repeat(nChildren) {
-                val a = pickParent(topHalf) ?: return@repeat
-                val b = pickParent(topHalf.filter { it !== a }) ?: return@repeat
-                val child = crossover(a.strategy, b.strategy) ?: a.strategy
-                children += Individual(child, cli = "", fitness = NOT_EVALUATED)
-            }
-
-            // --- Выжившие: верхняя половина без изменений (заполнение
-            //     остатка слотов; fitness перенесён — переоценки нет).
-            //     СЛУЧАЙНЫЙ выбор из верхней половины (а не первые по рангу):
-            //     детерминированное заполнение выживших теряет особи хвоста
-            //     topHalf каждый раз — генетический материал ранга
-            //     populationSize/2 (носители редких ценных признаков)
-            //     вымирал бы после первого поколения (проверено
-            //     диагностикой S5 — поиск стагнировал на посевном best).
-            val next = ArrayList<Individual>(config.populationSize)
-            next.addAll(elites)
-            next.addAll(mutants)
-            next.addAll(children)
-            while (next.size < config.populationSize && topHalf.isNotEmpty()) {
-                next.add(topHalf[random.nextInt(topHalf.size)])
-            }
-
-            population = evaluate(next.take(config.populationSize), state)
-            state.generationsDone = generation
-            updateImportance(population, state)
-            onGeneration?.onGeneration(
-                generation, population.best(), state.lastImportance, state.lastLowConfidence,
-            )
-
-            // --- TERMINATION: target / отмена (поколения — выход из цикла).
-            if (population.best().fitness >= config.targetFitness) {
+            checkFingerprint(state)
+            val next = evolveGeneration(population, state, generation)
+            if (next.best().fitness >= config.targetFitness) {
                 return state.result(TerminationReason.TARGET_REACHED)
             }
         }
         return state.result(TerminationReason.GENERATIONS_DONE)
+    }
+
+    /**
+     * Возобновлённый поиск (K5b, этап 8): популяция из чекпоинта уже
+     * оценена (fitness ≥ 0 — переоценки/новых X2 нет), продолжение —
+     * с поколения resume.completedGeneration + 1. Точное совпадение
+     * траектории с непрерывной сессией не гарантируется (состояние Random
+     * не сериализуется), но поведение детерминировано при одинаковом
+     * чекпоинте (seed продолжения — Random(seed + поколение)).
+     */
+    private suspend fun runSearchResumed(state: SessionState, resume: ResumeState): SearchResult {
+        val config = state.config
+        val population = state.lastPopulation
+        if (population.isEmpty()) {
+            // Чекпоинт без популяции — возобновлять нечего: новая сессия.
+            log("чекпоинт без популяции — поиск с нуля")
+            return runSearch(state)
+        }
+        state.currentGeneration = resume.completedGeneration
+        state.currentPopulationSize = population.size
+        emitGeneration(state, population, generation = resume.completedGeneration)
+        if (population.best().fitness >= config.targetFitness) {
+            return state.result(TerminationReason.TARGET_REACHED)
+        }
+        for (generation in (resume.completedGeneration + 1)..config.generations) {
+            if (!currentCoroutineContext().isActive) {
+                return state.result(TerminationReason.CANCELLED)
+            }
+            checkFingerprint(state)
+            val next = evolveGeneration(population, state, generation)
+            if (next.best().fitness >= config.targetFitness) {
+                return state.result(TerminationReason.TARGET_REACHED)
+            }
+        }
+        return state.result(TerminationReason.GENERATIONS_DONE)
+    }
+
+    /**
+     * Одно поколение поиска (SELECTION → MUTATION → CROSSOVER →
+     * EVALUATION → важности → события) — общий код новой и возобновлённой
+     * сессий. Возвращает новую популяцию.
+     */
+    private suspend fun evolveGeneration(
+        population: List<Individual>,
+        state: SessionState,
+        generation: Int,
+    ): List<Individual> {
+        val config = state.config
+
+        // --- SELECTION: сортировка; элита; родители — верхняя половина.
+        val sorted = population.sortedByDescending { it.fitness }
+        val elites = sorted.take(config.elitism)
+        val topHalf = sorted.take(max(config.elitism, config.populationSize / 2))
+
+        // --- MUTATION: доля слотов поколения; вес параметра = importance.
+        //     P2 (этап 10): клоны родителя (mutate не изменил стратегию) НЕ
+        //     добавляются — до 3 попыток, затем добор sampleWeighted; дедуп
+        //     по каноническому CLI внутри поколения.
+        val slots = config.populationSize - elites.size
+        val seen = HashSet<String>().also { seen ->
+            elites.forEach { seen.add(space.toCli(it.strategy)) }
+        }
+        val nMutants = (config.mutationRate * slots).roundToInt()
+        val mutants = ArrayList<Individual>(nMutants)
+        repeat(nMutants) {
+            var child = pickUniqueChild(seen, state) {
+                val parent = pickParent(topHalf) ?: return@pickUniqueChild null
+                val candidate = mutate(parent.strategy, state.lastImportance, state.frozen())
+                if (candidate === parent.strategy) null else candidate
+            }
+            if (child == null) {
+                child = sampleUnique(seen, state) ?: return@repeat
+            }
+            mutants += child
+        }
+
+        // --- CROSSOVER: доля слотов поколения; top-half родители.
+        //     P2: потомок-клон родителя A (crossover → null) НЕ добавляется —
+        //     до 3 попыток на другую пару, затем добор sampleWeighted.
+        val nChildren = (config.crossoverRate * slots).roundToInt()
+        val children = ArrayList<Individual>(nChildren)
+        repeat(nChildren) {
+            var child = pickUniqueChild(seen, state) {
+                val a = pickParent(topHalf) ?: return@pickUniqueChild null
+                val b = pickParent(topHalf.filter { it !== a }) ?: return@pickUniqueChild null
+                val candidate = crossover(a.strategy, b.strategy)
+                if (candidate == null || candidate === a.strategy) null else candidate
+            }
+            if (child == null) {
+                child = sampleUnique(seen, state) ?: return@repeat
+            }
+            children += child
+        }
+
+        // --- Выжившие: верхняя половина без изменений (заполнение
+        //     остатка слотов; fitness перенесён — переоценки нет).
+        //     СЛУЧАЙНЫЙ выбор из верхней половины (а не первые по рангу):
+        //     детерминированное заполнение выживших теряет особи хвоста
+        //     topHalf каждый раз — генетический материал ранга
+        //     populationSize/2 (носители редких ценных признаков)
+        //     вымирал бы после первого поколения (проверено
+        //     диагностикой S5 — поиск стагнировал на посевном best).
+        //     P2: добор ИСКЛЮЧАЕТ уже добавленных в next (раньше мог добавить
+        //     дубликат элиты/выжившего).
+        val next = ArrayList<Individual>(config.populationSize)
+        next.addAll(elites)
+        next.addAll(mutants)
+        next.addAll(children)
+        val survivors = topHalf.filter { space.toCli(it.strategy) !in seen }.toMutableList()
+        while (next.size < config.populationSize && survivors.isNotEmpty()) {
+            val pick = survivors.removeAt(random.nextInt(survivors.size))
+            next.add(pick)
+            seen.add(space.toCli(pick.strategy))
+        }
+
+        state.currentGeneration = generation
+        state.currentPopulationSize = next.take(config.populationSize).size
+        state.evaluatedInGeneration = 0
+        val evaluated = evaluate(next.take(config.populationSize), state)
+        state.generationsDone = generation
+        updateImportance(evaluated, state)
+        emitGeneration(state, evaluated, generation)
+        return evaluated
+    }
+
+    /**
+     * Попытки получить УНИКАЛЬНОГО потомка (P2, этап 10): [produce] до
+     * [MUTATE_TRIES] раз; кандидат с CLI, уже присутствующим в поколении
+     * ([seen]), считается неудачей. null — попытки исчерпаны (caller добирает
+     * сэмплом). Возвращает Individual с cli, добавленным в [seen].
+     */
+    private inline fun pickUniqueChild(
+        seen: MutableSet<String>,
+        state: SessionState,
+        produce: () -> Strategy?,
+    ): Individual? {
+        repeat(MUTATE_TRIES) {
+            val candidate = produce() ?: return null
+            val cli = space.toCli(candidate)
+            if (seen.add(cli)) {
+                return Individual(candidate, cli, fitness = NOT_EVALUATED)
+            }
+        }
+        return null
+    }
+
+    /**
+     * Добор уникальной особи сэмплером (P2, этап 10): sampleWeighted до
+     * SEED_TRIES·populationSize попыток с проверкой уникальности CLI.
+     * null — сэмплер не дал уникального (крайний случай — слот пропускается,
+     * остаток заполняют выжившие).
+     */
+    private fun sampleUnique(seen: MutableSet<String>, state: SessionState): Individual? {
+        repeat(SEED_TRIES * state.config.populationSize) {
+            val candidate = sampler.sampleWeighted()
+            val cli = space.toCli(candidate)
+            if (seen.add(cli)) {
+                return Individual(candidate, cli, fitness = NOT_EVALUATED)
+            }
+        }
+        return null
+    }
+
+    /**
+     * Проверка актуальности отпечатка сети (P2, этап 15): перед каждым
+     * поколением; несовпадение — NetworkChangedSignal (оценки не
+     * смешиваются). Ошибки провайдера игнорируются (сеть временно
+     * недоступна — отпечаток не достоверен, проверка пропускается).
+     */
+    private fun checkFingerprint(state: SessionState) {
+        val provider = fingerprintProvider ?: return
+        val actual = try {
+            provider()
+        } catch (e: Exception) {
+            log("fingerprint provider failed (${e.javaClass.simpleName}) — проверка пропущена")
+            return
+        }
+        if (actual != state.fingerprint) throw NetworkChangedSignal()
+    }
+
+    /**
+     * Частичный итог + проброс (K3/K4 этап 4, P4 этап 12): перенесённые и
+     * уже завершённые оценки — в lastPopulation, хвост отменяется, исходное
+     * исключение пробрасывается.
+     */
+    private fun collectPartialAndRethrow(
+        state: SessionState,
+        population: List<Individual>,
+        deferred: List<Deferred<Individual>>,
+        e: Exception,
+    ) {
+        deferred.forEach { runCatching { it.cancel() } }
+        val partial = ArrayList<Individual>(population.size)
+        for (individual in population) {
+            if (individual.fitness >= 0f) partial.add(individual)
+        }
+        for (d in deferred) {
+            runCatching { d.getCompleted() }.getOrNull()?.let { partial.add(it) }
+        }
+        state.lastPopulation = partial
+        throw e
+    }
+
+    /**
+     * Порог ошибок поколения (P4, этап 12): доля ошибок среди НОВЫХ оценок
+     * поколения > 50 % при ≥ 4 оценках — сигнал остановки (накопленный
+     * результат возвращается с ERROR_THRESHOLD).
+     */
+    private fun checkErrorThreshold(state: SessionState, evaluated: List<Individual>) {
+        if (evaluated.size < MIN_EVALUATED_FOR_THRESHOLD) return
+        val errors = evaluated.count {
+            it.status != EvaluationStatus.OK && it.status != EvaluationStatus.FROM_CACHE
+        }
+        if (errors * 2 > evaluated.size) throw ErrorThresholdSignal()
+    }
+
+    /** События поколения: прогресс (Шаг 6) + чекпоинт (K5b, этап 8). */
+    private fun emitGeneration(
+        state: SessionState,
+        population: List<Individual>,
+        generation: Int,
+    ) {
+        onGeneration?.onGeneration(
+            generation, population.best(), state.lastImportance, state.lastLowConfidence,
+        )
+        onCheckpoint?.onCheckpoint(
+            CheckpointSnapshot(
+                generation = generation,
+                population = population,
+                importance = state.lastImportance,
+                importanceLowConfidence = state.lastLowConfidence,
+                frozen = state.frozen(),
+                x2Runs = state.x2Runs,
+                cacheHits = state.cacheHits,
+            ),
+        )
     }
 
     // -------------------------------------------------------- seeding
@@ -257,7 +525,12 @@ class EvolutionarySearch(
     private suspend fun evaluate(
         population: List<Individual>,
         state: SessionState,
-    ): List<Individual> = coroutineScope {
+    ): List<Individual> = supervisorScope {
+        // supervisorScope (K3, этап 4): отказ одной оценки НЕ каскадно
+        // отменяет собравшийся контекст до проброса исключения — awaitAll
+        // возвращает ИСХОДНОЕ исключение (ScanBudgetStoppedException), что
+        // даёт накопить частичный итог для BUDGET_STOPPED. Внешняя отмена
+        // по-прежнему приходит CE и пробрасывается как есть.
         val sem = Semaphore(state.config.concurrency)
         val result = ArrayList<Individual>(population.size)
         val deferred = ArrayList<Deferred<Individual>>(population.size)
@@ -268,7 +541,24 @@ class EvolutionarySearch(
                 deferred.add(async { sem.withPermit { evaluateOne(individual, state) } })
             }
         }
-        result.addAll(deferred.awaitAll())
+        try {
+            result.addAll(deferred.awaitAll())
+            // Частичный итог поколения фиксируется ДО проверки порога
+            // ошибок — иначе топ-результат ERROR_THRESHOLD терялся.
+            state.lastPopulation = result
+            checkErrorThreshold(state, deferred.mapNotNull { runCatching { it.getCompleted() }.getOrNull() })
+        } catch (e: ScanBudgetStoppedException) {
+            // K3/K4 (этап 4): отказ скан-бюджета — накопить ЧАСТИЧНЫЙ итог
+            // (перенесённые + уже завершённые оценки) в state.lastPopulation,
+            // чтобы result() вернул непустой топ с BUDGET_STOPPED; хвост
+            // популяции отменяется (новые X2 не запускаются), исключение
+            // пробрасывается (search() остановит поиск).
+            collectPartialAndRethrow(state, population, deferred, e)
+        } catch (e: ErrorThresholdSignal) {
+            // P4 (этап 12): fail-fast по ошибкам — частичный итог поколения
+            // тоже сохраняется (топ-результат не пуст).
+            collectPartialAndRethrow(state, population, deferred, e)
+        }
         state.lastPopulation = result
         result
     }
@@ -282,32 +572,126 @@ class EvolutionarySearch(
      */
     private suspend fun evaluateOne(individual: Individual, state: SessionState): Individual {
         val cli = space.toCli(individual.strategy)
-        val hit = cache?.get(cli, state.fingerprint)
+        // P2 (этап 10): дедуп по каноническому CLI В ПРЕДЕЛАХ СЕССИИ —
+        // повторный CLI (клон мутации/кроссовера) не вызывает runner.
+        state.evaluatedByCli[cli]?.let { return it }
+        val hit = cache?.get(cli, state.fingerprint, state.profileHash)
         if (hit != null) {
             state.cacheHits++
+            val cached = Individual(
+                individual.strategy, cli, hit.fitness,
+                fromCache = true, status = EvaluationStatus.FROM_CACHE,
+            )
+            state.evaluatedByCli[cli] = cached
             registerSample(cli, individual.strategy, hit.fitness, state)
-            return Individual(individual.strategy, cli, hit.fitness, fromCache = true)
+            state.noteStatus(EvaluationStatus.FROM_CACHE, null)
+            state.evaluatedTotal++
+            state.evaluatedInGeneration++
+            onProgress?.onEvaluated(
+                ProgressSnapshot(
+                    generation = state.currentGeneration,
+                    evaluatedInGeneration = state.evaluatedInGeneration,
+                    totalInGeneration = state.currentPopulationSize,
+                    evaluatedTotal = state.evaluatedTotal,
+                    cacheHits = state.cacheHits,
+                    x2Runs = state.x2Runs,
+                    errorCount = state.errorCount,
+                    bestFitness = cached.fitness,
+                ),
+            )
+            return cached
         }
         if (!currentCoroutineContext().isActive) throw CancellationException("отмена перед X2")
-        val outcome = try {
-            withContext(Dispatchers.IO) { runner.run(cli) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Ошибка фасада/прогона — fitness 0.0, не прерывать (нюансы п. 0.4).
-            log("X2 ошибка (${e.javaClass.simpleName}): ${e.message ?: ""}")
-            null
+        // P4 (этап 12): классификация статуса ошибки + ОДИН повтор для
+        // разовых сбоев движка (ENGINE_ERROR/TIMEOUT); PARSE_ERROR не
+        // повторяется. x2Runs — фактические вызовы runner.
+        var outcome: X2RunOutcome? = null
+        var status: EvaluationStatus = EvaluationStatus.OK
+        var lastError: String? = null
+        var attempt = 0
+        while (true) {
+            attempt++
+            state.x2Runs++
+            try {
+                outcome = withContext(Dispatchers.IO) { runner.run(cli) }
+                status = EvaluationStatus.OK
+                lastError = null
+            } catch (e: CancellationException) {
+                // K3 (этап 4): пробрасывать только при РЕАЛЬНОЙ отмене
+                // корутины; чужой CancellationException при активной
+                // корутине — ошибка оценки, а не отмена всей сессии.
+                if (!currentCoroutineContext().isActive) throw e
+                status = EvaluationStatus.ENGINE_ERROR
+                lastError = "X2-раннер прерван (${e.javaClass.simpleName}): ${e.message}"
+                log(lastError ?: "")
+            } catch (e: ScanBudgetStoppedException) {
+                // K3/K4: отказ скан-бюджета — НЕ отмена и НЕ fitness 0:
+                // проброс, search() остановит поиск с BUDGET_STOPPED.
+                state.errorCount++
+                state.lastError = "скан-бюджет остановлен"
+                throw e
+            } catch (e: X2ParseException) {
+                status = EvaluationStatus.PARSE_ERROR
+                lastError = e.message
+                log("X2 PARSE_ERROR: ${e.message}")
+            } catch (e: EngineStartTimeoutException) {
+                status = EvaluationStatus.TIMEOUT
+                lastError = e.message
+                log("X2 TIMEOUT: ${e.message}")
+            } catch (e: EngineBusyException) {
+                status = EvaluationStatus.ENGINE_ERROR
+                lastError = e.message
+                log("X2 ENGINE_ERROR: ${e.message}")
+            } catch (e: Exception) {
+                // Ошибка фасада/прогона — fitness 0.0, не прерывать (п. 0.4).
+                status = EvaluationStatus.ENGINE_ERROR
+                lastError = "${e.javaClass.simpleName}: ${e.message ?: ""}"
+                log("X2 ошибка ($lastError)")
+            }
+            val retryable = status == EvaluationStatus.ENGINE_ERROR ||
+                status == EvaluationStatus.TIMEOUT
+            if (status == EvaluationStatus.OK || !retryable || attempt >= X2_EVALUATION_ATTEMPTS) break
+            delay(X2_RETRY_DELAY_MS)
         }
-        state.x2Runs++
         val fitness = outcome
             ?.let { FitnessCalculator.calculate(it.result, state.fitnessConfig) }
             ?: 0f
         if (outcome != null) {
             // Ошибка кэша → put=false → поиск продолжается без записи (§9).
-            cache?.put(cli, outcome.result, fitness, state.fingerprint, outcome.x2TestId)
+            cache?.put(
+                cli, outcome.result, fitness, state.fingerprint,
+                outcome.x2TestId, state.profileHash,
+            )
         }
-        registerSample(cli, individual.strategy, fitness, state)
-        return Individual(individual.strategy, cli, fitness)
+        // P4 (этап 12): в выборке важностей ТОЛЬКО успешные оценки —
+        // ошибки инфраструктуры не искажают важности параметров.
+        if (status == EvaluationStatus.OK || status == EvaluationStatus.FROM_CACHE) {
+            registerSample(cli, individual.strategy, fitness, state)
+        }
+        state.noteStatus(status, lastError)
+        val evaluated = Individual(individual.strategy, cli, fitness, status = status)
+        // P2: нулевые/ошибочные оценки тоже в карте сессии — повторный CLI
+        // не гоняет X2 повторно ни в каком поколении.
+        state.evaluatedByCli[cli] = evaluated
+        // P4 (этап 12): прогресс после оценки каждого кандидата.
+        state.evaluatedTotal++
+        state.evaluatedInGeneration++
+        onProgress?.onEvaluated(
+            ProgressSnapshot(
+                generation = state.currentGeneration,
+                evaluatedInGeneration = state.evaluatedInGeneration,
+                totalInGeneration = state.currentPopulationSize,
+                evaluatedTotal = state.evaluatedTotal,
+                cacheHits = state.cacheHits,
+                x2Runs = state.x2Runs,
+                errorCount = state.errorCount,
+                bestFitness = evaluated.fitness,
+            ),
+        )
+        // P4 (этап 12): fail-fast при 4 ошибках ПОДРЯД (фрагментация сессии
+        // бессмысленна, если движок системно не работает).
+        if (state.consecutiveErrors >= CONSECUTIVE_ERROR_LIMIT) throw ErrorThresholdSignal()
+        return evaluated
     }
 
     // ------------------------------------------------------ важности
@@ -653,6 +1037,22 @@ class EvolutionarySearch(
         const val SEED_TRIES = 3
         const val MUTATE_TRIES = 3
 
+        /**
+         * Попытки X2-оценки одного кандидата (P4, этап 12): 1 повтор для
+         * разовых сбоев движка (ENGINE_ERROR/TIMEOUT); PARSE_ERROR и
+         * BUDGET_STOP не повторяются.
+         */
+        const val X2_EVALUATION_ATTEMPTS = 2
+
+        /** Задержка перед повтором неудавшегося X2-прогона, мс. */
+        const val X2_RETRY_DELAY_MS = 300L
+
+        /** Минимум новых оценок поколения для проверки доли ошибок (этап 12). */
+        const val MIN_EVALUATED_FOR_THRESHOLD = 4
+
+        /** Порог ошибок ПОДРЯД до fail-fast остановки (этап 12). */
+        const val CONSECUTIVE_ERROR_LIMIT = 4
+
         /** Маркер «не оценена» (элита/выжившие несут fitness ≥ 0). */
         const val NOT_EVALUATED = -1f
     }
@@ -665,15 +1065,48 @@ class EvolutionarySearch(
 private class SessionState(
     val config: SearchConfig,
     val fingerprint: String,
+    val profileHash: String,
     val estimator: ParameterImportanceEstimator,
     val fitnessConfig: FitnessCalculator.FitnessConfig,
 ) {
+    /** Момент создания состояния (для durationMs в SearchResult). */
+    val startedAt = System.currentTimeMillis()
+
     var generationsDone = 0
     var x2Runs = 0
     var cacheHits = 0
 
+    // --- статистика/прогресс оценок (P4, этап 12)
+    var errorCount = 0
+    var lastError: String? = null
+    var consecutiveErrors = 0
+    var evaluatedTotal = 0
+    var evaluatedInGeneration = 0
+    var currentGeneration = 0
+    var currentPopulationSize = 0
+    val statusCounts = mutableMapOf<EvaluationStatus, Int>()
+
+    /** Учёт статуса: счётчики ошибок, подряд, последняя ошибка. */
+    fun noteStatus(status: EvaluationStatus, error: String?) {
+        statusCounts[status] = (statusCounts[status] ?: 0) + 1
+        if (status == EvaluationStatus.OK || status == EvaluationStatus.FROM_CACHE) {
+            consecutiveErrors = 0
+        } else {
+            errorCount++
+            consecutiveErrors++
+            if (error != null) lastError = error
+        }
+    }
+
     /** Уникальные cli, уже вошедшие в выборку (дедуп — п. 12). */
     val sampledClis = HashSet<String>()
+
+    /**
+     * Оценённые особи сессии по каноническому CLI (P2, этап 10): повторный
+     * CLI НЕ вызывает runner повторно (ни в одном поколении) — результат
+     * (включая кэш-попадания и нулевые оценки ошибок) переиспользуется.
+     */
+    val evaluatedByCli = HashMap<String, Individual>()
 
     /** Накопленная выборка (фичи + fitness) для оценщика. */
     val samples = ArrayList<ParameterImportanceEstimator.Sample>()
@@ -692,7 +1125,12 @@ private class SessionState(
     fun frozen(): Set<String> = frozenTracker.frozen()
 
     fun result(reason: TerminationReason): SearchResult {
-        val top = lastPopulation.sortedByDescending { it.fitness }
+        // P2 (этап 10): top БЕЗ повторяющихся CLI, отсортирован; best —
+        // первая (лучшая) уникальная особь, top и best согласованы.
+        val top = lastPopulation
+            .filter { it.cli.isNotEmpty() }
+            .distinctBy { it.cli }
+            .sortedByDescending { it.fitness }
         return SearchResult(
             best = top.firstOrNull(),
             top = top,
@@ -703,6 +1141,10 @@ private class SessionState(
             frozen = frozen(),
             x2Runs = x2Runs,
             cacheHits = cacheHits,
+            errorCount = errorCount,
+            durationMs = System.currentTimeMillis() - startedAt,
+            statusCounts = statusCounts.toMap(),
+            lastError = lastError,
         )
     }
 }

@@ -19,6 +19,7 @@ import io.github.romanvht.byedpi.activities.DiagnosticsActivity
 import io.github.romanvht.byedpi.utility.DiagnosticStorage
 import io.github.romanvht.byedpi.utility.DiagnosticsEngine
 import io.github.romanvht.byedpi.utility.registerNotificationChannel
+import io.github.romanvht.byedpi.utility.ScanBudgetStoppedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -250,6 +251,10 @@ class DiagnosticsService : Service() {
                 if (destroyed) return@launch
                 if (state.value.isStopping) throw CancellationException("Diagnostics stopped")
                 saveAndFinish(kind, fileName, report)
+            } catch (e: ScanBudgetStoppedException) {
+                // K3 (этап 4): отказ скан-бюджета — типизированная «остановка»,
+                // не ошибка: ручная диагностика сохраняет привычное поведение.
+                handleCancellation()
             } catch (e: CancellationException) {
                 handleCancellation()
             } catch (e: Exception) {
@@ -287,6 +292,10 @@ class DiagnosticsService : Service() {
                 mutableState.value = state.value.copy(report = null)
                 saveAndFinish(DiagnosticStorage.Kind.ALL, "pack_x2.txt", report)
                 Toast.makeText(this@DiagnosticsService, R.string.diag_fullpack_finished, Toast.LENGTH_LONG).show()
+            } catch (e: ScanBudgetStoppedException) {
+                // K3 (этап 4): отказ скан-бюджета — типизированная «остановка»,
+                // не ошибка: ручная диагностика сохраняет привычное поведение.
+                handleCancellation()
             } catch (e: CancellationException) {
                 handleCancellation()
             } catch (e: Exception) {

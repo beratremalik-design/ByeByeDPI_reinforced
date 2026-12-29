@@ -13,7 +13,10 @@ import io.github.romanvht.byedpi.data.DefaultStrategyPack
 import io.github.romanvht.byedpi.data.LegacyStrategyPack
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.StrategyCodes
+import io.github.romanvht.byedpi.generator.x2.X2ParseResult
+import io.github.romanvht.byedpi.generator.x2.X2ResultAssembler
 import io.github.romanvht.byedpi.services.NativeEngine
+import io.github.romanvht.byedpi.services.NativeEngineGate
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
 import kotlinx.coroutines.Dispatchers
@@ -230,26 +233,35 @@ object DiagnosticsEngine {
             // D-4/2 (план §6): скан-бюджет — распространяется на все прогоны
             // диагностики (W-R4); «Остановить» = прекращение как по кнопке
             // «Стоп» (данные не сохраняются)
-            if (!ScanBudget.gate(app)) throw CancellationException("scan budget: stopped")
+            if (!ScanBudget.gate(app)) throw ScanBudgetStoppedException("scan budget: остановлен пользователем или истёк таймаут ответа")
             onProgress.invoke(runLabel(app, displayLabel, isCustom, run))
             sb.appendLine()
             sb.appendLine("— ${runLabel(app, displayLabel, isCustom, run)} —")
-            var engine: NativeEngine? = null
-            try {
-                if (!useRunningEngine) {
-                    engine = NativeEngine(app, Mode.Proxy, foreground = false)
-                    engine.start(testConfiguration(app, effectiveCommand, ip, port.toInt()))
-                    delay(600)
-                }
-                val score = appendChecks(app, sb, ip, port.toInt(), timeout, sites)
-                scores.add(score)
-            } finally {
-                engine?.let { current ->
-                    withContext(NonCancellable) {
-                        runCatching { current.stop() }
-                            .onFailure { Log.e(TAG, "Failed to stop X2 engine", it) }
+            if (!useRunningEngine) {
+                // K1b (этап 3): временный движок — через общий на процесс
+                // шлюз [NativeEngineGate]: два временных движка в одном
+                // :native-процессе недопустимы (одна нативная сессия).
+                // Занятость шлюза → [EngineBusyException] (fail-fast —
+                // ошибка прогона, НЕ отмена). Создание, проверки и
+                // ОСТАНОВКА движка — внутри шлюза.
+                NativeEngineGate.withTemporaryEngine {
+                    var engine: NativeEngine? = null
+                    try {
+                        engine = NativeEngine(app, Mode.Proxy, foreground = false)
+                        engine.start(testConfiguration(app, effectiveCommand, ip, port.toInt()))
+                        delay(600)
+                        scores.add(appendChecks(app, sb, ip, port.toInt(), timeout, sites))
+                    } finally {
+                        withContext(NonCancellable) {
+                            engine?.let { current ->
+                                runCatching { current.stop() }
+                                    .onFailure { Log.e(TAG, "Failed to stop X2 engine", it) }
+                            }
+                        }
                     }
                 }
+            } else {
+                scores.add(appendChecks(app, sb, ip, port.toInt(), timeout, sites))
             }
             if (run == 1) delay(1500) // пауза между прогонами (§6)
         }
@@ -271,6 +283,125 @@ object DiagnosticsEngine {
         sb.appendLine()
         sb.appendLine(app.getString(R.string.diag_footer))
         sb.toString()
+    }
+
+    // =====================================================================
+    //  Структурированный X2-бенчмарк генератора (K2, этап 5)
+    // =====================================================================
+
+    /**
+     * Структурированный X2-прогон ДЛЯ ГЕНЕРАТОРА (K2, этап 5): возвращает
+     * [X2ParseResult] напрямую из сырых чисел через [X2ResultAssembler] —
+     * БЕЗ парсинга локализованного текста отчёта (оценки не зависят от
+     * языка интерфейса) и БЕЗ человекочитаемой шапки/сравнения прогонов.
+     *
+     * Отличия от [runX2Single] (ручной UI не затронут — его сигнатура и
+     * формат отчёта прежние):
+     * - НЕ собирается шапка отчёта (сеть/StorageSelfCheck/NetworkProfiles/
+     *   DoH/автопилот — для fitness не нужны);
+     * - НЕ выполняется контрастный directTest() (результат в fitness
+     *   не используется);
+     * - НЕ выполняются DNS-тайминги (dnsMedianMs в fitness не входит —
+     *   грилинг B2/B3; dnsMedianMs = null в сборке даёт partial=true,
+     *   что для генератора НЕ ошибка парсинга — критерий несостоявшегося
+     *   прогона: https == null / total <= 0);
+     * - БЕЗ delay(600) после старта: [NativeEngine.start] ждёт
+     *   awaitStarted() — STARTED уходит только после успешного
+     *   SOCKS-рукопожатия (NativeSession.awaitProxy);
+     * - chaos: [StrategyRandomizer] применяется при включённом тумблере
+     *   (критерий 10), seed — на вызов, в общие prefs НЕ пишется
+     *   (генератор не трогает глобальное состояние — этап 9);
+     * - скан-бюджет ([ScanBudget.gate]) и общий шлюз временного движка
+     *   ([NativeEngineGate]) — как в ручном X2;
+     * - rawLog — пустой ([includeReport] не добавляет текст в кэш:
+     *   приватность §9); problems — русские описания для логов.
+     *
+     * @param runs число прогонов (2 — стандарт, совместимо с текущими
+     *        оценками; 1 — черновая оценка, stability = null → фактор 1.0).
+     * @param interRunPauseMs пауза между прогонами (1500 — сопоставимо
+     *        с ручным X2; 0 — без паузы).
+     */
+    suspend fun runX2Benchmark(
+        context: Context,
+        command: String,
+        runs: Int = 2,
+        interRunPauseMs: Long = 1500,
+    ): X2ParseResult = withContext(Dispatchers.IO) {
+        require(runs in 1..4) { "runs $runs вне 1..4" }
+        val app = context.applicationContext
+        val prefs = app.getPreferences()
+        val (ip, port) = prefs.getProxyIpAndPort()
+        val timeout = prefs.getLongStringNotNull("byedpi_proxytest_timeout", 5).coerceAtLeast(1)
+        DomainListUtils.syncLists(app)
+        val sites = DomainListUtils.getActiveDomains(app).toList()
+
+        // Chaos (критерий 10): случайная строка на вызов; seed только в
+        // лог — KEY_LAST_SEED не пишем (генератор не пишет глобальное
+        // состояние, этап 9).
+        var effectiveCommand = command
+        if (prefs.getBoolean(StrategyChaos.KEY_ENABLED, false)) {
+            val seed = SecureRandom().nextLong()
+            val applied = StrategyRandomizer.apply(command, seed)
+            if (applied.ok) {
+                effectiveCommand = applied.strategy
+                Log.i(TAG, "benchmark chaos: applied, seed=$seed")
+            } else {
+                Log.w(TAG, "benchmark chaos: randomization failed (${applied.error}) — template used as is")
+            }
+        }
+
+        val runResults = ArrayList<X2ResultAssembler.RunData>(runs)
+        for (run in 1..runs) {
+            // D-4/2 (план §6): скан-бюджет — на все прогоны диагностики.
+            if (!ScanBudget.gate(app)) {
+                throw ScanBudgetStoppedException(
+                    "scan budget: остановлен пользователем или истёк таймаут ответа",
+                )
+            }
+            // K1b (этап 3): временный движок — через общий шлюз; создание,
+            // проверки и остановка — внутри шлюза.
+            NativeEngineGate.withTemporaryEngine {
+                var engine: NativeEngine? = null
+                try {
+                    engine = NativeEngine(app, Mode.Proxy, foreground = false)
+                    engine.start(testConfiguration(app, effectiveCommand, ip, port.toInt()))
+                    val checker = SiteCheckUtils(ip, port.toInt()).checkSitesDetailedAsync(
+                        sites = sites,
+                        requestsCount = 1,
+                        requestTimeout = timeout,
+                        concurrentRequests = 12,
+                    )
+                    val probe = SiteCheckUtils(ip, port.toInt()).checkSitesDetailedAsync(
+                        sites = QuickProbe.SITES,
+                        requestsCount = 1,
+                        requestTimeout = timeout,
+                        concurrentRequests = QuickProbe.SITES.size,
+                    )
+                    // D-4/2: учёт соединений — чекер + проба старта видео.
+                    ScanBudget.add(app, sites.size + QuickProbe.SITES.size)
+                    runResults.add(
+                        X2ResultAssembler.RunData(
+                            runNo = run,
+                            score = checker.sumOf { it.successCount },
+                            total = sites.size,
+                            medianMs = median(checker.map { it.latencyMs }),
+                            probeOk = probe.count { it.successCount == it.totalCount },
+                            probeTotal = QuickProbe.SITES.size,
+                            dnsMedianMs = null,
+                        ),
+                    )
+                } finally {
+                    withContext(NonCancellable) {
+                        engine?.let { current ->
+                            runCatching { current.stop() }
+                                .onFailure { Log.e(TAG, "Failed to stop benchmark engine", it) }
+                        }
+                    }
+                }
+            }
+            if (run < runs && interRunPauseMs > 0) delay(interRunPauseMs)
+        }
+        X2ResultAssembler.assemble(runResults, rawLog = "")
     }
 
     // =====================================================================
@@ -351,44 +482,50 @@ object DiagnosticsEngine {
                 // как по кнопке «Стоп» (данные не сохраняются). При набранном
                 // пороге БЕЗ подтверждения прогон не меняет таймингов:
                 // врата стоят только МЕЖДУ прогонами
-                if (!ScanBudget.gate(app)) throw CancellationException("scan budget: stopped")
+                if (!ScanBudget.gate(app)) throw ScanBudgetStoppedException("scan budget: остановлен пользователем или истёк таймаут ответа")
                 onRunEvent?.invoke(index + 1, LegacyStrategyPack.PACK.size, run, 2)
                 val label = app.getString(R.string.diag_run_label, code, run)
                 onProgress.invoke(label)
                 sb.appendLine("— $label —")
-                var engine: NativeEngine? = null
-                try {
-                    engine = NativeEngine(app, Mode.Proxy, foreground = false)
-                    engine.start(testConfiguration(app, command, ip, port.toInt()))
-                    delay(600)
-                    val started = System.currentTimeMillis()
-                    val results = SiteCheckUtils(ip, port.toInt())
-                        .checkSitesDetailedAsync(
-                            sites = sites,
-                            requestsCount = 1,
-                            requestTimeout = timeout,
-                            concurrentRequests = 12,
-                        )
-                    val score = results.sumOf { it.successCount }
-                    // D-5/1 (ОВ-4): лучший балл из двух прогонов X2 — в снимок
-                    val prevBest = packScores[code] ?: -1
-                    if (score > prevBest) packScores[code] = score
-                    // D-4/2 (план §6): учёт соединений диагностики (W-R4)
-                    ScanBudget.add(app, sites.size)
-                    val seconds = (System.currentTimeMillis() - started) / 1000.0
-                    sb.appendLine("${app.getString(R.string.diag_score)}: $score/${sites.size}; ${app.getString(R.string.diag_median)}: ${median(results.map { it.latencyMs })} ${app.getString(R.string.diag_ms)}; ${app.getString(R.string.diag_total_time)}: ${"%.1f".format(seconds)} ${app.getString(R.string.diag_seconds_short)}")
-                    // полный список по доменам — «как в одиночном тесте»
-                    results.forEach {
-                        sb.appendLine("  ${it.site}: ${it.successCount}/${it.totalCount}, ${it.latencyMs} ${app.getString(R.string.diag_ms)}")
-                    }
-                } catch (e: Exception) {
-                    sb.appendLine("ERROR: ${e.message}")
-                    Log.e(TAG, "Full pack X2 run failed at $code run $run", e)
-                } finally {
-                    engine?.let { current ->
-                        withContext(NonCancellable) {
-                            runCatching { current.stop() }
-                                .onFailure { Log.e(TAG, "Failed to stop X2 pack engine", it) }
+                // K1b (этап 3): временный движок — через общий на процесс
+                // шлюз [NativeEngineGate] (как в runX2Single); занятость —
+                // EngineBusyException → ERROR-строка отчёта (существующий
+                // catch), движок владельца не затрагивается.
+                NativeEngineGate.withTemporaryEngine {
+                    var engine: NativeEngine? = null
+                    try {
+                        engine = NativeEngine(app, Mode.Proxy, foreground = false)
+                        engine.start(testConfiguration(app, command, ip, port.toInt()))
+                        delay(600)
+                        val started = System.currentTimeMillis()
+                        val results = SiteCheckUtils(ip, port.toInt())
+                            .checkSitesDetailedAsync(
+                                sites = sites,
+                                requestsCount = 1,
+                                requestTimeout = timeout,
+                                concurrentRequests = 12,
+                            )
+                        val score = results.sumOf { it.successCount }
+                        // D-5/1 (ОВ-4): лучший балл из двух прогонов X2 — в снимок
+                        val prevBest = packScores[code] ?: -1
+                        if (score > prevBest) packScores[code] = score
+                        // D-4/2 (план §6): учёт соединений диагностики (W-R4)
+                        ScanBudget.add(app, sites.size)
+                        val seconds = (System.currentTimeMillis() - started) / 1000.0
+                        sb.appendLine("${app.getString(R.string.diag_score)}: $score/${sites.size}; ${app.getString(R.string.diag_median)}: ${median(results.map { it.latencyMs })} ${app.getString(R.string.diag_ms)}; ${app.getString(R.string.diag_total_time)}: ${"%.1f".format(seconds)} ${app.getString(R.string.diag_seconds_short)}")
+                        // полный список по доменам — «как в одиночном тесте»
+                        results.forEach {
+                            sb.appendLine("  ${it.site}: ${it.successCount}/${it.totalCount}, ${it.latencyMs} ${app.getString(R.string.diag_ms)}")
+                        }
+                    } catch (e: Exception) {
+                        sb.appendLine("ERROR: ${e.message}")
+                        Log.e(TAG, "Full pack X2 run failed at $code run $run", e)
+                    } finally {
+                        engine?.let { current ->
+                            withContext(NonCancellable) {
+                                runCatching { current.stop() }
+                                    .onFailure { Log.e(TAG, "Failed to stop X2 pack engine", it) }
+                            }
                         }
                     }
                 }
@@ -556,22 +693,37 @@ object DiagnosticsEngine {
     }
 
     private fun describeNetwork(context: Context): String {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-        return when {
-            caps == null -> context.getString(R.string.diag_network_unknown)
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
-                context.getString(R.string.diag_network_wifi)
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
-                val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-                val operator = tm?.networkOperatorName?.takeIf { it.isNotBlank() }
-                if (operator != null) {
-                    context.getString(R.string.diag_network_cellular_op, operator)
-                } else {
-                    context.getString(R.string.diag_network_cellular)
-                }
+        // P6 (этап 13): activeNetwork — API 23; на API 21–22 — резервный
+        // путь по allNetworks (API 21+); Throwable — OEM NoSuchMethodError
+        // не роняет диагностику.
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val caps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            } else {
+                cm?.allNetworks?.asSequence()
+                    ?.mapNotNull { cm.getNetworkCapabilities(it) }
+                    ?.firstOrNull {
+                        it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    }
             }
-            else -> context.getString(R.string.diag_network_other)
+            when {
+                caps == null -> context.getString(R.string.diag_network_unknown)
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
+                    context.getString(R.string.diag_network_wifi)
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
+                    val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+                    val operator = tm?.networkOperatorName?.takeIf { it.isNotBlank() }
+                    if (operator != null) {
+                        context.getString(R.string.diag_network_cellular_op, operator)
+                    } else {
+                        context.getString(R.string.diag_network_cellular)
+                    }
+                }
+                else -> context.getString(R.string.diag_network_other)
+            }
+        } catch (_: Throwable) {
+            context.getString(R.string.diag_network_unknown)
         }
     }
 

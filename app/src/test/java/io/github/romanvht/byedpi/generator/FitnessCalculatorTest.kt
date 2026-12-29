@@ -156,6 +156,27 @@ class FitnessCalculatorTest {
         assertEquals(0.5f, FitnessCalculator.calculate(r, cfg), 1e-6f)
     }
 
+    // ------------------------------------------------------- runs = 1 (этап 11)
+
+    @Test
+    fun `один прогон - stability null даёт фактор 1`() {
+        // Этап 11 (P3): runs = 1 (черновая оценка) — stability = null,
+        // фактор стабильности = 1.0 (наказывать не за что).
+        val single = X2Result(
+            https = 0.8f, videoStart = 0.5f, dnsMedianMs = null,
+            latencyMs = 0L, pass1 = 22, pass2 = null, stability = null,
+            rawLog = "",
+        )
+        assertEquals("фактор 1.0 → fitness = base", 0.65f, FitnessCalculator.calculate(single), 1e-6f)
+        // С runs = 2 и stability = 1.0 — тот же base, тот же fitness.
+        val double = single.copy(pass2 = 22, stability = 1f)
+        assertEquals(FitnessCalculator.calculate(single), FitnessCalculator.calculate(double), 1e-6f)
+        // Низкая стабильность при 2 прогонах снижает fitness (штраф работает).
+        val unstable = double.copy(pass2 = 0, stability = 0f)
+        assertTrue("стабильность = 0 снижает fitness",
+            FitnessCalculator.calculate(unstable) < FitnessCalculator.calculate(double))
+    }
+
     // ---------------------------------------------------------- диапазон
 
     @Test

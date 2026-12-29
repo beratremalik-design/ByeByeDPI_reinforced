@@ -6,6 +6,7 @@ import io.github.romanvht.byedpi.data.AppStatus
 import io.github.romanvht.byedpi.data.Mode
 import io.github.romanvht.byedpi.data.SiteResult
 import io.github.romanvht.byedpi.services.NativeEngine
+import io.github.romanvht.byedpi.services.NativeEngineGate
 import io.github.romanvht.byedpi.services.appStatus
 import kotlinx.coroutines.delay
 
@@ -41,29 +42,40 @@ object QuickProbe {
     suspend fun run(context: Context): List<SiteResult> {
         val app = context.applicationContext
         val (ip, port) = app.getPreferences().getProxyIpAndPort()
-        var engine: NativeEngine? = null
-        try {
-            val engineAlive = appStatus.first == AppStatus.Running ||
-                NativeEngine.running(app) != null
-            if (!engineAlive) {
+        val engineAlive = appStatus.first == AppStatus.Running ||
+            NativeEngine.running(app) != null
+        if (engineAlive) {
+            return check(ip, port.toInt())
+        }
+        // K1b (этап 3): временный движок — через общий на процесс шлюз
+        // [NativeEngineGate]: два временных движка (проба + X2) в одном
+        // :native-процессе недопустимы. Занятость шлюза — fail-fast
+        // [EngineBusyException]; создание и ОСТАНОВКА движка — внутри шлюза.
+        return NativeEngineGate.withTemporaryEngine {
+            var engine: NativeEngine? = null
+            try {
                 engine = NativeEngine(app, Mode.Proxy, foreground = false)
                 engine.start(NativeEngine.configuration(app))
                 delay(600)
-            }
-            val results = SiteCheckUtils(ip, port.toInt()).checkSitesAsync(
-                sites = SITES,
-                requestsCount = 1,
-                requestTimeout = 5,
-                concurrentRequests = SITES.size,
-                fullLog = false,
-            )
-            Log.i(TAG, "Quick probe: ${results.sumOf { it.second }}/${SITES.size}")
-            return results.map { SiteResult(it.first, it.second, 1) }
-        } finally {
-            engine?.let { current ->
-                runCatching { current.stop() }
-                    .onFailure { Log.e(TAG, "Failed to stop probe engine", it) }
+                check(ip, port.toInt())
+            } finally {
+                engine?.let { current ->
+                    runCatching { current.stop() }
+                        .onFailure { Log.e(TAG, "Failed to stop probe engine", it) }
+                }
             }
         }
+    }
+
+    private suspend fun check(ip: String, port: Int): List<SiteResult> {
+        val results = SiteCheckUtils(ip, port.toInt()).checkSitesAsync(
+            sites = SITES,
+            requestsCount = 1,
+            requestTimeout = 5,
+            concurrentRequests = SITES.size,
+            fullLog = false,
+        )
+        Log.i(TAG, "Quick probe: ${results.sumOf { it.second }}/${SITES.size}")
+        return results.map { SiteResult(it.first, it.second, 1) }
     }
 }

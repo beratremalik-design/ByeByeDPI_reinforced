@@ -1,6 +1,7 @@
 package io.github.romanvht.byedpi.generator.cache
 
 import android.content.Context
+import android.os.Build
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
@@ -110,7 +111,14 @@ object NetworkFingerprint {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return "unknown"
-            val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            // P6 (этап 13): activeNetwork — API 23; на API 21–22 (minSdk 21)
+            // идём сразу в резервный путь по allNetworks (API 21+) — без
+            // NoSuchMethodError на Android 5.x.
+            val caps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            } else {
+                null
+            }
             val resolved = if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
                 // Мы — VPN-приложение: свой туннель процесс НЕ видит (self-exclude),
                 // но чужой/другой VPN прозрачен. Ищем подлежащую сеть с INTERNET.
@@ -126,7 +134,11 @@ object NetworkFingerprint {
                 resolved.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
                 else -> "unknown"
             }
-        } catch (_: Exception) {
+        } catch (e: Throwable) {
+            // Throwable (а не Exception): OEM-прошивки могут отдать
+            // NoSuchMethodError/LinkageError — отпечаток не должен ронять
+            // генератор (P6); корутин тут нет — CancellationException не
+            // прилетает.
             "unknown"
         }
     }
@@ -140,7 +152,7 @@ object NetworkFingerprint {
     private fun ssid(context: Context): String = try {
         NetworkProfiles.currentSsid(context)
             ?.replace("|", "")?.trim()?.takeIf { it.isNotEmpty() } ?: "unknown"
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         "unknown"
     }
 
@@ -155,7 +167,7 @@ object NetworkFingerprint {
             Settings.Global.getString(cr, "private_dns_specifier")
                 ?.trim()?.takeIf { it.isNotEmpty() } ?: ""
         } else ""
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         ""
     }
 
@@ -191,7 +203,7 @@ object NetworkFingerprint {
             val mask = if (prefix == 0) 0 else -(1 shl (32 - prefix))
             val anchor = if (dhcp.gateway != 0) dhcp.gateway else dhcp.ipAddress
             "${intToIp(anchor and mask)}/$prefix"
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             ""
         }
     }

@@ -2,6 +2,7 @@ package io.github.romanvht.byedpi.generator
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import io.github.romanvht.byedpi.generator.cache.AtomicReplace
 import io.github.romanvht.byedpi.generator.cache.CacheEntry
 import io.github.romanvht.byedpi.generator.cache.StrategyCache
 import io.github.romanvht.byedpi.generator.x2.FitnessCalculator
@@ -20,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 
 /**
  * Тесты StrategyCache — Шаг 4 (master-promt_v2 §4, ПЛАН §2/S4):
@@ -31,11 +33,12 @@ import java.io.File
  *   (приватность §9, п. 11) — хэш-только хранение;
  * - политика попадания §9: повтор с тем же fingerprint не переоценивает
  *   fitness > 0.3;
- * - конкурентные put (concurrency 3 Шага 5) не теряют записи;
+ * - конкурентные put (обвязка Шага 5/6) не теряют записи;
  * - «ошибка кэша → fallback»: битый файл = пустой кэш, самовосстановление.
  *
- * Тесты чистые JVM: вместо android.util.AtomicFile класс пишет tmp+rename
- * (см. KDoc StrategyCache), файл — во временную папку JUnit, часы —
+ * Тесты чистые JVM: вместо android.util.AtomicFile класс пишет tmp+
+ * атомарную замену (AtomicReplace — Files.move на JVM; см. KDoc
+ * StrategyCache), файл — во временную папку JUnit, часы —
  * инъекция. Robolectric/новые зависимости НЕ добавляются.
  */
 class StrategyCacheTest {
@@ -67,12 +70,17 @@ class StrategyCacheTest {
         now: () -> Long = System::currentTimeMillis,
         ttlDays: Long = StrategyCache.DEFAULT_TTL_DAYS,
         minTrustedFitness: Float = StrategyCache.DEFAULT_MIN_FITNESS,
+        maxEntries: Int = StrategyCache.MAX_ENTRIES,
         log: (String, Throwable?) -> Unit = { _, _ -> },
+        atomicReplace: AtomicReplace = AtomicReplace.DEFAULT,
     ): StrategyCache = StrategyCache(
         file = cacheFile(),
-        config = StrategyCache.CacheConfig(ttlDays = ttlDays, minTrustedFitness = minTrustedFitness),
+        config = StrategyCache.CacheConfig(
+            ttlDays = ttlDays, minTrustedFitness = minTrustedFitness, maxEntries = maxEntries,
+        ),
         now = now,
         log = log,
+        atomicReplace = atomicReplace,
     )
 
     private fun readJson(file: File): Map<String, CacheEntry> = gson.fromJson(file.readText(), mapType)
@@ -104,10 +112,15 @@ class StrategyCacheTest {
         assertTrue(cache.put(canonicalCli, realA1Result, 0.9f, NetworkFingerprintTestHash.sample))
         val json = readJson(cacheFile())
         assertEquals(1, json.size)
-        // Ключ карты в файле = sha256(toCli(strategy)) — контракт §4.
-        assertEquals(cache.keyOf(canonicalCli), json.keys.first())
+        // Ключ карты в файле = sha256(cli + "|" + profileHash) — контракт §4
+        // + профиль тестирования (P1, этап 9; put без профиля → "").
+        assertEquals(cache.keyOf(canonicalCli, ""), json.keys.first())
         // В записи хранится и сама каноничная строка (Шаг 5: восстановление).
         assertEquals(canonicalCli, json.values.first().cli)
+        // Профиль и версия схемы фиксируются в записи.
+        assertEquals("", json.values.first().profileHash)
+        assertEquals(io.github.romanvht.byedpi.generator.cache.CacheEntry.SCHEMA_VERSION,
+            json.values.first().schemaVersion)
     }
 
     @Test
@@ -276,7 +289,7 @@ class StrategyCacheTest {
         cache.put(secondCanonical, realA1Result, 0.7f, "fp_A")
         assertEquals(2, cache.all().size)
         // Разные ключи, обе доступны по своим строкам.
-        assertNotEqualsRef(cache.keyOf(canonicalCli), cache.keyOf(secondCanonical))
+        assertNotEqualsRef(cache.keyOf(canonicalCli, ""), cache.keyOf(secondCanonical, ""))
         assertNotNull(cache.get(secondCanonical, "fp_A"))
     }
 
@@ -316,6 +329,159 @@ class StrategyCacheTest {
         cache.put(canonicalCli, realA1Result, 0.9f, "fp_A", x2TestId = "20261226_120000_all_tests_of_the_pack")
         assertEquals("20261226_120000_all_tests_of_the_pack",
             cache.get(canonicalCli, "fp_A")!!.x2TestId)
+    }
+
+    // ------------------------- атомарная запись файла (этап 1, P7.1)
+
+    @Test
+    fun twoSequentialPutsOverwriteExistingFile() = runBlocking {
+        val cache = newCache()
+        // P7.1: File.renameTo не заменяет существующий файл на Windows —
+        // атомарная замена обязана перезаписывать. Два put подряд в ОДИН файл.
+        assertTrue(cache.put(canonicalCli, realA1Result, 0.9f, "fp_A"))
+        assertTrue(cache.put(canonicalCli, realA1Result, 0.55f, "fp_A"))
+        assertEquals(1, cache.all().size)
+        assertEquals(0.55f, cache.get(canonicalCli, "fp_A")!!.fitness, 1e-6f)
+    }
+
+    @Test
+    fun successfulPutLeavesNoTmpFiles() = runBlocking {
+        val cache = newCache()
+        assertTrue(cache.put(canonicalCli, realA1Result, 0.9f, "fp_A"))
+        assertTrue(cache.put(canonicalCli, realA1Result, 0.9f, "fp_A"))
+        val leftovers = tmp.root.listFiles().orEmpty()
+            .filter { it.name.endsWith(".tmp") }
+        assertTrue("после успешного put не должно быть .tmp-мусора: $leftovers",
+            leftovers.isEmpty())
+        assertEquals(1, tmp.root.listFiles().orEmpty().count { !it.isDirectory })
+    }
+
+    @Test
+    fun replaceFailureReturnsFalseAndKeepsTargetIntact() = runBlocking {
+        // Первая запись — успешная (файл создан).
+        val cache = newCache()
+        assertTrue(cache.put(canonicalCli, realA1Result, 0.9f, "fp_A"))
+        val before = cacheFile().readText(Charsets.UTF_8)
+
+        // Второй экземпляр с ЗАВЕДОМО ОТКАЗНЫЙ заменой файла.
+        val failing = newCache(atomicReplace = AtomicReplace { _, _ ->
+            throw IOException("simulated atomic replace failure")
+        })
+        assertFalse("ошибка замены → put=false, без исключения наружу",
+            failing.put("weak -s 1", realA1Result, 0.2f, "fp_A"))
+        // Целевой файл не повреждён и не подменён частичной записью.
+        assertEquals(before, cacheFile().readText(Charsets.UTF_8))
+        // .tmp-мусор удалён, старая запись по-прежнему читается.
+        assertTrue(tmp.root.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
+        assertNotNull(newCache().get(canonicalCli, "fp_A"))
+    }
+
+    // ----------------------- профиль тестирования / границы / лимит (P1, этап 9)
+
+    @Test
+    fun `смена профиля тестирования - промах кэша`() = runBlocking {
+        val cache = newCache()
+        cache.put(canonicalCli, realA1Result, 0.9f, "fp_A", profileHash = "profile-1")
+        assertNull("другой профиль (сменился SNI/домены/веса) — не переиспользуется",
+            cache.get(canonicalCli, "fp_A", profileHash = "profile-2"))
+        assertNotNull("тот же профиль — попадание",
+            cache.get(canonicalCli, "fp_A", profileHash = "profile-1"))
+        // Две записи одной стратегии при разных профилях живут раздельно.
+        cache.put(canonicalCli, realA1Result, 0.5f, "fp_A", profileHash = "profile-2")
+        assertEquals(2, cache.all().size)
+        assertEquals(0.5f, cache.get(canonicalCli, "fp_A", "profile-2")!!.fitness, 1e-6f)
+    }
+
+    @Test
+    fun `записи старой схемы - отбрасываются при загрузке`() = runBlocking {
+        // Запись schema_version=1 (до этапа 9) — несовместима, в get не отдаётся.
+        val legacyJson = """{"k":{"cli":"legacy -s 1","result":{"https":0.9,"videoStart":null,
+            "dnsMedianMs":null,"latencyMs":100,"pass1":null,"pass2":null,"stability":null},
+            "fitness":0.9,"timestamp":${System.currentTimeMillis()},
+            "network_fingerprint":"fp_A","x2_test_id":null,"stale":false,"schema_version":1}}"""
+        cacheFile().writeText(legacyJson, Charsets.UTF_8)
+        val cache = newCache()
+        assertNull("старая запись без профиля/схемы не возвращается",
+            cache.get("legacy -s 1", "fp_A"))
+        assertTrue(cache.all().isEmpty())
+    }
+
+    @Test
+    fun `граница 03 - унифицирована get не переиспользует invalidate помечает stale`() = runBlocking {
+        val cache = newCache()
+        val fpA = "fp_network_A"
+        // fitness РОВНО 0.3: get НЕ переиспользует (строго больше).
+        cache.put(canonicalCli, realA1Result, 0.3f, fpA)
+        assertNull(cache.get(canonicalCli, fpA))
+        // P1: invalidateStale при смене сети помечает ≤ 0.3 (была «мёртвая»).
+        assertEquals("запись ровно 0.3 инвалидируется при смене сети",
+            1, cache.invalidateStale("fp_network_B"))
+        assertTrue(cache.all().single().stale)
+    }
+
+    @Test
+    fun `два экземпляра на один файл - общее состояние без потерь`() = runBlocking {
+        // P1: мьютекс и in-memory копия общие на файл (канонический путь).
+        val cache1 = newCache()
+        val cache2 = newCache()
+        assertTrue(cache1.put(canonicalCli, realA1Result, 0.9f, "fp_A"))
+        assertNotNull("второй экземпляр видит запись первого (общая копия)",
+            cache2.get(canonicalCli, "fp_A"))
+        // drop(1): первая строка пака == canonicalCli — берём 3 ДРУГИЕ.
+        val lines = TestSupport.packS22.drop(1).take(3)
+            .map { TestSupport.space.toCli(TestSupport.space.fromCli(it.second)!!) }
+        val results = lines.map { cli ->
+            async(Dispatchers.IO) { cache2.put(cli, realA1Result, 0.8f, "fp_A") }
+        }.awaitAll()
+        assertTrue(results.all { it })
+        assertEquals("put обоих экземпляров не теряют записи", 4, cache1.all().size)
+    }
+
+    @Test
+    fun `in-memory копия - повторный get не перечитывает файл`() = runBlocking {
+        val cache = newCache()
+        assertTrue(cache.put(canonicalCli, realA1Result, 0.9f, "fp_A"))
+        assertNotNull(cache.get(canonicalCli, "fp_A"))
+        // Файл удалён — in-memory копия продолжает отдавать запись.
+        cacheFile().delete()
+        assertNotNull("get после удаления файла — из памяти", cache.get(canonicalCli, "fp_A"))
+        // Следующий put восстанавливает файл.
+        assertTrue(cache.put(canonicalCli, realA1Result, 0.95f, "fp_A"))
+        assertTrue(cacheFile().exists())
+    }
+
+    @Test
+    fun `лимит размера - вытесняются слабые и stale`() = runBlocking {
+        val cache = newCache(maxEntries = 5)
+        val fp = "fp_A"
+        // 4 сильные + 1 слабая + 1 stale-старая; лимит 5 → слабая вытесняется.
+        repeat(4) { i ->
+            cache.put("strong-$i -s 1", realA1Result, 0.9f, fp)
+        }
+        cache.put("weak -s 1", realA1Result.copy(https = 0.05f), 0.05f, fp)
+        cache.put("stale-old -s 1", realA1Result, 0.8f, fp)
+        // Помечаем последнюю stale «вручную» через смену сети + слабый fitness.
+        cache.put("stale-weak -s 1", realA1Result.copy(https = 0.1f), 0.1f, "fp_OLD")
+        cache.invalidateStale(fp) // stale-weak помечена stale (0.1 ≤ 0.3, чужая сеть)
+
+        val all = cache.all()
+        assertTrue("записей не больше лимита", all.size <= 5)
+        val clis = all.map { it.cli }
+        assertTrue("сильные переживают вытеснение",
+            (0 until 4).all { "strong-$it -s 1" in clis })
+        assertTrue("слабые вытесняются первыми", "weak -s 1" !in clis)
+    }
+
+    @Test
+    fun `getAny - совпадающий профиль или последняя запись`() = runBlocking {
+        val cache = newCache()
+        cache.put(canonicalCli, realA1Result, 0.9f, "fp_A", profileHash = "p1")
+        cache.put(canonicalCli, realA1Result.copy(https = 0.6f), 0.6f, "fp_A", profileHash = "p2")
+        assertEquals("совпадающий профиль — приоритет",
+            0.9f, cache.getAny(canonicalCli, "p1")!!.fitness, 1e-6f)
+        assertEquals("без профиля — последняя по времени",
+            0.6f, cache.getAny(canonicalCli)!!.fitness, 1e-6f)
+        assertNull("чужая стратегия — null", cache.getAny("unknown -s 1"))
     }
 
     /** Локальная обёртка assertNotEquals (модуль junit без корутин-ассертов). */

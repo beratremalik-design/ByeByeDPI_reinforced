@@ -53,6 +53,17 @@ data class GeneratorUiState(
     val canPinTop: Boolean = false,
     /** Отпечаток сети сессии (Started) — для загрузки снапшота из кэша. */
     val networkFingerprint: String = "",
+    // --- живой прогресс (P4/P5, этапы 12/14)
+    /** Оценено кандидатов всего (Progress, включая кэш-попадания). */
+    val evaluatedCandidates: Int = 0,
+    /** Оценка полного плана кандидатов (populationSize × (generations+1)). */
+    val totalCandidates: Int = 0,
+    /** Попаданий в кэш за сессию. */
+    val cacheHits: Int = 0,
+    /** Ошибок X2 за сессию. */
+    val x2Errors: Int = 0,
+    /** Прошло с начала сессии, мс. */
+    val elapsedMs: Long = 0L,
 )
 
 /** Маркеры строки состояния сессии (в ресурсы переводит экран). */
@@ -68,6 +79,11 @@ enum class SessionMessage {
 
     /** Терминал Cancelled: остановлено пользователем — накопленный топ показан. */
     STOPPED,
+
+    /** Ошибка сессии (GenerationEvent.Error): понятная причина + при
+     *  частичном итоге (скан-бюджет) накопленный топ. Не «Остановлено»:
+     *  отмену и ошибки редуктор различает (P5.3, этапы 6/12). */
+    ERROR,
 
     /** Страховка ViewModel (сбор/сессия прерваны без терминала). */
     INTERRUPTED,
