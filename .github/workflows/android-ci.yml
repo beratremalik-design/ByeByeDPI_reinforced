@@ -20,6 +20,9 @@
 #   AGP на конфигурации :app иначе пытается скачать NDK 27.0.12077973 даже с
 #   -x runNdkBuild; на Linux-раннере эта загрузка падала с «Archive is not a
 #   ZIP archive». Нативная сборка в этом CI не проверяется.
+# - verifyGeneratorAssets запускает оба Python-валидатора (test_param_space_v2
+#   + validate_v2_packs): Linux-раннер использует python3, Windows-раннер
+#   ставит PyYAML и проверяет python-ветку.
 name: android-ci
 
 on:
@@ -69,5 +72,9 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v5
+      - name: Install PyYAML
+        run: python -m pip install --disable-pip-version-check pyyaml
+      - name: Verify generator assets (Windows)
+        run: ./gradlew.bat -PskipNativeBuild=true verifyGeneratorAssets --console=plain
       - name: Unit tests (Windows — кэш и зависящие тесты)
         run: ./gradlew.bat -PskipNativeBuild=true :app:testDebugUnitTest -x runNdkBuild --console=plain
