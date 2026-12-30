@@ -597,6 +597,7 @@
     <string name="gen_channel">Генератор</string>
     <string name="gen_notification_title">Генерация стратегий</string>
     <string name="gen_notification_progress">Поколение %1$d из %2$d</string>
+    <string name="gen_notification_progress_detail">Поколение %1$d из %2$d · оценено %3$d из %4$d</string>
     <string name="gen_notification_stop">Остановить</string>
     <string name="gen_budget_dialog_title">Лимит диагностических соединений</string>
     <string name="gen_budget_dialog_message">Генерация может выполнить до %1$d диагностических соединений (лимит %2$d в час). Продолжить? Кэшированные стратегии уменьшат фактический объём.</string>

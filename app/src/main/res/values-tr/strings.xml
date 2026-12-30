@@ -570,6 +570,7 @@
     <string name="gen_channel">Üretici</string>
     <string name="gen_notification_title">Strateji üretimi</string>
     <string name="gen_notification_progress">Nesil %1$d / %2$d</string>
+    <string name="gen_notification_progress_detail">%2$d nesilden %1$d · %4$d adaydan %3$d değerlendirildi</string>
     <string name="gen_notification_stop">Durdur</string>
     <string name="gen_budget_dialog_title">Tanılama bağlantı sınırı</string>
     <string name="gen_budget_dialog_message">Üretim en fazla %1$d tanılama bağlantısı yapabilir (saatte %2$d sınırı). Devam edilsin mi? Önbelleğe alınmış stratejiler gerçek hacmi azaltır.</string>

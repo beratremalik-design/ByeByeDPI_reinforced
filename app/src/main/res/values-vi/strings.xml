@@ -571,6 +571,7 @@
     <string name="gen_channel">Trình tạo</string>
     <string name="gen_notification_title">Tạo chiến lược</string>
     <string name="gen_notification_progress">Thế hệ %1$d / %2$d</string>
+    <string name="gen_notification_progress_detail">Thế hệ %1$d/%2$d · đã đánh giá %3$d/%4$d</string>
     <string name="gen_notification_stop">Dừng</string>
     <string name="gen_budget_dialog_title">Giới hạn kết nối chẩn đoán</string>
     <string name="gen_budget_dialog_message">Việc tạo có thể thực hiện tới %1$d kết nối chẩn đoán (giới hạn %2$d/giờ). Tiếp tục? Các chiến lược đã lưu cache sẽ giảm khối lượng thực tế.</string>

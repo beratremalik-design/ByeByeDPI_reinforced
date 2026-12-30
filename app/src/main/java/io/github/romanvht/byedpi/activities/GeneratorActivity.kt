@@ -2,6 +2,7 @@ package io.github.romanvht.byedpi.activities
 
 import android.content.Context
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -28,6 +29,7 @@ import io.github.romanvht.byedpi.generator.ui.SessionMessage
 import io.github.romanvht.byedpi.services.GeneratorService
 import io.github.romanvht.byedpi.utility.DomainListUtils
 import io.github.romanvht.byedpi.utility.OwnList
+import io.github.romanvht.byedpi.utility.PermissionUtils
 import io.github.romanvht.byedpi.utility.QuickProbe
 import io.github.romanvht.byedpi.utility.ScanBudget
 import io.github.romanvht.byedpi.utility.getPreferences
@@ -52,10 +54,17 @@ import kotlin.math.roundToInt
  *   подтверждения сессия не теряется;
  * - «Закрепить» → OwnList.add (дедуп по тексту готов, грилинг A5);
  * - дисклеймер батареи §8 — BatteryManager при старте (заряд < 20 %);
+ * - API 33+: при входе на экран (первое создание) запрашивает
+ *   POST_NOTIFICATIONS, чтобы уведомление-прогресс FGS было видно;
  * - вход — пункт хаба «Режимы» (ModesActivity); ручная проверка
  *   вёрстки на устройстве — пользователь (критерии приёмки №6–№8).
  */
 class GeneratorActivity : BaseActivity() {
+
+    private companion object {
+        /** Код запроса POST_NOTIFICATIONS (MainActivity использует 1). */
+        const val REQUEST_CODE_NOTIFICATION = 2
+    }
 
     private lateinit var binding: ActivityGeneratorBinding
     private val topAdapter = GeneratorTopAdapter(
@@ -104,6 +113,16 @@ class GeneratorActivity : BaseActivity() {
         setupToolbar()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = getString(R.string.gen_title)
+
+        // API 33+: уведомление-прогресс FGS видно только с POST_NOTIFICATIONS;
+        // спрашиваем при первом входе на экран (не при повороте), старт
+        // генерации от ответа не зависит.
+        if (savedInstanceState == null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !PermissionUtils.hasNotificationPermission(this)
+        ) {
+            PermissionUtils.requestNotificationPermission(this, REQUEST_CODE_NOTIFICATION)
+        }
 
         binding.genTopRecycler.layoutManager = LinearLayoutManager(this)
         binding.genTopRecycler.adapter = topAdapter

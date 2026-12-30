@@ -570,6 +570,7 @@
     <string name="gen_channel">Генератор</string>
     <string name="gen_notification_title">Стратегия генерациясы</string>
     <string name="gen_notification_progress">Буын %1$d / %2$d</string>
+    <string name="gen_notification_progress_detail">%2$d ішінен %1$d ұрпақ · %4$d ішінен %3$d бағаланды</string>
     <string name="gen_notification_stop">Тоқтату</string>
     <string name="gen_budget_dialog_title">Диагностикалық байланыстар шегі</string>
     <string name="gen_budget_dialog_message">Генерация %1$d-ге дейін диагностикалық байланыс жасауы мүмкін (сағатына %2$d шегі). Жалғастыру керек пе? Кэштелген стратегиялар нақты көлемді азайтады.</string>

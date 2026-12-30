@@ -60,8 +60,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - ОГРАНИЧЕНИЕ Android 15+: лимит ~6 ч на dataSync-сервисы на процесс
  *   (для длинных сессий — чекпоинты, этап 8; зафиксировано в README).
  *
- * Параметры сессии — [GenerationParams] (дефолты §5; настройки-префы —
- * этап 14: readParams из prefs).
+ * Параметры сессии — [GenerationParams]: [start] передаёт их в Intent
+ * (этап 1 волны 2), fallback — префы [readParams] (P5, этап 14).
  */
 class GeneratorService : Service() {
 
@@ -79,10 +79,26 @@ class GeneratorService : Service() {
         /** Extra «возобновить с сохранённого поколения» (K5b, этап 8). */
         const val EXTRA_RESUME = "generator_resume"
 
+        /** Признак того, что параметры сессии переданы в Intent (этап 1 волны 2). */
+        const val EXTRA_PARAMS_PRESENT = "generator_params_present"
+        const val EXTRA_POPULATION = "generator_population"
+        const val EXTRA_GENERATIONS = "generator_generations"
+        const val EXTRA_MUTATION = "generator_mutation"
+        const val EXTRA_CROSSOVER = "generator_crossover"
+        const val EXTRA_ELITISM = "generator_elitism"
+        const val EXTRA_TARGET = "generator_target"
+        const val EXTRA_CONCURRENCY = "generator_concurrency"
+
         /**
          * Запуск сессии генерации (из видимой Activity; K5a).
          * [resume] = true — продолжить с чекпоинта (K5b); false — с нуля
          * (старый чекпоинт удаляется).
+         *
+         * Параметры [params] передаются в Intent целиком (этап 1 волны 2):
+         * сервис не перечитывает префы повторно, если они пришли из UI,
+         * поэтому параметры сессии совпадают с теми, по которым Activity
+         * считала бюджет/совместимость чекпоинта. Fallback на префы —
+         * [paramsFromIntent] == null (старый Intent без extras).
          */
         fun start(context: Context, params: GenerationParams = GenerationParams(), resume: Boolean = false) {
             if (sessionActive.get()) {
@@ -92,12 +108,48 @@ class GeneratorService : Service() {
             val intent = Intent(context, GeneratorService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_RESUME, resume)
+                .putExtra(EXTRA_PARAMS_PRESENT, true)
+                .putExtra(EXTRA_POPULATION, params.populationSize)
+                .putExtra(EXTRA_GENERATIONS, params.generations)
+                .putExtra(EXTRA_MUTATION, params.mutationRate)
+                .putExtra(EXTRA_CROSSOVER, params.crossoverRate)
+                .putExtra(EXTRA_ELITISM, params.elitism)
+                .putExtra(EXTRA_TARGET, params.targetFitness)
+                .putExtra(EXTRA_CONCURRENCY, params.concurrency)
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to start generator session", e)
                 GeneratorSessionState.sessionEnded()
             }
+        }
+
+        /**
+         * Разбор [GenerationParams] из Intent, собранного [start]: null —
+         * Marker отсутствует или набор extras неполный (тогда сервис
+         * использует fallback [readParams] из префов).
+         */
+        internal fun paramsFromIntent(intent: Intent?): GenerationParams? {
+            if (intent == null || !intent.getBooleanExtra(EXTRA_PARAMS_PRESENT, false)) return null
+            if (!intent.hasExtra(EXTRA_POPULATION) ||
+                !intent.hasExtra(EXTRA_GENERATIONS) ||
+                !intent.hasExtra(EXTRA_MUTATION) ||
+                !intent.hasExtra(EXTRA_CROSSOVER) ||
+                !intent.hasExtra(EXTRA_ELITISM) ||
+                !intent.hasExtra(EXTRA_TARGET) ||
+                !intent.hasExtra(EXTRA_CONCURRENCY)
+            ) {
+                return null
+            }
+            return GenerationParams(
+                populationSize = intent.getIntExtra(EXTRA_POPULATION, 0),
+                generations = intent.getIntExtra(EXTRA_GENERATIONS, 0),
+                mutationRate = intent.getDoubleExtra(EXTRA_MUTATION, 0.0),
+                crossoverRate = intent.getDoubleExtra(EXTRA_CROSSOVER, 0.0),
+                elitism = intent.getIntExtra(EXTRA_ELITISM, 0),
+                targetFitness = intent.getFloatExtra(EXTRA_TARGET, 0f),
+                concurrency = intent.getIntExtra(EXTRA_CONCURRENCY, 0),
+            )
         }
 
         /** Остановка сессии (кнопка экрана/уведомления) — ACTION_STOP. */
@@ -130,15 +182,19 @@ class GeneratorService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
+        // FGS-контракт Android 12+: если сервис поднят через
+        // startForegroundService (START/STOP/повторный старт), startForeground
+        // обязан быть вызван до stopSelfResult — даже для ACTION_STOP без
+        // активной сессии (иначе ForegroundServiceDidNotStartInTimeException).
+        startForegroundNow()
         when (intent?.action) {
             ACTION_START -> {
-                startForegroundNow()
                 if (!sessionActive.compareAndSet(false, true)) {
                     Log.i(TAG, "ACTION_START ignored: session already active")
                     finishService()
                     return START_NOT_STICKY
                 }
-                runSession(intent.getBooleanExtra(EXTRA_RESUME, false))
+                runSession(intent, intent.getBooleanExtra(EXTRA_RESUME, false))
             }
             ACTION_STOP -> stopSession()
             else -> if (sessionJob == null) finishService()
@@ -161,12 +217,14 @@ class GeneratorService : Service() {
      * + уведомление; после терминала — метрики карточки из кэша; finally —
      * страховка sessionEnded, снятие WakeLock, стоп сервиса.
      */
-    private fun runSession(resumeRequested: Boolean) {
+    private fun runSession(intent: Intent?, resumeRequested: Boolean) {
         sessionJob = scope.launch {
+            var profileHash = ""
             try {
                 val orchestrator = GeneratorOrchestrator(applicationContext)
                 val store = SessionCheckpointStore.forContext(applicationContext)
-                val params = readParams()
+                val params = paramsFromIntent(intent) ?: readParams()
+                profileHash = orchestrator.currentProfileHash()
                 // K5b (этап 8): возобновление — только при совместимости
                 // чекпоинта (сеть/профиль/параметры); несовместимый/битый —
                 // с нуля. Свежий старт удаляет старый чекпоинт.
@@ -176,7 +234,7 @@ class GeneratorService : Service() {
                             NetworkFingerprint.current(applicationContext)
                         }
                         if (SessionCheckpointStore.isCompatible(
-                                cp, fingerprint, orchestrator.currentProfileHash(), params,
+                                cp, fingerprint, profileHash, params,
                             )
                         ) {
                             cp
@@ -217,7 +275,7 @@ class GeneratorService : Service() {
                 }
             } finally {
                 GeneratorSessionState.sessionEnded()
-                withContext(NonCancellable) { loadBestMetricsFromCache() }
+                withContext(NonCancellable) { loadBestMetricsFromCache(profileHash) }
                 sessionActive.set(false)
                 releaseWakeLock()
                 if (!destroyed) finishService()
@@ -247,21 +305,17 @@ class GeneratorService : Service() {
     /**
      * Прогресс-бары карточки после терминала (§8): метрики лучшей стратегии
      * из кэша (локальный JSON, без сети; NonCancellable-семантика — даже
-     * при отмене сессии бары досчитаются).
+     * при отмене сессии бары досчитаются). Выбор записи — [StrategyCache.getAny]
+     * с текущим [profileHash] (совпадающий профиль приоритетнее прочих).
      */
-    private suspend fun loadBestMetricsFromCache() {
+    private suspend fun loadBestMetricsFromCache(profileHash: String) {
         try {
             val state = GeneratorSessionState.state.value
-            val cli = state.bestCli ?: return
-            val fingerprint = state.networkFingerprint
-            if (fingerprint.isEmpty()) return
             val cache = StrategyCache.forContext(applicationContext)
-            val entry = withContext(Dispatchers.IO) {
-                cache.all().firstOrNull { it.cli == cli }
+            val metrics = withContext(Dispatchers.IO) {
+                bestMetricsFromCache(cache, state.bestCli, profileHash)
             } ?: return
-            GeneratorSessionState.setBestMetrics(
-                BestMetrics(https = entry.result.https, videoStart = entry.result.videoStart),
-            )
+            GeneratorSessionState.setBestMetrics(metrics)
         } catch (e: Exception) {
             Log.w(TAG, "Best metrics load failed", e)
         }
@@ -289,6 +343,8 @@ class GeneratorService : Service() {
     private fun updateNotification(event: GenerationEvent) {
         if (destroyed) return
         when (event) {
+            is GenerationEvent.Started,
+            is GenerationEvent.Progress,
             is GenerationEvent.GenerationCompleted,
             is GenerationEvent.StrategyFound,
             is GenerationEvent.Error,
@@ -301,9 +357,18 @@ class GeneratorService : Service() {
         }
     }
 
-    private fun notification(): Notification {
+    /** Уведомление-прогресс; internal — для Robolectric-тестов контракта. */
+    internal fun notification(): Notification {
         val value = GeneratorSessionState.state.value
-        val progress = if (value.totalGenerations > 0) {
+        val progress = if (value.totalCandidates > 0) {
+            getString(
+                R.string.gen_notification_progress_detail,
+                value.currentGeneration,
+                value.totalGenerations,
+                value.evaluatedCandidates,
+                value.totalCandidates,
+            )
+        } else if (value.totalGenerations > 0) {
             getString(R.string.gen_notification_progress, value.currentGeneration, value.totalGenerations)
         } else {
             getString(R.string.gen_notification_progress, 0, 0)
@@ -367,4 +432,20 @@ class GeneratorService : Service() {
         } catch (_: Exception) {
         }
     }
+}
+
+/**
+ * Метрики карточки для [cli] из кэша с учётом [profileHash] (этап 1
+ * волны 2): приоритет у записи совпадающего профиля, иначе — последняя
+ * не-stale ([StrategyCache.getAny]); null — нет CLI/записи. Ошибки кэша
+ * не бросает (getAny возвращает null), вызывающий код только логирует.
+ */
+internal suspend fun bestMetricsFromCache(
+    cache: StrategyCache,
+    cli: String?,
+    profileHash: String,
+): BestMetrics? {
+    val bestCli = cli ?: return null
+    val entry = cache.getAny(bestCli, profileHash) ?: return null
+    return BestMetrics(https = entry.result.https, videoStart = entry.result.videoStart)
 }
