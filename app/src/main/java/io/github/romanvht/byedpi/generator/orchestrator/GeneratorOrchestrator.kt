@@ -82,8 +82,12 @@ import io.github.romanvht.byedpi.utility.ScanBudgetStoppedException
  * в finally при любом терминале/отмене. Дополнительно [GenerationParams
  * .concurrency] зажимается в 1 (см. KDoc поля) — из Android-UI невозможно
  * получить более одного одновременного X2-прогона.
+ *
+ * Открыт (open) для фейков Robolectric-тестов сервиса
+ * [io.github.romanvht.byedpi.services.GeneratorService]; публичный
+ * контракт [run]/[currentProfileHash] не менять.
  */
-class GeneratorOrchestrator(
+open class GeneratorOrchestrator(
     private val appContext: Context,
     /** Приёмник логов; по умолчанию — Log-паттерн проекта (TAG). */
     private val log: (String) -> Unit = { Log.i(TAG, it) },
@@ -103,7 +107,7 @@ class GeneratorOrchestrator(
      * @param onEvent приёмник событий прогресса (тот же поток, что и
      *        события [runFlow]); должен быть быстрым и неблокирующим.
      */
-    suspend fun run(
+    open suspend fun run(
         params: GenerationParams = GenerationParams(),
         onEvent: (GenerationEvent) -> Unit = {},
         resume: SessionCheckpoint? = null,
@@ -290,8 +294,10 @@ class GeneratorOrchestrator(
      * правилам, что и [buildInputs]: используется Android-слоем для
      * проверки совместимости чекпоинта при возобновлении (Activity/Service),
      * чтобы условие совпадало с условием сохранённой сессии.
+     *
+     * Открыт для фейков Robolectric-тестов сервиса; контракт не менять.
      */
-    suspend fun currentProfileHash(): String {
+    open suspend fun currentProfileHash(): String {
         val prefs = appContext.applicationContext.getPreferences()
         val chaosEnabled = prefs.getBoolean(StrategyChaos.KEY_ENABLED, false)
         return computeProfileHash(prefs, chaosEnabled, fitnessConfig(prefs))

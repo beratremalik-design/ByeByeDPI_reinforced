@@ -28,6 +28,7 @@ import io.github.romanvht.byedpi.generator.session.SessionCheckpoints
 import io.github.romanvht.byedpi.generator.ui.BestMetrics
 import io.github.romanvht.byedpi.utility.getPreferences
 import io.github.romanvht.byedpi.utility.registerNotificationChannel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -167,6 +168,17 @@ class GeneratorService : Service() {
         val isSessionActive: Boolean get() = sessionActive.get()
     }
 
+    /**
+     * Точки инъекции Robolectric-тестов сервиса (этап 3 волны 2): production-
+     * значения создают настоящие оркестратор/кэш и Default-диспетчер; тесты
+     * подменяют их фейками без Mockito. Контракт сервиса не меняется.
+     */
+    internal var orchestratorFactory: (Context) -> GeneratorOrchestrator =
+        { GeneratorOrchestrator(it) }
+    internal var cacheProvider: (Context) -> StrategyCache =
+        { StrategyCache.forContext(it) }
+    internal var sessionDispatcher: CoroutineDispatcher = Dispatchers.Default
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var sessionJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -218,18 +230,24 @@ class GeneratorService : Service() {
      * страховка sessionEnded, снятие WakeLock, стоп сервиса.
      */
     private fun runSession(intent: Intent?, resumeRequested: Boolean) {
-        sessionJob = scope.launch {
+        sessionJob = scope.launch(sessionDispatcher) {
             var profileHash = ""
             try {
-                val orchestrator = GeneratorOrchestrator(applicationContext)
+                val orchestrator = orchestratorFactory(applicationContext)
+                profileHash = orchestrator.currentProfileHash()
                 val store = SessionCheckpointStore.forContext(applicationContext)
                 val params = paramsFromIntent(intent) ?: readParams()
-                profileHash = orchestrator.currentProfileHash()
                 // K5b (этап 8): возобновление — только при совместимости
                 // чекпоинта (сеть/профиль/параметры); несовместимый/битый —
                 // с нуля. Свежий старт удаляет старый чекпоинт.
                 val resumeCheckpoint: SessionCheckpoint? = if (resumeRequested) {
-                    store.load()?.let { cp ->
+                    val cp = store.load()
+                    if (cp == null) {
+                        // Битый/нечитаемый чекпоинт (или файла нет): подчистить
+                        // файл и начать с нуля, чтобы он не копился.
+                        store.delete()
+                        null
+                    } else {
                         val fingerprint = withContext(Dispatchers.IO) {
                             NetworkFingerprint.current(applicationContext)
                         }
@@ -311,7 +329,7 @@ class GeneratorService : Service() {
     private suspend fun loadBestMetricsFromCache(profileHash: String) {
         try {
             val state = GeneratorSessionState.state.value
-            val cache = StrategyCache.forContext(applicationContext)
+            val cache = cacheProvider(applicationContext)
             val metrics = withContext(Dispatchers.IO) {
                 bestMetricsFromCache(cache, state.bestCli, profileHash)
             } ?: return
