@@ -56,13 +56,19 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - «Остановить» (кнопка экрана/уведомления) — [stop] → ACTION_STOP →
  *   отмена job → накопленный (partial) результат доставляется
  *   терминальным событием Cancelled (контракт Шага 6);
- * - метрики лучшей стратегии после терминала — из кэша (Шаг 4);
+ * - уведомление-прогресс показывает детальный текст «Поколение X из Y ·
+ *   оценено A из B» (при известном плане; иначе «Поколение X из Y») и
+ *   обновляется на Started/Progress/GenerationCompleted/StrategyFound/Error;
+ * - метрики лучшей стратегии после терминала — из кэша через
+ *   [StrategyCache.getAny] с текущим `profileHash` ([bestMetricsFromCache]);
  * - WakeLock — PARTIAL на время сессии, release в finally;
  * - ОГРАНИЧЕНИЕ Android 15+: лимит ~6 ч на dataSync-сервисы на процесс
  *   (для длинных сессий — чекпоинты, этап 8; зафиксировано в README).
  *
- * Параметры сессии — [GenerationParams]: [start] передаёт их в Intent
- * (этап 1 волны 2), fallback — префы [readParams] (P5, этап 14).
+ * Параметры сессии — [GenerationParams]: [start] передаёт полный набор в
+ * Intent (`EXTRA_*`), [paramsFromIntent] разбирает его; неполный/старый
+ * Intent → fallback на префы [readParams] (P5, этап 14), чтобы параметры
+ * сессии совпадали с проверками Activity.
  */
 class GeneratorService : Service() {
 

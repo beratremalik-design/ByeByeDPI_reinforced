@@ -51,7 +51,11 @@ import io.github.romanvht.byedpi.utility.ScanBudgetStoppedException
  * Flow-контракт (§7): [runFlow] → `Flow<GenerationEvent>` — COLD flow,
  * каждый сбор = новая сессия; отмена — отмена собирающей job'а
  * (lifecycleScope Шага 7); [run] — suspend-вариант с итогом
- * [GenerationOutcome] (тот же итог, что и последнее событие).
+ * [GenerationOutcome] (тот же итог, что и последнее событие). События
+ * [GenerationEvent.Progress] несут `evaluatedTotal` для детального
+ * прогресса уведомления; [currentProfileHash] используется Android-слоем
+ * для совместимости чекпоинта и загрузки метрик карточки из кэша
+ * (`StrategyCache.getAny(cli, profileHash)`).
  *
  * ИНТЕГРАЦИЯ (§9, всё СУЩЕСТВУЮЩЕЕ, сигнатуры не меняются):
  * - X2 — ТОЛЬКО через существующий фасад [DiagnosticsEngine.runX2Single]
