@@ -189,12 +189,16 @@ object NetworkFingerprint {
         ""
     }
 
-    /** Диапазон подсети из DhcpInfo: «192.168.1.0/24»; недоступно — "". */
+    /**
+     * Диапазон подсети из DhcpInfo: «192.168.1.0/24»; недоступно — "".
+     * WifiManager берётся с applicationContext (без утечки на API < N).
+     */
     @Suppress("DEPRECATION") // dhcpInfo — та же конвенция, что в NetworkProfiles (P15)
     private fun subnetRange(context: Context): String {
         return try {
             @Suppress("DEPRECATION")
-            val wifi = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return ""
+            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                ?: return ""
             @Suppress("DEPRECATION")
             val dhcp = wifi.dhcpInfo ?: return ""
             if (dhcp.gateway == 0 && dhcp.ipAddress == 0) return ""

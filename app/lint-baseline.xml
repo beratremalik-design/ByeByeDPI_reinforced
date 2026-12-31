@@ -26,17 +26,6 @@
     <issue
         id="WifiManagerPotentialLeak"
         message="The WIFI_SERVICE must be looked up on the Application context or memory will leak on devices &lt; Android N. Try changing `context` to `context.getApplicationContext()`"
-        errorLine1="            val wifi = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return &quot;&quot;"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/github/romanvht/byedpi/generator/cache/NetworkFingerprint.kt"
-            line="197"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="WifiManagerPotentialLeak"
-        message="The WIFI_SERVICE must be looked up on the Application context or memory will leak on devices &lt; Android N. Try changing `context` to `context.getApplicationContext()`"
         errorLine1="            val wifi = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
