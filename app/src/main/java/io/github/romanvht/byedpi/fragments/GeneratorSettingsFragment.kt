@@ -21,8 +21,9 @@ import kotlinx.coroutines.launch
  * `FitnessCalculator.PREF_*` — веса fitness, `StrategyCache.PREF_CACHE_*`
  * — кэш), границы — [GeneratorSettingsValidation.normalized].
  *
- * - пресеты «Быстро/Стандарт/Тщательно» — [GeneratorPresets.searchParams]
- *   (только параметры поиска; runs бенчмарка пресеты не меняют);
+ * - пресеты «Быстро/Стандарт/Тщательно» (ключи `gen_preset_*`) —
+ *   [GeneratorPresets.searchParams] (только параметры поиска; runs
+ *   бенчмарка пресеты не меняют);
  * - «Сбросить к дефолтам» — удаляет [GeneratorSettingsValidation
  *   .EDITABLE_KEYS] (отсутствующее значение → дефолт при старте);
  * - «Очистить кэш» — диалог подтверждения → [StrategyCache.clear];
@@ -41,7 +42,7 @@ class GeneratorSettingsFragment : PreferenceFragmentCompat() {
         }
 
         for (preset in GeneratorPresets.ALL) {
-            findPreference<Preference>(preset)?.setOnPreferenceClickListener {
+            findPreference<Preference>(KEY_PRESET_PREFIX + preset)?.setOnPreferenceClickListener {
                 applyPreset(preset)
                 true
             }
@@ -147,6 +148,7 @@ class GeneratorSettingsFragment : PreferenceFragmentCompat() {
     }
 
     private companion object {
+        const val KEY_PRESET_PREFIX = "gen_preset_"
         const val KEY_RESET_DEFAULTS = "gen_reset_defaults"
         const val KEY_CLEAR_CACHE = "gen_clear_cache"
     }

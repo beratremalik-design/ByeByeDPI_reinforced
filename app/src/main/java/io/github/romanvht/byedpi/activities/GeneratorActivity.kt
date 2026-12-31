@@ -47,6 +47,9 @@ import kotlin.math.roundToInt
  *   сессия выполняется foreground-сервисом [GeneratorService] и переживает
  *   уход с экрана/сворачивание/Doze/пересоздание Activity; возврат на
  *   экран показывает актуальный прогресс/финал;
+ * - параметры сессии читаются из префов ([readParams]), проверяются на
+ *   скан-бюджете и совместимости чекпоинта и передаются в сервис через
+ *   Intent extras (в сервисе fallback — те же префы);
  * - старт — предстартовый чек скан-бюджета (K4, этап 6) → команда сервису;
  *   остановка — команда сервису (событие Cancelled с накопленным топом);
  * - подтверждение выхода (K5a): при активной сессии «Назад» открывает
@@ -231,7 +234,7 @@ class GeneratorActivity : BaseActivity() {
         val params = readParams()
         val store = SessionCheckpointStore.forContext(applicationContext)
         val checkpoint = withContext(Dispatchers.IO) { store.load() } ?: run {
-            viewModel.start(resume = false)
+            viewModel.start(params, resume = false)
             return
         }
         val fingerprint = withContext(Dispatchers.IO) {
@@ -256,10 +259,10 @@ class GeneratorActivity : BaseActivity() {
                     ),
                 )
                 .setPositiveButton(R.string.gen_resume_continue) { _, _ ->
-                    viewModel.start(resume = true)
+                    viewModel.start(params, resume = true)
                 }
                 .setNegativeButton(R.string.gen_resume_fresh) { _, _ ->
-                    viewModel.start(resume = false)
+                    viewModel.start(params, resume = false)
                 }
                 .setCancelable(true)
                 .show()
@@ -268,7 +271,7 @@ class GeneratorActivity : BaseActivity() {
                 .setTitle(R.string.gen_resume_title)
                 .setMessage(R.string.gen_resume_incompatible)
                 .setPositiveButton(R.string.gen_resume_fresh) { _, _ ->
-                    viewModel.start(resume = false)
+                    viewModel.start(params, resume = false)
                 }
                 .setNegativeButton(R.string.gen_exit_cancel) { dialog, _ -> dialog.dismiss() }
                 .setCancelable(true)
