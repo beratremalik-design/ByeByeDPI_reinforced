@@ -146,6 +146,8 @@
     <string name="diag_engine_vpn">VPN активен</string>
     <string name="diag_engine_proxy">Proxy активен</string>
     <string name="diag_strategy">Стратегия</string>
+    <!-- B (план 2027-01-01 §2): строка команды в X2-отчёте своей стратегии -->
+    <string name="diag_command">Команда: %1$s</string>
     <string name="diag_autopilot">Автоподбор</string>
     <string name="diag_note">Примечание</string>
     <string name="diag_direct_title">Напрямую (мимо обхода), 3 домена</string>

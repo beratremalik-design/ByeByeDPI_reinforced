@@ -346,6 +346,7 @@
     <string name="diag_median">medyan</string>
     <string name="diag_private_dns_unsupported">desteklenmiyor</string>
     <string name="diag_strategy">Strateji</string>
+    <string name="diag_command">Komut: %1$s</string>
     <string name="diag_share">Paylaş</string>
     <string name="diag_x2_title_fullpack">Tam paketin X2 teşhisi</string>
     <string name="diag_verdict_no_block">doğrudan engelleme tespit edilmedi</string>

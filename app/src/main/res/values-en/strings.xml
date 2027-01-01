@@ -393,6 +393,7 @@
     <string name="diag_off">off</string>
     <string name="diag_note">Note</string>
     <string name="diag_strategy">Strategy</string>
+    <string name="diag_command">Command: %1$s</string>
     <string name="diag_engine_vpn">VPN active</string>
     <string name="diag_warning">WARNING: the report contains technical bypass data. Send it only to the developer.</string>
     <string name="diag_x2_title_fullpack">X2 diagnostics of the full strategy pack</string>

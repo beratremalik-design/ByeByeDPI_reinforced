@@ -194,6 +194,10 @@ object DiagnosticsEngine {
                 "OFF (плейнтекст UDP53)"
         )
         sb.appendLine("${app.getString(R.string.diag_strategy)}: $displayLabel ($sourceLabel)")
+        // B (план 2027-01-01 §2): строка команды — ТОЛЬКО для своей стратегии
+        // (isCustom), в раскрытом виде: {sni} уже подставлен вызывающим
+        // (DiagnosticsActivity.runSingle). Для кодов пака строка не печатается.
+        customCommandLine(app, isCustom, command)?.let { sb.appendLine(it) }
         if (chaosSeed != null) {
             sb.appendLine("Рандомизация: ON, seed=$chaosSeed")
         }
@@ -627,6 +631,21 @@ object DiagnosticsEngine {
     private fun runLabel(app: Context, displayCode: String, isCustom: Boolean, run: Int): String =
         if (isCustom) app.getString(R.string.diag_run_label_custom, run)
         else app.getString(R.string.diag_run_label, displayCode, run)
+
+    /**
+     * B (план 2027-01-01 §2): строка «Команда: …» шапки X2-отчёта — только
+     * для СВОЕЙ стратегии ([isCustom] = CHOICE_CUSTOM) и непустой команды.
+     * [command] — уже РАСКРЫТАЯ строка (подстановку {sni} → «"<sni>"» делает
+     * вызывающий код, DiagnosticsActivity.runSingle; НЕ effectiveCommand
+     * после chaos-рандома и НЕ шаблон с {sni} — seed печатается отдельной
+     * строкой). Для кодов пака — null (отчёт не меняется).
+     */
+    internal fun customCommandLine(context: Context, isCustom: Boolean, command: String): String? =
+        if (isCustom && command.isNotBlank()) {
+            context.getString(R.string.diag_command, command)
+        } else {
+            null
+        }
 
     // ---------- вспомогательные (D5) ----------
 

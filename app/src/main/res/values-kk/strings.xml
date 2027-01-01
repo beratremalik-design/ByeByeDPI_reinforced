@@ -346,6 +346,7 @@
     <string name="diag_median">медиана</string>
     <string name="diag_private_dns_unsupported">қолдау көрсетілмейді</string>
     <string name="diag_strategy">Стратегия</string>
+    <string name="diag_command">Пәрмен: %1$s</string>
     <string name="diag_share">Бөлісу</string>
     <string name="diag_x2_title_fullpack">Толық пакеттің X2 диагностикасы</string>
     <string name="diag_verdict_no_block">тікелей бұғаттау табылмады</string>

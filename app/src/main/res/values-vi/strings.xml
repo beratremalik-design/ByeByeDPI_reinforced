@@ -347,6 +347,7 @@
     <string name="diag_median">trung vị</string>
     <string name="diag_private_dns_unsupported">không được hỗ trợ</string>
     <string name="diag_strategy">Chiến lược</string>
+    <string name="diag_command">Lệnh: %1$s</string>
     <string name="diag_share">Chia sẻ</string>
     <string name="diag_x2_title_fullpack">Chẩn đoán X2 toàn bộ gói chiến lược</string>
     <string name="diag_verdict_no_block">không phát hiện chặn trực tiếp</string>
