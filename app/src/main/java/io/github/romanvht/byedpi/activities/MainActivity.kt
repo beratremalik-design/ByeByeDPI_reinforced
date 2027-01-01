@@ -43,6 +43,7 @@ import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.data.*
 import io.github.romanvht.byedpi.databinding.ActivityMainBinding
 import io.github.romanvht.byedpi.services.DiagnosticsService
+import io.github.romanvht.byedpi.services.GeneratorService
 import io.github.romanvht.byedpi.services.ServiceManager
 import io.github.romanvht.byedpi.services.TestService
 import io.github.romanvht.byedpi.services.appStatus
@@ -71,6 +72,13 @@ class MainActivity : BaseActivity() {
      */
     private var punkRunningShown: Boolean? = null
 
+    /**
+     * A (план 2027-01-01 §1.3): лончерный клик уже запустил/перезапустил
+     * движок — отложенный автоподбор (maybeRunStartup) в этом onCreate
+     * не планируется (гонка старта движка и автоподбора).
+     */
+    private var launcherEngineHandled = false
+
     companion object {
         private val TAG: String = MainActivity::class.java.simpleName
         private const val BATTERY_OPTIMIZATION_REQUESTED = "battery_optimization_requested"
@@ -94,6 +102,14 @@ class MainActivity : BaseActivity() {
     private val vpnRegister =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == RESULT_OK) {
+                // A (план 2027-01-01 §1.3): за время системного диалога
+                // разрешения могла стартовать фоновая задача — движок не
+                // поднимаем (guard лончерного клика, тот же тост)
+                if (backgroundTaskRunning()) {
+                    Toast.makeText(this, R.string.main_launcher_task_running, Toast.LENGTH_SHORT).show()
+                    updateStatus()
+                    return@registerForActivityResult
+                }
                 // W10-flash: разрешение получено — движок стартует; красим
                 // кнопку сразу, не дожидаясь broadcast от сервиса.
                 applyPunkState(true)
@@ -304,17 +320,6 @@ class MainActivity : BaseActivity() {
         migratePackCodes()
         migrateWhitelistOnly()
 
-        // D2: тихий автоподбор стратегии из встроенного пака при запуске.
-        // Небольшая задержка — дать ServiceManager.refresh восстановить статус.
-        lifecycleScope.launch {
-            kotlinx.coroutines.delay(1200)
-            try {
-                AutopilotManager.maybeRunStartup(this@MainActivity)
-            } catch (e: Exception) {
-                Log.e(TAG, "Autopilot startup failed", e)
-            }
-        }
-
         // W1: баннер «Идёт тестирование» на главном экране (п.3) —
         // общий признак любого теста (диагностика X2 / прогон пака)
         lifecycleScope.launch {
@@ -342,7 +347,17 @@ class MainActivity : BaseActivity() {
         // соединений/час) — показывается и в главном окне (баннер теста)
         ScanBudget.observeDialog(this)
 
-        if (!TestService.isRunning && getPreferences().getBoolean("auto_connect", false) &&
+        // A (план 2027-01-01 §1.3): клик по иконке лончера имеет приоритет
+        // над auto_connect и «дожатием» W5 — запускает (остановленный
+        // движок) или перезапускает (работающий) движок с учётом режима и
+        // VPN-разрешения; активная фоновая задача движок не трогает (тост).
+        // Поворот/пересоздание Activity (savedInstanceState != null) и
+        // не-лончерные интенты обрабатываются прежней цепочкой.
+        val handledByLauncherClick =
+            savedInstanceState == null && LauncherClick.isLauncherIntent(intent)
+        if (handledByLauncherClick) {
+            handleLauncherClick()
+        } else if (!TestService.isRunning && getPreferences().getBoolean("auto_connect", false) &&
             appStatus.first != AppStatus.Running) {
             this.start()
         } else if (getPreferences().getBoolean(AutopilotManager.KEY_PENDING_CONNECT, false)) {
@@ -350,6 +365,23 @@ class MainActivity : BaseActivity() {
             // выдано — показываем системный диалог и дожимаем подключение
             getPreferences().edit { putBoolean(AutopilotManager.KEY_PENDING_CONNECT, false) }
             if (appStatus.first != AppStatus.Running) this.start()
+        }
+
+        // D2: тихий автоподбор стратегии из встроенного пака при запуске.
+        // Небольшая задержка — дать ServiceManager.refresh восстановить статус.
+        // A: после лончерного запуска/перезапуска движка автоподбор не
+        // планируем вовсе — исключаем гонку «автоподбор стартует
+        // одновременно с запуском движка» (maybeRunStartup и сам выходит
+        // при живом движке, гейт закрывает окно старта).
+        if (!launcherEngineHandled) {
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(1200)
+                try {
+                    AutopilotManager.maybeRunStartup(this@MainActivity)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Autopilot startup failed", e)
+                }
+            }
         }
 
         // P15/D4fix/5: тап по баннеру здоровья — пассивная медиана скорости
@@ -385,6 +417,80 @@ class MainActivity : BaseActivity() {
 
         ShortcutUtils.update(this)
     }
+
+    /**
+     * A (план 2027-01-01 §1.3): возврат в существующую задачу с лончера
+     * (launchMode="singleTask" доставляет интент сюда, не создавая второй
+     * экземпляр). Лончерный интент — тот же выбор, что при холодном старте
+     * (handleLauncherClick); не-лончерные (уведомление, возврат из
+     * TestActivity, QS-настройки) движок не трогают — только setIntent.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (!LauncherClick.isLauncherIntent(intent)) return
+        // Статус мог протухнуть, пока окно было в фоне, — обновляем ДО
+        // решения о запуске/перезапуске (isEngineActive смотрит сессию
+        // менеджера и осиротевший native-процесс)
+        ServiceManager.refresh(this)
+        handleLauncherClick()
+        updateStatus()
+        updateTestBanner()
+        updateProfilePrompt()
+    }
+
+    /**
+     * A (план 2027-01-01 §1.3): идёт фоновая задача — тест (TestService),
+     * диагностика X2 (DiagnosticsService) или генерация (GeneratorService).
+     */
+    private fun backgroundTaskRunning(): Boolean =
+        TestService.isRunning || DiagnosticsService.isRunning || GeneratorService.isSessionActive
+
+    /**
+     * A (план 2027-01-01 §1.3): клик по иконке лончера. Фоновая задача —
+     * движок не трогаем (тост main_launcher_task_running; приложение уже
+     * открыто/поднято). Работающий движок — перезапуск (ServiceManager
+     * .restart, режим из prefs; для VPN без действующего разрешения —
+     * перезапуск пропускается, как в applyStrategy). Остановленный —
+     * запуск через существующий start() (режим + разрешение VPN +
+     * оптимистичная отрисовка панк-кнопки); флаг «дожатия» W5
+     * (KEY_PENDING_CONNECT) снимается — запуск идёт по лончеру.
+     */
+    private fun handleLauncherClick() {
+        when (LauncherClick.resolveLauncherAction(backgroundTaskRunning(), engineActiveNow())) {
+            LauncherClick.Action.SHOW_TASK_TOAST ->
+                Toast.makeText(this, R.string.main_launcher_task_running, Toast.LENGTH_SHORT).show()
+
+            LauncherClick.Action.RESTART -> {
+                val mode = getPreferences().mode()
+                // Разрешение VPN для работающего VPN-движка обычно уже есть;
+                // без него перезапуск не выполняем (как в applyStrategy)
+                if (mode == Mode.VPN && VpnService.prepare(this) != null) return
+                ServiceManager.restart(this, mode)
+                Toast.makeText(this, R.string.service_restart, Toast.LENGTH_SHORT).show()
+                launcherEngineHandled = true
+            }
+
+            LauncherClick.Action.START -> {
+                // Запуск идёт по лончеру — «дожатие» W5 больше не нужно,
+                // иначе на следующем onCreate возможен повторный start()
+                getPreferences().edit {
+                    putBoolean(AutopilotManager.KEY_PENDING_CONNECT, false)
+                }
+                start()
+                launcherEngineHandled = true
+            }
+        }
+    }
+
+    /**
+     * A (план 2027-01-01 §1.3): движок активен прямо сейчас — статус окна
+     * или сессия менеджера (ServiceManager.refresh уже выполнен в onCreate
+     * ДО этого вызова; в onNewIntent — перед handleLauncherClick),
+     * включая тест/диагностику и осиротевший native-процесс.
+     */
+    private fun engineActiveNow(): Boolean =
+        appStatus.first == AppStatus.Running || ServiceManager.isEngineActive(this)
 
     /** D-2 (§3.2): колбэки Wi-Fi для обновления идентификатора/строки профиля. */
     private val wifiCallback = object : ConnectivityManager.NetworkCallback() {

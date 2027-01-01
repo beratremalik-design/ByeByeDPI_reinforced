@@ -430,6 +430,7 @@
     <string name="profile_prompt_updated">Желі профилі жаңартылды</string>
     <string name="np_default_short">әдепкі</string>
     <string name="main_filesdir_check_failed">Қолданбаның ішкі жадына жазу мүмкін емес (%1$s) — желі профилдері мен тест нәтижелері сақталмайды.</string>
+    <string name="main_launcher_task_running">Ағымдағы тапсырма аяқталғанша күтіңіз — движок қайта іске қосылмады</string>
     <string name="diag_network_method">Желі (анықтау)</string>
     <string name="diag_filesdir_check">filesDir жазу тексеруі</string>
     <string name="np_name_offer_title">Бұл желіге атау беру керек пе?</string>

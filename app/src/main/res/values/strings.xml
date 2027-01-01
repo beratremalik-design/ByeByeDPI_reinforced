@@ -447,6 +447,9 @@
     <string name="profile_prompt_updated">Профиль сети обновлён</string>
     <string name="np_default_short">по умолчанию</string>
     <string name="main_filesdir_check_failed">Внутренняя память приложения недоступна для записи (%1$s) — профили сетей и результаты тестов не сохранятся.</string>
+    <!-- A (план 2027-01-01 §1.4): тост «идёт фоновая задача, движок не
+         перезапущен» при лончерном клике -->
+    <string name="main_launcher_task_running">Дождитесь окончания текущей задачи — движок не перезапущен</string>
     <string name="diag_network_method">Сеть (идентификация)</string>
     <string name="diag_filesdir_check">Запись filesDir</string>
     <string name="np_name_offer_title">Назвать эту сеть?</string>

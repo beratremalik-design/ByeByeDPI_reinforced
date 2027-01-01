@@ -430,6 +430,7 @@
     <string name="profile_prompt_updated">Ağ profili güncellendi</string>
     <string name="np_default_short">varsayılan</string>
     <string name="main_filesdir_check_failed">Uygulamanın dahili depolamasına yazılamıyor (%1$s) — ağ profilleri ve test sonuçları kaydedilmeyecek.</string>
+    <string name="main_launcher_task_running">Geçerli görevin bitmesini bekleyin — motor yeniden başlatılmadı</string>
     <string name="diag_network_method">Ağ (kimlik belirleme)</string>
     <string name="diag_filesdir_check">filesDir yazma kontrolü</string>
     <string name="np_name_offer_title">Bu ağa isim verilsin mi?</string>

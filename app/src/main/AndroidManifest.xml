@@ -47,8 +47,15 @@
         android:requestLegacyExternalStorage="true"
         tools:targetApi="34">
 
+        <!-- A (план 2027-01-01 §1): launchMode="singleTask" — повторный
+             клик по иконке лончера не создаёт второй экземпляр
+             MainActivity, а доставляет onNewIntent существующему
+             (запуск/перезапуск движка по клику). Возврат из Recents
+             отфильтровывается флагом FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY
+             (LauncherClick.isLauncherIntent). -->
         <activity
             android:name=".activities.MainActivity"
+            android:launchMode="singleTask"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
