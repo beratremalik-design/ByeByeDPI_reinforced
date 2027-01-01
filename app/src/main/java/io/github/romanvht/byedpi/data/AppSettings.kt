@@ -78,6 +78,8 @@ data class ProfileExport(
     val last_avg: Double? = null,
     val last_youtubei: String? = null,
     val scores_by_strategy: Map<String, Int>? = null,
+    /** D1 (план 2027-01-01 §4.1): баллы «Своего списка» — точный текст записи → балл. null в прежних файлах → пустая карта. */
+    val scores_by_text: Map<String, Int>? = null,
     val total_requests: Int? = null,
     val threshold_avg: Double? = null,
     val saved_at: String? = null,

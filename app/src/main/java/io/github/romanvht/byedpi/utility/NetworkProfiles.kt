@@ -147,6 +147,16 @@ object NetworkProfiles {
         /** Баллы последнего автоподбора: код → балл. */
         val scores_by_strategy: Map<String, Int> = emptyMap(),
         /**
+         * D1 (план 2027-01-01 §4.1): баллы последнего прогона — ТОЧНЫЙ
+         * текст записи «Своего списка» (включая {sni}, как хранится в
+         * [OwnList]) → балл. Пишется прогоном своего списка
+         * ([writeFromUserRun]) и автоподбором пака ([writeFromAutotune] —
+         * только для записей, чьи раскрытые тексты совпали со
+         * стратегиями пака). Старые профили без поля читаются как пустая
+         * карта — отображение тогда идёт по legacy «cN» ([ownListScores]).
+         */
+        val scores_by_text: Map<String, Int> = emptyMap(),
+        /**
          * D-5/1 (план v7.3 §3): totalRequests ТОГО ЖЕ прогона, из которого
          * записан [scores_by_strategy] (знаменатель оценки «X/Y» в
          * Стандартном списке; sites.size × requestsCount). 0 — данных нет
@@ -554,6 +564,8 @@ object NetworkProfiles {
             last_avg = keep?.last_avg ?: 0.0,
             last_youtubei = keep?.last_youtubei ?: "",
             scores_by_strategy = keep?.scores_by_strategy ?: emptyMap(),
+            // D1: карта по точному тексту записи переносится как scores_by_strategy
+            scores_by_text = keep?.scores_by_text ?: emptyMap(),
             threshold_avg = keep?.threshold_avg ?: 0.0,
             saved_at = now,
             id_method = if (isCurrentKey) net?.method ?: METHOD_DEFAULT
@@ -669,6 +681,11 @@ object NetworkProfiles {
             scores_by_strategy = scores.withIndex()
                 .filter { it.value >= 0 }
                 .associate { StrategyCodes.codeFor(it.index) to it.value },
+            // D1 (план 2027-01-01 §4.1): только записи «Своего списка», чьи
+            // раскрытые тексты совпали с протестированными стратегиями пака
+            // (сырые строки пака в карту не пишутся — не обходят маскирование
+            // Стандартного списка); старые оценки своего списка не смешиваются.
+            scores_by_text = scoresByTextForAutotune(context, prefs, scores),
             total_requests = totalRequests,
             threshold_avg = if (avg > 0) Math.max(0.0, avg - 0.5) else 0.0,
             saved_at = now,
@@ -748,6 +765,9 @@ object NetworkProfiles {
             scores_by_strategy = scores.withIndex()
                 .filter { it.value >= 0 }
                 .associate { "c${it.index + 1}" to it.value },
+            // D1 (план 2027-01-01 §4.1): карта «точный текст записи → балл»
+            // (запись остаётся и по cN — обратная совместимость)
+            scores_by_text = scoresByTextFor(context, results.map { it.command }, scores),
             total_requests = totalRequests,
             threshold_avg = if (avg > 0) Math.max(0.0, avg - 0.5) else 0.0,
             saved_at = now,
@@ -773,6 +793,165 @@ object NetworkProfiles {
      */
     fun writeSnapshotFromCurrent(context: Context) {
         overwriteFromCurrent(context, currentNetworkKey(context))
+    }
+
+    // ---------------- D1: баллы «Своего списка» по точному тексту ----------------
+
+    /**
+     * D1 (план 2027-01-01 §4.1): карта «точный текст записи «Своего
+     * списка» → балл» для прогона СВОЕГО списка.
+     *
+     * [commands][i] — протестированная команда (уже с подставленным SNI,
+     * как в [StrategyResult.command]); [scores][i] — балл (−1 — не
+     * тестировалась). Сопоставление с записями «Своего списка» — по
+     * раскрытию {sni} ТЕКУЩИМ SNI автотеста (byedpi_proxytest_sni); ключ
+     * карты — ТОЧНЫЙ entry.text (включая {sni}, как хранится в [OwnList]).
+     *
+     * Fallback (список изменился во время прогона или SNI сменился):
+     * позиционное сопоставление с [OwnList.enabledCommands] при
+     * совпадении размеров (прогон идёт по включённым записям в порядке
+     * списка), затем — сырая commands[i] как ключ (данные не теряются;
+     * отображение по точному тексту записи их просто не найдёт, пока
+     * текст не совпадёт).
+     */
+    private fun scoresByTextFor(
+        context: Context,
+        commands: List<String>,
+        scores: List<Int>,
+    ): Map<String, Int> {
+        if (commands.isEmpty() || scores.isEmpty()) return emptyMap()
+        val prefs = context.getPreferences()
+        val sni = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
+        // раскрытие записи → точный текст записи (дубли раскрытий — первый)
+        val byExpanded = HashMap<String, String>()
+        OwnList.entries(prefs).forEach { entry ->
+            val expanded = OwnList.expandSni(entry.text, sni)
+            // putIfAbsent недоступен до API 24 (minSdk 21)
+            if (!byExpanded.containsKey(expanded)) byExpanded[expanded] = entry.text
+        }
+        val enabled = OwnList.enabledCommands(prefs)
+        val positional = commands.size == enabled.size
+        val result = LinkedHashMap<String, Int>()
+        commands.forEachIndexed { i, command ->
+            val score = scores.getOrNull(i) ?: return@forEachIndexed
+            if (score < 0 || command.isBlank()) return@forEachIndexed
+            val text = when {
+                byExpanded.containsKey(command) -> byExpanded.getValue(command)
+                positional -> byExpanded[OwnList.expandSni(enabled[i], sni)] ?: enabled[i]
+                else -> command
+            }
+            if (result[text] == null) result[text] = score
+        }
+        return result
+    }
+
+    /**
+     * D1 (план 2027-01-01 §4.1): карта для автоподбора ПАКА — только
+     * записи «Своего списка», чьи раскрытые тексты совпали с
+     * протестированными стратегиями пака (для каждого индекса i со
+     * scores[i] >= 0 — DefaultStrategyPack.PACK[i] с подставленным SNI).
+     * Ключ — точный entry.text, значение — scores[i]. Совпадений нет —
+     * пустая карта (прогон пака не трогает оценки своего списка, как и
+     * прежде scores_by_strategy перезаписывался).
+     */
+    private fun scoresByTextForAutotune(
+        context: Context,
+        prefs: android.content.SharedPreferences,
+        scores: List<Int>,
+    ): Map<String, Int> {
+        if (scores.isEmpty()) return emptyMap()
+        val sni = prefs.getStringNotNull("byedpi_proxytest_sni", "ya.ru")
+        val tested = HashMap<String, Int>() // раскрытая стратегия пака → балл
+        scores.forEachIndexed { i, score ->
+            if (score >= 0) {
+                DefaultStrategyPack.PACK.getOrNull(i)
+                    ?.replace("{sni}", "\"$sni\"")
+                    ?.let { tested[it] = score }
+            }
+        }
+        if (tested.isEmpty()) return emptyMap()
+        val result = LinkedHashMap<String, Int>()
+        OwnList.entries(prefs).forEach { entry ->
+            val score = tested[OwnList.expandSni(entry.text, sni)]
+            if (score != null) result[entry.text] = score
+        }
+        return result
+    }
+
+    /** D1 (план 2027-01-01 §4.1): строка баллов одного профиля сети для карточки. */
+    data class StrategyNetworkScore(
+        /** Ключ профиля сети (SSID/отпечаток/DEFAULT_SSID). */
+        val netKey: String,
+        /** Отображаемое имя сети. */
+        val netName: String,
+        /** Балл стратегии в этой сети. */
+        val score: Int,
+        /** Знаменатель того же прогона (total_requests/чек-лист). */
+        val total: Int,
+    )
+
+    /**
+     * D1 (план 2027-01-01 §4.1): точный текст записи «Своего списка» →
+     * баллы по ВСЕМ профилям сетей, где стратегия тестировалась.
+     * Строки в списке оценки — в порядке профилей: DEFAULT_SSID («по
+     * умолчанию») первым, затем остальные ключи по алфавиту (порядок
+     * зафиксирован и покрыт тестом — карточка показывает строки в этом
+     * же порядке).
+     *
+     * Профили старых версий (только «cN» в scores_by_strategy) читаются
+     * по ДОСТУПНОМУ списку: ключ cN → N-я ВКЛЮЧЁННАЯ запись (та же
+     * логика, что [resolvePoolCommand]; сопоставление привязано к
+     * позиции включённых записей на момент чтения — после правок списка
+     * оно может быть неточным, принятое решение «сопоставлять по
+     * доступному списку»). Прочие ключи (коды пака) игнорируются. Старые
+     * профили при чтении НЕ перезаписываются — миграция на лету;
+     * scores_by_text появится при следующей записи профиля.
+     *
+     * Знаменатель оценки — total_requests профиля (0 — размер текущего
+     * активного чек-листа, как в StandardListActivity).
+     */
+    fun ownListScores(context: Context): Map<String, List<StrategyNetworkScore>> {
+        val profiles = loadAll(context)
+        if (profiles.isEmpty()) return emptyMap()
+        val defaultTotal = DomainListUtils.getActiveDomains(context).size
+        val enabled = OwnList.enabledCommands(context.getPreferences())
+        // Порядок профилей: «по умолчанию» первым, остальные по ключу
+        val orderedKeys = buildList {
+            if (profiles.containsKey(DEFAULT_SSID)) add(DEFAULT_SSID)
+            addAll(profiles.keys.filter { it != DEFAULT_SSID }.sorted())
+        }
+        val result = LinkedHashMap<String, MutableList<StrategyNetworkScore>>()
+        for (netKey in orderedKeys) {
+            val profile = profiles[netKey] ?: continue
+            // scores_by_text есть — используем его; иначе legacy cN
+            val byText: Map<String, Int> = if (profile.scores_by_text.isNotEmpty()) {
+                profile.scores_by_text
+            } else {
+                val legacy = LinkedHashMap<String, Int>()
+                profile.scores_by_strategy.forEach { (code, score) ->
+                    if (score < 0 || code.length < 2 || code[0] != 'c') return@forEach
+                    val n = code.substring(1).toIntOrNull() ?: return@forEach
+                    if (n >= 1) {
+                        enabled.getOrNull(n - 1)?.let { legacy[it] = score }
+                    }
+                }
+                legacy
+            }
+            if (byText.isEmpty()) continue
+            val total = profile.total_requests.takeIf { it > 0 } ?: defaultTotal
+            byText.forEach { (text, score) ->
+                if (score < 0) return@forEach
+                result.getOrPut(text) { mutableListOf() }.add(
+                    StrategyNetworkScore(
+                        netKey = netKey,
+                        netName = displayName(context, netKey),
+                        score = score,
+                        total = total,
+                    ),
+                )
+            }
+        }
+        return result
     }
 
     // ---------------- применение ----------------
@@ -918,6 +1097,8 @@ object NetworkProfiles {
             last_avg = profile.last_avg,
             last_youtubei = profile.last_youtubei,
             scores_by_strategy = profile.scores_by_strategy,
+            // D1: карта по точному тексту записи «Своего списка»
+            scores_by_text = profile.scores_by_text,
             total_requests = profile.total_requests,
             threshold_avg = profile.threshold_avg,
             saved_at = profile.saved_at,
@@ -949,6 +1130,8 @@ object NetworkProfiles {
             last_avg = payload.last_avg ?: 0.0,
             last_youtubei = payload.last_youtubei ?: "",
             scores_by_strategy = payload.scores_by_strategy ?: emptyMap(),
+            // D1: старый файл без поля → пустая карта
+            scores_by_text = payload.scores_by_text ?: emptyMap(),
             total_requests = payload.total_requests ?: 0,
             threshold_avg = payload.threshold_avg ?: 0.0,
             saved_at = payload.saved_at ?: "",

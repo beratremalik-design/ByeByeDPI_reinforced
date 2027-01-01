@@ -22,6 +22,7 @@ import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textview.MaterialTextView
 import io.github.romanvht.byedpi.R
+import io.github.romanvht.byedpi.utility.NetworkProfiles
 import io.github.romanvht.byedpi.utility.OwnList
 import io.github.romanvht.byedpi.utility.OwnListTransfer
 import io.github.romanvht.byedpi.utility.SettingsUtils
@@ -330,9 +331,15 @@ class OwnListActivity : BaseActivity() {
             )
         }
 
+        // D1 (план 2027-01-01 §4.1): баллы записей по профилям сетей —
+        // один расчёт на всю отрисовку; ключ — точный текст записи
+        val scoresByText = NetworkProfiles.ownListScores(this)
+
         container.removeAllViews()
         emptyView.isVisible = entries.isEmpty()
-        entries.forEachIndexed { index, entry -> container.addView(buildRow(index, entry)) }
+        entries.forEachIndexed { index, entry ->
+            container.addView(buildRow(index, entry, scoresByText[entry.text].orEmpty()))
+        }
 
         addBar.isVisible = !deleteMode
         findViewById<MaterialButton>(R.id.ownDeleteButton).isVisible = entries.isNotEmpty()
@@ -340,12 +347,28 @@ class OwnListActivity : BaseActivity() {
         if (deleteMode) updateDeleteBar()
     }
 
-    private fun buildRow(index: Int, entry: OwnList.Entry): View {
+    private fun buildRow(
+        index: Int,
+        entry: OwnList.Entry,
+        scores: List<NetworkProfiles.StrategyNetworkScore>,
+    ): View {
         val view = LayoutInflater.from(this)
             .inflate(R.layout.item_own_strategy, container, false)
         val text = view.findViewById<MaterialTextView>(R.id.ownText)
         val switch = view.findViewById<SwitchMaterial>(R.id.ownSwitch)
         val check = view.findViewById<MaterialCheckBox>(R.id.ownCheck)
+        val scoresView = view.findViewById<MaterialTextView>(R.id.ownScores)
+
+        // D1: баллы по профилям сетей («Сеть: X/Y», построчно, в порядке
+        // профилей ownListScores). Не зависят от enabled записи.
+        if (scores.isEmpty()) {
+            scoresView.isVisible = false
+        } else {
+            scoresView.text = scores.joinToString("\n") {
+                getString(R.string.own_score_line, it.netName, it.score, it.total)
+            }
+            scoresView.isVisible = true
+        }
 
         text.text = entry.text
         text.isSingleLine = false
