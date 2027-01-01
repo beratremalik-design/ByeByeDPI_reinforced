@@ -549,6 +549,9 @@
     <!-- D1/D2 (план 2027-01-01 §4.3): баллы записи по профилям сетей и
          применение записи «Своего списка» -->
     <string name="own_score_line">%1$s: %2$d/%3$d</string>
+    <string name="own_apply">Применить</string>
+    <string name="own_apply_confirm">Применить эту стратегию?</string>
+    <string name="own_applied">Стратегия применена</string>
     <!-- D-5/3: «Экспериментальные тесты» (план v7.3 §5/§9): пункт хаба +
          экран-лаборатория; exp_* — ключи подэтапа, зафиксированы в README -->
     <string name="modes_exp_title">Экспериментальные тесты</string>

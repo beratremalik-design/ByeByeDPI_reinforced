@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- D-5/2fix1 + D1 (план 2027-01-01 §4.1): строка «Своего списка».
+<!-- D-5/2fix1 + D1/D2 (план 2027-01-01 §4.1/§4.2): строка «Своего списка».
      Обычный режим: верхний ряд — текст (тап — свернуть/развернуть) +
      тумблер вкл/выкл; ниже — баллы по профилям сетей (ownScores, виден
-     только при наличии оценок). Режим удаления: чекбокс виден, тумблер
-     скрыт, текст развёрнут, тап по строке переключает отметку
-     (OwnListActivity). Долгий тап УБРАН (D-5/2fix1). -->
+     только при наличии оценок) и кнопка «Применить» (ownApplyButton,
+     по концу; в режиме удаления скрыта). Режим удаления: чекбокс виден,
+     тумблер и кнопка скрыты, текст развёрнут, тап по строке переключает
+     отметку (OwnListActivity). Долгий тап УБРАН (D-5/2fix1). -->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -70,6 +71,22 @@
             android:visibility="gone"
             tools:text="Дом: 25/27"
             tools:visibility="visible" />
+
+        <!-- D2 (план 2027-01-01 §4.2): применить стратегию записи (с
+             подтверждением, {sni} подставляется текущим SNI автотеста).
+             Не зависит от enabled записи; в режиме удаления скрыт. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ownApplyButton"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="2dp"
+            android:insetTop="4dp"
+            android:insetBottom="4dp"
+            android:minHeight="40dp"
+            android:text="@string/own_apply"
+            android:visibility="gone" />
 
     </LinearLayout>
 

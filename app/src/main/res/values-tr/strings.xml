@@ -523,6 +523,9 @@
     <string name="own_import_empty">Dosyada içe aktarılacak strateji bulunamadı</string>
     <string name="own_import_summary">Eklendi: %1$d, atlandı: %2$d</string>
     <string name="own_score_line">%1$s: %2$d/%3$d</string>
+    <string name="own_apply">Uygula</string>
+    <string name="own_apply_confirm">Bu strateji uygulansın mı?</string>
+    <string name="own_applied">Strateji uygulandı</string>
     <!-- D-5/3: Deneysel testler -->
     <string name="modes_exp_title">Deneysel testler</string>
     <string name="modes_exp_desc">Tek bir stratejiyi veya birkaçını verilen parametrelerle test edin. En iyi sonuçlar Kendi listenize eklenebilir.</string>

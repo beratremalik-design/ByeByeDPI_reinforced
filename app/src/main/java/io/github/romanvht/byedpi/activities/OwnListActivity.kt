@@ -2,6 +2,7 @@ package io.github.romanvht.byedpi.activities
 
 import android.content.Intent
 import android.net.Uri
+import android.net.VpnService
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
@@ -22,11 +23,20 @@ import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textview.MaterialTextView
 import io.github.romanvht.byedpi.R
+import io.github.romanvht.byedpi.data.AppStatus
+import io.github.romanvht.byedpi.data.Mode
+import io.github.romanvht.byedpi.services.DiagnosticsService
+import io.github.romanvht.byedpi.services.GeneratorService
+import io.github.romanvht.byedpi.services.ServiceManager
+import io.github.romanvht.byedpi.services.TestService
+import io.github.romanvht.byedpi.services.appStatus
 import io.github.romanvht.byedpi.utility.NetworkProfiles
 import io.github.romanvht.byedpi.utility.OwnList
+import io.github.romanvht.byedpi.utility.OwnListActions
 import io.github.romanvht.byedpi.utility.OwnListTransfer
 import io.github.romanvht.byedpi.utility.SettingsUtils
 import io.github.romanvht.byedpi.utility.getPreferences
+import io.github.romanvht.byedpi.utility.mode
 import java.io.File
 
 /**
@@ -358,6 +368,7 @@ class OwnListActivity : BaseActivity() {
         val switch = view.findViewById<SwitchMaterial>(R.id.ownSwitch)
         val check = view.findViewById<MaterialCheckBox>(R.id.ownCheck)
         val scoresView = view.findViewById<MaterialTextView>(R.id.ownScores)
+        val applyButton = view.findViewById<MaterialButton>(R.id.ownApplyButton)
 
         // D1: баллы по профилям сетей («Сеть: X/Y», построчно, в порядке
         // профилей ownListScores). Не зависят от enabled записи.
@@ -379,6 +390,7 @@ class OwnListActivity : BaseActivity() {
             // или чекбоксу переключает отметку.
             check.isVisible = true
             switch.isVisible = false
+            applyButton.isVisible = false
             check.isChecked = index in selected
             view.setOnClickListener { toggleRowSelection(index) }
             check.setOnClickListener { toggleRowSelection(index) }
@@ -400,8 +412,60 @@ class OwnListActivity : BaseActivity() {
                 OwnList.setEnabled(getPreferences(), index, checked)
                 updateSubtitle()
             }
+
+            // D2 (план 2027-01-01 §4.2): «Применить» доступен любой записи,
+            // включая выключенную (тумблер управляет только прогонами).
+            applyButton.isVisible = true
+            applyButton.setOnClickListener { confirmApply(entry) }
         }
         return view
+    }
+
+    // ---------------- D2: применение записи ----------------
+
+    /**
+     * D2 (план 2027-01-01 §4.2): подтверждение применения записи
+     * «Своего списка» (любой, включая выключенную).
+     */
+    private fun confirmApply(entry: OwnList.Entry) {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.own_apply_confirm)
+            .setPositiveButton(android.R.string.ok) { _, _ -> applyEntry(entry) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /**
+     * D2: применение — настройки (byedpi_cmd_args + владелец сети,
+     * карточка «обновить профиль?» — [OwnListActions.applyToSettings],
+     * тот же контур, что у пикера главного окна), затем перезапуск
+     * работающего движка. Активная фоновая задача (тест/диагностика/
+     * генерация) перезапуск блокирует — prefs и карточка уже сделаны,
+     * стратегия вступит в силу при следующем запуске (тост
+     * main_launcher_task_running). Движок не работал — own_applied
+     * (сохранена, применится при следующем запуске).
+     */
+    private fun applyEntry(entry: OwnList.Entry) {
+        OwnListActions.applyToSettings(this, entry)
+
+        if (appStatus.first == AppStatus.Running) {
+            if (TestService.isRunning || DiagnosticsService.isRunning ||
+                GeneratorService.isSessionActive
+            ) {
+                Toast.makeText(
+                    this, R.string.main_launcher_task_running, Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                val mode = getPreferences().mode()
+                if (!(mode == Mode.VPN && VpnService.prepare(this) != null)) {
+                    ServiceManager.restart(this, mode)
+                    Toast.makeText(this, R.string.service_restart, Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else {
+            Toast.makeText(this, R.string.own_applied, Toast.LENGTH_SHORT).show()
+        }
+        render()
     }
 
     /** Отметка/снятие строки в режиме удаления + пересчёт панели. */

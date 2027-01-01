@@ -524,6 +524,9 @@
     <string name="own_import_empty">Không tìm thấy chiến lược nào trong tệp để nhập</string>
     <string name="own_import_summary">Đã thêm: %1$d, bỏ qua: %2$d</string>
     <string name="own_score_line">%1$s: %2$d/%3$d</string>
+    <string name="own_apply">Áp dụng</string>
+    <string name="own_apply_confirm">Áp dụng chiến lược này?</string>
+    <string name="own_applied">Đã áp dụng chiến lược</string>
     <!-- D-5/3: Kiểm thử thực nghiệm -->
     <string name="modes_exp_title">Kiểm thử thực nghiệm</string>
     <string name="modes_exp_desc">Kiểm thử một chiến lược hoặc nhiều chiến lược cùng lúc với các tham số đã đặt. Có thể thêm kết quả tốt nhất vào Danh sách của bạn.</string>
