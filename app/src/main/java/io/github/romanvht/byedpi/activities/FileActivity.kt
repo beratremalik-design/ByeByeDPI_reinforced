@@ -46,6 +46,8 @@ class FileActivity : BaseActivity() {
         const val TYPE_LOGS = "logs"
         /** D-5/4fix1: экспорт профилей сетей (тот же json-контейнер; D-5/4fix2 — имя файла предлагает вызывающий код через EXTRA_SUGGESTED_NAME, штамп — фолбэк). */
         const val TYPE_PROFILES = "profiles"
+        /** C (план 2027-01-01 §3.4): экспорт «Своего списка» (тот же json-контейнер; штамп bbd_own_list). */
+        const val TYPE_OWN_LIST = "own_list"
 
         private const val STATE_CURRENT_DIRECTORY = "current_directory"
         private const val STATE_EXTERNAL_REQUEST = "external_request_active"
@@ -77,6 +79,8 @@ class FileActivity : BaseActivity() {
             TYPE_LOGS -> "byedpi"
             // D-5/4fix1: имя файла экспорта профилей отличается от настроек
             TYPE_PROFILES -> "bbd_profiles"
+            // C: имя файла экспорта «Своего списка» (единое с шерингом)
+            TYPE_OWN_LIST -> "bbd_own_list"
             else -> "bbd"
         }
         return "${prefix}_${format.format(System.currentTimeMillis())}.$extension"
@@ -122,6 +126,8 @@ class FileActivity : BaseActivity() {
             type == TYPE_LOGS -> R.string.save_logs
             // D-5/4fix1: свой заголовок — не «Экспорт настроек»
             type == TYPE_PROFILES -> R.string.np_export_all
+            // C: свой заголовок экспорта «Своего списка»
+            type == TYPE_OWN_LIST -> R.string.own_export_title
             mode == MODE_CREATE -> R.string.export_settings
             else -> R.string.import_settings
         }

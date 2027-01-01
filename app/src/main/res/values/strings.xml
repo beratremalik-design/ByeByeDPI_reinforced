@@ -536,6 +536,16 @@
     <string name="own_select_none">Снять выделение</string>
     <string name="own_delete_apply">Удалить (%1$d)</string>
     <string name="own_delete_selected_confirm">Выбранные стратегии будут удалены безвозвратно. Продолжить?</string>
+    <!-- C (план 2027-01-01 §3.5): экспорт / шеринг / импорт «Своего списка» -->
+    <string name="own_menu_export">Экспортировать</string>
+    <string name="own_menu_share">Поделиться…</string>
+    <string name="own_menu_import">Импортировать</string>
+    <string name="own_export_title">Экспорт Своего списка</string>
+    <string name="own_export_done">Экспортировано стратегий: %1$d</string>
+    <string name="own_export_none">Список пуст — нечего экспортировать</string>
+    <string name="own_export_failed">Не удалось экспортировать Свой список</string>
+    <string name="own_import_empty">В файле не найдено стратегий для импорта</string>
+    <string name="own_import_summary">Добавлено: %1$d, пропущено: %2$d</string>
     <!-- D-5/3: «Экспериментальные тесты» (план v7.3 §5/§9): пункт хаба +
          экран-лаборатория; exp_* — ключи подэтапа, зафиксированы в README -->
     <string name="modes_exp_title">Экспериментальные тесты</string>

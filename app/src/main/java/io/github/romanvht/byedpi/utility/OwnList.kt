@@ -128,6 +128,55 @@ object OwnList {
         save(prefs, current)
     }
 
+    // ---------- слияние импорта (C, план 2027-01-01 §3.2) ----------
+
+    /** C: итог слияния файла «Своего списка» с текущим списком. */
+    data class MergeResult(val added: Int, val skipped: Int)
+
+    /**
+     * C (план 2027-01-01 §3.2): слияние импортируемого файла со списком.
+     * Семантика (решение пользователя):
+     * - для каждой входящей записи: text.trim(); пустые и невалидные
+     *   ([isValidArgs]) — skipped++;
+     * - текст уже есть в текущем списке — запись НЕ меняется (ни enabled,
+     *   ни порядок), skipped++;
+     * - дубликаты внутри файла — тоже skipped++;
+     * - отсутствующие — добавляются В КОНЕЦ в порядке файла с enabled из
+     *   файла (enabled == null в DTO конвертируется в true вызывающим
+     *   кодом, [OwnListTransfer.toEntries]);
+     * - список сохраняется один раз (только если что-то добавлено).
+     */
+    fun merge(prefs: SharedPreferences, incoming: List<Entry>): MergeResult {
+        val current = entries(prefs).toMutableList()
+        val existing = current.mapTo(HashSet()) { it.text }
+        var added = 0
+        var skipped = 0
+        for (raw in incoming) {
+            val text = raw.text.trim()
+            if (!isValidArgs(text)) {
+                skipped++
+                continue
+            }
+            if (text in existing) {
+                skipped++
+                continue
+            }
+            current.add(Entry(text, raw.enabled))
+            existing.add(text)
+            added++
+        }
+        if (added > 0) save(prefs, current)
+        Log.i(TAG, "Own list: merge done — added $added, skipped $skipped")
+        return MergeResult(added, skipped)
+    }
+
+    /**
+     * C/D (план 2027-01-01 §3.2/§4.2): подстановка SNI в плейсхолдер
+     * {sni} — «"<sni>» в кавычках (как DiagnosticsActivity.runSingle и
+     * прогон пака). Строки без плейсхолдера не меняются.
+     */
+    fun expandSni(text: String, sni: String): String = text.replace("{sni}", "\"$sni\"")
+
     private fun save(prefs: SharedPreferences, list: List<Entry>) {
         prefs.edit { putString(KEY, gson.toJson(list)) }
     }

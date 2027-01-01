@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:context=".activities.OwnListActivity">
+
+    <!-- C (план 2027-01-01 §3.4): перенос «Своего списка» — экспорт в файл
+         (FileActivity, TYPE_OWN_LIST), «Поделиться…» (ACTION_SEND, файл из
+         кеша через FileProvider) и импорт (слияние, добавляются только
+         отсутствующие строки). -->
+    <item
+        android:id="@+id/action_own_export"
+        android:orderInCategory="1"
+        android:title="@string/own_menu_export"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_own_share"
+        android:orderInCategory="2"
+        android:title="@string/own_menu_share"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_own_import"
+        android:orderInCategory="3"
+        android:title="@string/own_menu_import"
+        app:showAsAction="never" />
+
+</menu>

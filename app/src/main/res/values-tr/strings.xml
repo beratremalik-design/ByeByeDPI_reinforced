@@ -513,6 +513,15 @@
     <string name="own_select_none">Seçimi temizle</string>
     <string name="own_delete_apply">Sil (%1$d)</string>
     <string name="own_delete_selected_confirm">Seçilen stratejiler kalıcı olarak silinecek. Devam edilsin mi?</string>
+    <string name="own_menu_export">Dışa aktar</string>
+    <string name="own_menu_share">Paylaş…</string>
+    <string name="own_menu_import">İçe aktar</string>
+    <string name="own_export_title">Kendi listesini dışa aktar</string>
+    <string name="own_export_done">Dışa aktarılan stratejiler: %1$d</string>
+    <string name="own_export_none">Liste boş — dışa aktarılacak bir şey yok</string>
+    <string name="own_export_failed">Kendi listesi dışa aktarılamadı</string>
+    <string name="own_import_empty">Dosyada içe aktarılacak strateji bulunamadı</string>
+    <string name="own_import_summary">Eklendi: %1$d, atlandı: %2$d</string>
     <!-- D-5/3: Deneysel testler -->
     <string name="modes_exp_title">Deneysel testler</string>
     <string name="modes_exp_desc">Tek bir stratejiyi veya birkaçını verilen parametrelerle test edin. En iyi sonuçlar Kendi listenize eklenebilir.</string>

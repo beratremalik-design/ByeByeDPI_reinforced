@@ -1,14 +1,21 @@
 package io.github.romanvht.byedpi.activities
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.util.Log
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
@@ -16,7 +23,10 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textview.MaterialTextView
 import io.github.romanvht.byedpi.R
 import io.github.romanvht.byedpi.utility.OwnList
+import io.github.romanvht.byedpi.utility.OwnListTransfer
+import io.github.romanvht.byedpi.utility.SettingsUtils
 import io.github.romanvht.byedpi.utility.getPreferences
+import java.io.File
 
 /**
  * D-5/2 (план v7.3 §4): «Свой список» — хранилище собственных стратегий
@@ -52,6 +62,10 @@ import io.github.romanvht.byedpi.utility.getPreferences
  */
 class OwnListActivity : BaseActivity() {
 
+    private companion object {
+        private const val TAG = "OwnListActivity"
+    }
+
     private lateinit var container: LinearLayout
     private lateinit var emptyView: MaterialTextView
     private lateinit var subtitleView: MaterialTextView
@@ -68,6 +82,53 @@ class OwnListActivity : BaseActivity() {
 
     /** Back в режиме удаления — выход из режима, а не уход с экрана. */
     private lateinit var backCallback: OnBackPressedCallback
+
+    /**
+     * C (план 2027-01-01 §3.4): SAF-выбор .json для импорта «Своего
+     * списка» — слияние ([OwnList.merge]) добавляет только отсутствующие
+     * строки с их enabled (пропуск enabled в файле → true).
+     */
+    private val ownImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importOwnList(uri)
+        }
+
+    /**
+     * C: результат FileActivity (MODE_CREATE, TYPE_OWN_LIST) — uri
+     * системного SAF-пикера или путь внутреннего браузера; сюда пишется
+     * готовый json ([OwnListTransfer.exportJson]).
+     */
+    private val ownExportLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            val data = result.data ?: return@registerForActivityResult
+            if (data.getStringExtra(FileActivity.EXTRA_MODE) != FileActivity.MODE_CREATE) {
+                return@registerForActivityResult
+            }
+            // Список мог опустеть между меню и выбором файла
+            val json = OwnListTransfer.exportJson(this)
+            if (json == null) {
+                Toast.makeText(this, R.string.own_export_none, Toast.LENGTH_SHORT).show()
+                return@registerForActivityResult
+            }
+            val uri = data.data
+            val path = data.getStringExtra(FileActivity.EXTRA_PATH)
+            val written = when {
+                uri != null -> writeJson(uri, json)
+                path != null -> writeJson(File(path), json)
+                else -> false
+            }
+            if (written) {
+                Log.i(TAG, "Own list export saved: ${OwnList.entries(getPreferences()).size} entries")
+                Toast.makeText(
+                    this,
+                    getString(R.string.own_export_done, OwnList.entries(getPreferences()).size),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                Toast.makeText(this, R.string.own_export_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,6 +159,131 @@ class OwnListActivity : BaseActivity() {
             }
         }
         onBackPressedDispatcher.addCallback(this, backCallback)
+    }
+
+    // ---------------- C: экспорт / шеринг / импорт (меню) ----------------
+
+    /**
+     * C (план 2027-01-01 §3.4): меню переноса «Своего списка». Действия
+     * не зависят от выделения — доступны и в режиме удаления (меню
+     * остаётся, выделение не используется).
+     */
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_own_list, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.action_own_export -> {
+            launchOwnExport()
+            true
+        }
+        R.id.action_own_share -> {
+            shareOwnList()
+            true
+        }
+        R.id.action_own_import -> {
+            launchOwnImport()
+            true
+        }
+        else -> super.onOptionsItemSelected(item)
+    }
+
+    /** «Экспортировать»: пустой список — own_export_none без пикера. */
+    private fun launchOwnExport() {
+        if (OwnList.entries(getPreferences()).isEmpty()) {
+            Toast.makeText(this, R.string.own_export_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val intent = Intent(this, FileActivity::class.java)
+            intent.putExtra(FileActivity.EXTRA_MODE, FileActivity.MODE_CREATE)
+            intent.putExtra(FileActivity.EXTRA_TYPE, FileActivity.TYPE_OWN_LIST)
+            ownExportLauncher.launch(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to open own list export picker", e)
+            Toast.makeText(this, R.string.own_export_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * «Поделиться…»: json в кеш (cache/export/, папка объявлена в
+     * file_paths.xml), uri через FileProvider → системный шеринг.
+     * Предыдущие файлы кеша стираются — они уже доставлены или брошены.
+     */
+    private fun shareOwnList() {
+        try {
+            val json = OwnListTransfer.exportJson(this)
+            if (json == null) {
+                Toast.makeText(this, R.string.own_export_none, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val dir = OwnListTransfer.exportCacheDir(this)
+            dir.listFiles()?.forEach { it.delete() }
+            val file = File(dir, OwnListTransfer.exportFileName(this))
+            file.writeText(json)
+            val uri = FileProvider.getUriForFile(
+                this, "${packageName}.fileprovider", file,
+            )
+            // v1 (как у профилей): системный шеринг — приложение само
+            // ничего не отправляет и никуда не ходит.
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("application/json")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(send, getString(R.string.own_menu_share)))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to share own list export", e)
+            Toast.makeText(this, R.string.own_export_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** «Импортировать»: SAF-выбор .json (контейнер с маркером). */
+    private fun launchOwnImport() {
+        try {
+            ownImportLauncher.launch(arrayOf("application/json"))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to open own list import picker", e)
+            Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * Импорт файла: чужой маркер/битый файл — import_failed уже показан
+     * [SettingsUtils.readSettings]; файла без секции own_list/пустой —
+     * own_import_empty; иначе слияние и сводный тост.
+     */
+    private fun importOwnList(uri: Uri) {
+        // readSettings проверяет маркер; при чужом файле показывает
+        // import_failed и возвращает null — выходим без второго тоста.
+        val payload = SettingsUtils.readSettings(this, uri) ?: return
+        val incoming = OwnListTransfer.toEntries(payload.own_list)
+        if (incoming.isEmpty()) {
+            Toast.makeText(this, R.string.own_import_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val result = OwnList.merge(getPreferences(), incoming)
+        Toast.makeText(
+            this,
+            getString(R.string.own_import_summary, result.added, result.skipped),
+            Toast.LENGTH_SHORT,
+        ).show()
+        render()
+    }
+
+    private fun writeJson(uri: Uri, json: String): Boolean = try {
+        contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } != null
+    } catch (e: Exception) {
+        Log.w(TAG, "Failed to write own list export to uri", e)
+        false
+    }
+
+    private fun writeJson(file: File, json: String): Boolean = try {
+        file.writeText(json)
+        true
+    } catch (e: Exception) {
+        Log.w(TAG, "Failed to write own list export to file", e)
+        false
     }
 
     override fun onResume() {

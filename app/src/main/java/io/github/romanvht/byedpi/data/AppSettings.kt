@@ -28,6 +28,26 @@ data class AppSettings(
      * (см. ProfilesTransfer); импорт понимает оба формата.
      */
     val profiles: List<ProfileExport>? = null,
+    /**
+     * C (план 2027-01-01 §3.1): «Свой список» — файл переноса (экспорт/
+     * импорт экрана «Свой список»). Все записи в порядке списка; text —
+     * точный текст записи ({sni} как есть), enabled — фактическое
+     * состояние тумблера (включая false). null в файлах прежних версий;
+     * общий экспорт настроек (SettingsUtils) секцию не заполняет — там
+     * список по-прежнему едет строкой в секции SETTINGS (ключ OwnList.KEY).
+     */
+    val own_list: List<OwnListEntryExport>? = null,
+)
+
+/**
+ * C (план 2027-01-01 §3.1): запись «Своего списка» в файле переноса.
+ * Поля nullable: отсутствие enabled в файле — запись включена (решение
+ * пользователя по импорту); text null/пустой — запись пропускается
+ * слиянием ([OwnList.merge] валидирует текст).
+ */
+data class OwnListEntryExport(
+    val text: String? = null,
+    val enabled: Boolean? = null,
 )
 
 /**

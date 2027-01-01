@@ -530,6 +530,15 @@
     <string name="own_select_none">Clear selection</string>
     <string name="own_delete_apply">Delete (%1$d)</string>
     <string name="own_delete_selected_confirm">The selected strategies will be deleted permanently. Continue?</string>
+    <string name="own_menu_export">Export</string>
+    <string name="own_menu_share">Share…</string>
+    <string name="own_menu_import">Import</string>
+    <string name="own_export_title">Export Own list</string>
+    <string name="own_export_done">Exported strategies: %1$d</string>
+    <string name="own_export_none">The list is empty — nothing to export</string>
+    <string name="own_export_failed">Failed to export the Own list</string>
+    <string name="own_import_empty">No strategies found in the file to import</string>
+    <string name="own_import_summary">Added: %1$d, skipped: %2$d</string>
     <!-- D-5/3: Experimental tests (plan v7.3 §5/§9): hub entry + lab screen -->
     <string name="modes_exp_title">Experimental tests</string>
     <string name="modes_exp_desc">Test a single strategy or several at once with given parameters. The best results can be added to the Own list.</string>

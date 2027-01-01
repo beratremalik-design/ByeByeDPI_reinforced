@@ -513,6 +513,15 @@
     <string name="own_select_none">Белгілеуді алып тастау</string>
     <string name="own_delete_apply">Өшіру (%1$d)</string>
     <string name="own_delete_selected_confirm">Белгіленген стратегиялар біржола жойылады. Жалғастыру ма?</string>
+    <string name="own_menu_export">Экспорттау</string>
+    <string name="own_menu_share">Бөлісу…</string>
+    <string name="own_menu_import">Импорттау</string>
+    <string name="own_export_title">Өз тізімін экспорттау</string>
+    <string name="own_export_done">Экспортталған стратегиялар: %1$d</string>
+    <string name="own_export_none">Тізім бос — экспорттауға ештеңе жоқ</string>
+    <string name="own_export_failed">Өз тізімін экспорттау сәтсіз аяқталды</string>
+    <string name="own_import_empty">Файлда импорттауға арналған стратегиялар табылмады</string>
+    <string name="own_import_summary">Қосылды: %1$d, өткізілді: %2$d</string>
     <!-- D-5/3: Эксперименталды тесттер -->
     <string name="modes_exp_title">Эксперименталды тесттер</string>
     <string name="modes_exp_desc">Бір стратегияны немесе бірден бірнешеуін берілген параметрлермен сынау. Үздік нәтижелерді Өз тізіміңізге қосуға болады.</string>

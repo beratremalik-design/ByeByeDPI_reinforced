@@ -514,6 +514,15 @@
     <string name="own_select_none">Bỏ chọn tất cả</string>
     <string name="own_delete_apply">Xóa (%1$d)</string>
     <string name="own_delete_selected_confirm">Các chiến lược đã chọn sẽ bị xóa vĩnh viễn. Tiếp tục?</string>
+    <string name="own_menu_export">Xuất</string>
+    <string name="own_menu_share">Chia sẻ…</string>
+    <string name="own_menu_import">Nhập</string>
+    <string name="own_export_title">Xuất Danh sách của bạn</string>
+    <string name="own_export_done">Đã xuất chiến lược: %1$d</string>
+    <string name="own_export_none">Danh sách trống — không có gì để xuất</string>
+    <string name="own_export_failed">Không thể xuất Danh sách của bạn</string>
+    <string name="own_import_empty">Không tìm thấy chiến lược nào trong tệp để nhập</string>
+    <string name="own_import_summary">Đã thêm: %1$d, bỏ qua: %2$d</string>
     <!-- D-5/3: Kiểm thử thực nghiệm -->
     <string name="modes_exp_title">Kiểm thử thực nghiệm</string>
     <string name="modes_exp_desc">Kiểm thử một chiến lược hoặc nhiều chiến lược cùng lúc với các tham số đã đặt. Có thể thêm kết quả tốt nhất vào Danh sách của bạn.</string>
